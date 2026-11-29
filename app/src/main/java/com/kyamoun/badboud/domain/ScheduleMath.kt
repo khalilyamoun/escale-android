@@ -1,42 +1,32 @@
 package com.kyamoun.badboud.domain
 
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Calendar arithmetic uses the current zone each time; persisted alarms are never a fixed 24h cadence. */
+data class ScheduleEvent(val at: Instant, val schedule: VpnSchedule)
+
 object ScheduleMath {
-    fun nextTrigger(schedule: VpnSchedule, now: Instant, zone: ZoneId): Instant? {
-        if (!schedule.enabled || schedule.days.isEmpty()) return null
-        val time = runCatching { LocalTime.parse(schedule.time) }.getOrNull() ?: return null
-        val today = now.atZone(zone).toLocalDate()
-        for (day in 0L..7L) {
-            val date = today.plusDays(day)
-            if (date.dayOfWeek !in schedule.days) continue
-            val candidate = occurrence(date, time, zone)
-            if (candidate > now) return candidate
-        }
-        return null
-    }
+    fun nextTrigger(schedule: VpnSchedule, now: Instant, zone: ZoneId): Instant? =
+        occurrences(schedule, now, zone, 0L..7L).firstOrNull { it > now }
 
-    /** The latest enabled ON/OFF occurrence determines whether a recurring overnight session spans now. */
-    fun scheduledSessionActive(schedules: List<VpnSchedule>, now: Instant, zone: ZoneId): Boolean {
-        val today = now.atZone(zone).toLocalDate()
-        val events = schedules.asSequence().filter { it.enabled && it.days.isNotEmpty() }.flatMap { schedule ->
-            val time = runCatching { LocalTime.parse(schedule.time) }.getOrNull()
-            if (time == null) emptySequence() else (0L..7L).asSequence().mapNotNull { daysAgo ->
-                val date = today.minusDays(daysAgo)
-                if (date.dayOfWeek !in schedule.days) null
-                else occurrence(date, time, zone).takeIf { it <= now }?.let { it to schedule.action }
-            }
-        }
-        // An OFF wins a tie, making duplicate times deterministic and conservative.
-        return events.maxWithOrNull(compareBy<Pair<Instant, VpnAction>> { it.first }.thenBy { it.second == VpnAction.Off })
-            ?.second == VpnAction.On
-    }
+    /** The latest occurrence wins even when Doze delivers several overdue alarms together. */
+    fun latestEvent(schedules: List<VpnSchedule>, now: Instant, zone: ZoneId): ScheduleEvent? =
+        schedules.mapNotNull { schedule ->
+            occurrences(schedule, now, zone, -7L..0L).lastOrNull { it <= now }
+                ?.let { ScheduleEvent(it, schedule) }
+        }.maxWithOrNull(compareBy<ScheduleEvent> { it.at }.thenBy { it.schedule.action == VpnAction.Off })
 
-    private fun occurrence(date: LocalDate, time: LocalTime, zone: ZoneId): Instant =
-        // atZone moves a nonexistent spring time forward and picks the first autumn occurrence.
-        date.atTime(time).atZone(zone).withEarlierOffsetAtOverlap().toInstant()
+    fun scheduledSessionActive(schedules: List<VpnSchedule>, now: Instant, zone: ZoneId): Boolean =
+        latestEvent(schedules, now, zone)?.schedule?.action == VpnAction.On
+
+    private fun occurrences(schedule: VpnSchedule, now: Instant, zone: ZoneId, days: LongRange): Sequence<Instant> {
+        if (!schedule.enabled || schedule.days.isEmpty()) return emptySequence()
+        val time = runCatching { LocalTime.parse(schedule.time) }.getOrNull() ?: return emptySequence()
+        val today = now.atZone(zone).toLocalDate()
+        return days.asSequence().map { today.plusDays(it) }.filter { it.dayOfWeek in schedule.days }.map {
+            // A spring gap moves forward by the gap; the first autumn occurrence fires once.
+            it.atTime(time).atZone(zone).withEarlierOffsetAtOverlap().toInstant()
+        }
+    }
 }

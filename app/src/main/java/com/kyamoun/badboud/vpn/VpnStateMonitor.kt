@@ -5,61 +5,114 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 data class NetworkState(
     val hasNetwork: Boolean = false,
     val internetValidated: Boolean = false,
     val vpnActive: Boolean = false,
+    val vpnHandle: Long? = null,
 )
 
-/** Watch all VPN transports as well as the default network, including split tunnels. */
-class VpnStateMonitor(context: Context, @Suppress("UNUSED_PARAMETER") scope: CoroutineScope) {
+/** Track the default route and VPNs visible to this app, including split tunnels. */
+class VpnStateMonitor(context: Context, scope: CoroutineScope, previousHandle: Long? = null) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
-    private val mutable = MutableStateFlow(readState())
-    val state: StateFlow<NetworkState> = mutable
-    private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = refresh()
-        override fun onLost(network: Network) = refresh()
-        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = refresh()
+    private val callbackLock = Any()
+    private var sawDefaultCallback = false
+    private var defaultNetwork = connectivity.activeNetwork
+    private var defaultCaps = connectivity.getNetworkCapabilities(defaultNetwork)
+    // A restored alarm can check its last observed split VPN before callback delivery begins.
+    private val previousNetwork = if (Build.VERSION.SDK_INT >= 28 && previousHandle != null) {
+        try { Network.fromNetworkHandle(previousHandle) } catch (_: IllegalArgumentException) { null }
+    } else null
+    @Volatile var awaitingLegacyVpn = Build.VERSION.SDK_INT < 28 && previousHandle != null
+        private set
+    private val vpnNetworks = mutableSetOf<Network>().apply {
+        previousNetwork?.takeIf(::isVpn)?.let(::add)
     }
+    private val mutable = MutableStateFlow(snapshot())
+    val state: StateFlow<NetworkState> = mutable
+
+    private val defaultCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = synchronized(callbackLock) {
+            sawDefaultCallback = true
+            defaultNetwork = network
+            defaultCaps = capabilities
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) awaitingLegacyVpn = false
+            mutable.value = snapshot()
+        }
+
+        override fun onLost(network: Network) = synchronized(callbackLock) {
+            sawDefaultCallback = true
+            if (network == defaultNetwork) {
+                defaultNetwork = null
+                defaultCaps = null
+                mutable.value = snapshot()
+            }
+        }
+    }
+
     private val vpnCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = refresh()
-        override fun onLost(network: Network) = refresh()
-        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = refresh()
+        override fun onAvailable(network: Network) = synchronized(callbackLock) {
+            vpnNetworks.add(network)
+            awaitingLegacyVpn = false
+            mutable.value = snapshot()
+        }
+
+        override fun onLost(network: Network) = synchronized(callbackLock) {
+            vpnNetworks.remove(network)
+            mutable.value = snapshot()
+        }
     }
 
     init {
-        connectivity.registerDefaultNetworkCallback(callback)
-        connectivity.registerNetworkCallback(
-            NetworkRequest.Builder().clearCapabilities()
-                .addTransportType(NetworkCapabilities.TRANSPORT_VPN).build(), vpnCallback,
-        )
-        refresh()
+        // Both callbacks run serially on ConnectivityManager's callback thread. The default
+        // request implicitly excludes VPNs; removing the defaults also works on API 26–29.
+        connectivity.registerDefaultNetworkCallback(defaultCallback)
+        connectivity.registerNetworkCallback(vpnTransportRequest(), vpnCallback)
+        // Catch a default route lost between the constructor snapshot and callback registration.
+        synchronized(callbackLock) {
+            if (!sawDefaultCallback) {
+                defaultNetwork = connectivity.activeNetwork
+                defaultCaps = connectivity.getNetworkCapabilities(defaultNetwork)
+            }
+            if (previousNetwork != null && !isVpn(previousNetwork)) vpnNetworks.remove(previousNetwork)
+            mutable.value = snapshot()
+        }
+        scope.coroutineContext[Job]?.invokeOnCompletion {
+            connectivity.unregisterNetworkCallback(defaultCallback)
+            connectivity.unregisterNetworkCallback(vpnCallback)
+        }
     }
 
-    fun refresh() { mutable.value = readState() }
-
-    private fun readState(): NetworkState {
-        val active = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-        val networks = connectivity.allNetworks.mapNotNull(connectivity::getNetworkCapabilities)
-        return NetworkState(
-            hasNetwork = active != null || networks.any {
-                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                    it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-                    it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-            },
-            internetValidated = active?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
-            vpnActive = networks.any { it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) },
-        )
+    /** A system-filled PendingIntent may arrive before the process callback on a cold start. */
+    fun observeAvailable(network: Network) = synchronized(callbackLock) {
+        if (isVpn(network)) {
+            vpnNetworks.add(network)
+            awaitingLegacyVpn = false
+            mutable.value = snapshot()
+        }
     }
 
-    suspend fun awaitVpn(on: Boolean, timeoutMs: Long = 10_000): Boolean {
-        refresh()
-        return withTimeoutOrNull(timeoutMs) { state.first { it.vpnActive == on }; true } ?: false
+    private fun isVpn(network: Network) =
+        connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+
+    private fun snapshot(): NetworkState {
+        val vpn = if (defaultCaps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true)
+            defaultNetwork else vpnNetworks.firstOrNull()
+        return NetworkState(defaultNetwork != null || vpn != null,
+            defaultCaps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
+            vpnActive = vpn != null, vpnHandle = vpn?.networkHandle)
     }
 }
+
+internal fun vpnTransportRequest(): NetworkRequest = NetworkRequest.Builder()
+    .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+    .removeCapability(NetworkCapabilities.NET_CAPABILITY_TRUSTED)
+    .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+    .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+    .build()

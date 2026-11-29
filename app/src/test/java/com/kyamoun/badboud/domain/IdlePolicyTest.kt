@@ -36,6 +36,16 @@ class IdlePolicyTest {
         assertEquals(IdleDecision.Disarm, IdlePolicy.decide(IdleInput(period, 0, idle, false)))
     }
 
+    @Test fun keepThirtyMinutesOverridesALongerIdlePeriodAndStillHonorsProtection() {
+        val keepUntil = 2 * period
+        val safe = idle.copy(minutes = 120, mode = IdleMode.Safe)
+        val kept = IdleInput(keepUntil - 1, period, safe, true, keepUntil = keepUntil)
+        assertEquals(IdleDecision.Rearm(keepUntil), IdlePolicy.decide(kept))
+        assertEquals(IdleDecision.Prompt, IdlePolicy.decide(kept.copy(now = keepUntil)))
+        assertEquals(IdleDecision.Disarm, IdlePolicy.decide(kept.copy(scheduledSession = true)))
+        assertEquals(IdleDecision.Disarm, IdlePolicy.decide(kept.copy(vpnOn = false)))
+    }
+
     @Test fun backwardsClockJumpDoesNotForceShutdown() {
         assertEquals(IdleDecision.Rearm(500 + period), IdlePolicy.decide(IdleInput(500, 1_000, idle, true)))
     }

@@ -1,14 +1,17 @@
 package com.kyamoun.badboud.domain
 
+import java.io.InputStream
 import java.net.URI
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
-import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
 
 /** The exported document is also the on-disk format. Unknown fields remain forward compatible. */
@@ -30,14 +33,19 @@ object ConfigCodec {
         require(version == CURRENT_SCHEMA) { "Unsupported configuration schema: $version" }
         // Schema 1 documents from early builds lack accent, needsVpn and automation fields.
         // Serializable defaults migrate these omissions without changing their stored links.
-        return validate(json.decodeFromString<Config>(text))
+        return validate(json.decodeFromJsonElement<Config>(document))
     }
+
+    /** SAF backups can be as large as the directory that produced them. */
+    @OptIn(ExperimentalSerializationApi::class)
+    fun decode(input: InputStream): Config = validate(json.decodeFromStream<Config>(input))
 
     fun validate(config: Config): Config {
         require(config.schemaVersion == CURRENT_SCHEMA) { "Unsupported configuration schema" }
         require(config.checks.size <= 10) { "At most 10 health checks are allowed" }
         require(config.appearance.columns in 2..5) { "Grid columns must be between 2 and 5" }
         require(config.automation.idleOff.minutes in 1..10_080) { "Idle minutes must be between 1 and 10080" }
+        require(config.security.afterMinutes in setOf(0, 1, 5, 15)) { "Invalid app lock delay" }
         requireUnique(config.groups.map { it.id }, "group")
         requireUnique(config.services.map { it.id }, "service")
         requireUnique(config.checks.map { it.id }, "health check")
@@ -90,6 +98,16 @@ object WebUrl {
         val scheme = uri.scheme.lowercase(java.util.Locale.ROOT)
         val host = uri.host.lowercase(java.util.Locale.ROOT)
         val port = if ((scheme == "https" && uri.port == 443) || (scheme == "http" && uri.port == 80)) -1 else uri.port
-        URI(scheme, uri.userInfo, host, port, uri.path.orEmpty().trimEnd('/'), uri.query, null).toString()
+        // Rebuilding from decoded URI components conflates encoded slashes and query delimiters.
+        buildString {
+            append(scheme).append("://")
+            uri.rawUserInfo?.let { append(it).append('@') }
+            append(host)
+            if (port != -1) append(':').append(port)
+            append(uri.rawPath.orEmpty().trimEnd('/'))
+            uri.rawQuery?.let { append('?').append(it) }
+            uri.rawFragment?.takeIf { it.startsWith('/') || it.startsWith("!/") }
+                ?.let { append('#').append(it) }
+        }
     }.getOrElse { value.trim().trimEnd('/') }
 }

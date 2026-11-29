@@ -18,8 +18,10 @@ class ConfigCodecTest {
                 listOf(VpnSchedule("night", VpnAction.On, "22:30", setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))),
                 IdleOff(true, 42, IdleMode.Hard, true), false,
             ),
+            security = AppLock(enabled = true, afterMinutes = 5),
         )
         assertEquals(config, ConfigCodec.decode(ConfigCodec.encode(config)))
+        assertEquals(config, ConfigCodec.encode(config).byteInputStream().use { ConfigCodec.decode(it) })
         assertTrue(ConfigCodec.encode(config).contains("MONDAY"))
     }
 
@@ -29,6 +31,7 @@ class ConfigCodecTest {
         assertEquals(Accent.Cobalt, migrated.appearance.accent)
         assertTrue(migrated.services.single().needsVpn)
         assertFalse(migrated.automation.idleOff.enabled)
+        assertEquals(AppLock(), migrated.security)
         assertEquals(migrated, ConfigCodec.decode(ConfigCodec.encode(migrated)))
     }
 
@@ -54,6 +57,12 @@ class ConfigCodecTest {
         assertEquals("https://example.test/path?q=1", WebUrl.normalize(" example.test/path?q=1 "))
         assertEquals(WebUrl.dedupeKey("https://EXAMPLE.test:443/"), WebUrl.dedupeKey("https://example.test/#top"))
         assertFalse(WebUrl.isValid("file:///tmp/config.json"))
+    }
+
+    @Test fun encodedDelimitersAndClientRoutesRemainDistinctWhenImporting() {
+        assertFalse(WebUrl.dedupeKey("https://server/a%2Fb") == WebUrl.dedupeKey("https://server/a/b"))
+        assertFalse(WebUrl.dedupeKey("https://server/#/logs") == WebUrl.dedupeKey("https://server/#/users"))
+        assertFalse(WebUrl.dedupeKey("https://server/?x=1%26y=2") == WebUrl.dedupeKey("https://server/?x=1&y=2"))
     }
 
     private fun expectInvalid(block: () -> Unit) {

@@ -2,9 +2,11 @@ package com.kyamoun.badboud.vpn.providers
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.VpnConfig
 import com.kyamoun.badboud.domain.VpnProviderId
+import com.kyamoun.badboud.vpn.CONTROL_TUNNELS
 import com.kyamoun.badboud.vpn.Capability
 import com.kyamoun.badboud.vpn.VpnController
 import com.kyamoun.badboud.vpn.VpnResult
@@ -20,7 +22,10 @@ class WireGuardController(private val config: () -> VpnConfig) : VpnController {
 
     private fun send(ctx: Context, on: Boolean): VpnResult {
         val tunnel = config().tunnelName?.trim()
-        if (tunnel.isNullOrEmpty() || !isInstalled(ctx)) return fallback(ctx)
+        if (tunnel.isNullOrEmpty() || !isInstalled(ctx) ||
+            ctx.checkSelfPermission(CONTROL_TUNNELS) != PackageManager.PERMISSION_GRANTED) {
+            return fallback(ctx)
+        }
         return runCatching {
             ctx.sendBroadcast(Intent(
                 if (on) "com.wireguard.android.action.SET_TUNNEL_UP"

@@ -6,6 +6,7 @@ import com.kyamoun.badboud.domain.HealthStatus
 import com.kyamoun.badboud.domain.WebUrl
 import java.net.HttpURLConnection
 import java.net.URI
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -20,21 +21,31 @@ import kotlinx.coroutines.withContext
 
 class HealthChecker {
     private val mutex = Mutex()
+    private val latestRequest = AtomicLong()
+    private var previousChecks = emptyMap<String, HealthCheck>()
     private val _results = MutableStateFlow<Map<String, HealthResult>>(emptyMap())
     val results: StateFlow<Map<String, HealthResult>> = _results.asStateFlow()
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
-    suspend fun refresh(checks: List<HealthCheck>) = mutex.withLock {
-        _refreshing.value = true
-        try {
-            val current = _results.value
-            val checked = coroutineScope {
-                checks.take(10).map { check -> async { runCheck(check, current[check.id]) } }.awaitAll()
+    suspend fun refresh(checks: List<HealthCheck>) {
+        val request = latestRequest.incrementAndGet()
+        mutex.withLock {
+            // Pull-to-refresh, lifecycle and VPN changes can arrive during the same slow request.
+            if (request != latestRequest.get()) return
+            val definitions = checks.take(10).associateBy { it.id }
+            val current = _results.value.filterKeys { definitions[it] == previousChecks[it] && it in definitions }
+            _results.value = current
+            previousChecks = definitions
+            _refreshing.value = true
+            try {
+                val checked = coroutineScope {
+                    definitions.values.map { check -> async { runCheck(check, current[check.id]) } }.awaitAll()
+                }
+                _results.value = checked.associateBy { it.checkId }
+            } finally {
+                _refreshing.value = false
             }
-            _results.value = checked.associateBy { it.checkId }
-        } finally {
-            _refreshing.value = false
         }
     }
 

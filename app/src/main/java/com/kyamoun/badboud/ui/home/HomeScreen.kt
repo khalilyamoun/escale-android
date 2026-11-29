@@ -1,29 +1,34 @@
 package com.kyamoun.badboud.ui.home
 
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
 import com.kyamoun.badboud.ui.theme.*
-import kotlin.math.abs
+import java.net.URI
 import kotlin.math.max
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,82 +38,107 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
                refreshing: Boolean, busy: Boolean, editOrder: Boolean, banner: Banner,
                onRefresh: () -> Unit, onVpn: (Boolean) -> Unit, onTimer: (Int) -> Unit,
                onHealth: () -> Unit, onOpen: (Service) -> Unit,
-               onMenu: (Service) -> Unit, onMove: (String,Int) -> Unit) {
-    var timerMenu by remember { mutableStateOf(false) }
+               onMenu: (Service) -> Unit, onMove: (String,Int) -> Unit,
+               lanRevision: Int = 0, openFailed: Boolean = false) {
+    val up = config.checks.count { results[it.id]?.up == true }
+    val down = config.checks.count { results[it.id]?.up == false }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatusDot(if (!hasNetwork) false else if (internetValidated) true else null)
-            Text(stringResource(if (!hasNetwork) R.string.offline else if (internetValidated)
-                R.string.internet else R.string.local_network),Modifier.weight(1f),style = MaterialTheme.typography.labelMedium)
-            Text(stringResource(R.string.health_summary,config.checks.count { results[it.id]?.up == true },config.checks.size),
-                style = MaterialTheme.typography.bodySmall,modifier = Modifier.clickable(onClick = onHealth))
-        }
-        if (config.vpn.required && config.vpn.provider != VpnProviderId.None) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(services.vpnRegistry.selected().displayName,Modifier.weight(1f),style = MaterialTheme.typography.titleSmall)
-                Box {
-                    TextButton(enabled = !busy,onClick = { timerMenu = true }) { Text(stringResource(R.string.quick_timer)) }
-                    DropdownMenu(timerMenu,{ timerMenu = false }) {
-                        listOf(30,60,120).forEach { minutes ->
-                            DropdownMenuItem(text = { Text(stringResource(when(minutes) {
-                                60 -> R.string.on_one_hour; 120 -> R.string.on_two_hours; else -> R.string.on_thirty_minutes
-                            })) },onClick = { timerMenu = false; onTimer(minutes) })
-                        }
-                    }
-                }
-                Text(stringResource(if (vpnOn) R.string.on else R.string.off),style = MaterialTheme.typography.labelMedium)
-                Switch(vpnOn,{ onVpn(it) },enabled = !busy)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 40.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val connection = when {
+                !hasNetwork -> R.string.offline
+                internetValidated -> R.string.internet
+                else -> R.string.local_network
+            }
+            Dot(when { !hasNetwork -> DownColor; internetValidated -> UpColor; else -> DegradedColor })
+            Text(stringResource(connection), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.clickable(onClick = onHealth).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.health), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.health_summary, up, config.checks.size),
+                    style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (banner != Banner.None) {
-            val down = config.checks.count { results[it.id]?.up == false }
-            Surface(color = if (banner == Banner.Offline) MaterialTheme.colorScheme.surfaceVariant
-                else DegradedColor.copy(alpha = .12f),modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(horizontal = 16.dp,vertical = 8.dp),verticalAlignment = Alignment.CenterVertically) {
-                    Text(when(banner) {
-                        Banner.Offline -> stringResource(R.string.offline)
-                        Banner.TurnOnVpn -> stringResource(R.string.banner_vpn,services.vpnRegistry.selected().displayName)
-                        Banner.VpnUnresponsive -> stringResource(R.string.banner_unresponsive)
-                        Banner.ServicesDown -> stringResource(R.string.banner_services_down,down)
-                        Banner.None -> ""
-                    },Modifier.weight(1f),style = MaterialTheme.typography.bodyMedium)
-                    when(banner) {
-                        Banner.TurnOnVpn -> TextButton(enabled = !busy,onClick = { onVpn(true) }) { Text(stringResource(R.string.turn_on)) }
-                        Banner.VpnUnresponsive -> TextButton(onClick = onRefresh) { Text(stringResource(R.string.retry)) }
-                        Banner.ServicesDown -> TextButton(onClick = onHealth) { Text(stringResource(R.string.health)) }
-                        else -> Unit
+        if (config.vpn.required && config.vpn.provider != VpnProviderId.None) {
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(services.vpnRegistry.get(config.vpn.provider).displayName,
+                            style = MaterialTheme.typography.titleMedium)
+                        val state = when {
+                            banner == Banner.TurnOnVpn && (down > 0 || openFailed) -> R.string.server_unreachable
+                            banner == Banner.TurnOnVpn -> R.string.vpn_suggested
+                            vpnOn -> R.string.tile_vpn_on
+                            else -> R.string.tile_vpn_off
+                        }
+                        Text(stringResource(state), style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    QuickTimers(busy, onTimer)
+                    Button(onClick = { onVpn(!vpnOn) }, enabled = !busy, shape = MaterialTheme.shapes.small,
+                        colors = if (vpnOn) ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface) else ButtonDefaults.buttonColors()
+                    ) { Text(stringResource(if (vpnOn) R.string.disconnect else R.string.connect)) }
+                }
+            }
+        }
+        if (banner == Banner.ServicesDown || banner == Banner.VpnUnresponsive) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Dot(if (banner == Banner.ServicesDown) DegradedColor else DownColor)
+                Text(if (banner == Banner.ServicesDown) pluralStringResource(R.plurals.services_down, down, down)
+                    else stringResource(R.string.banner_unresponsive), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = if (banner == Banner.ServicesDown) onHealth else onRefresh) {
+                    Text(stringResource(if (banner == Banner.ServicesDown) R.string.health else R.string.retry))
                 }
             }
         }
         HorizontalDivider()
-        PullToRefreshBox(isRefreshing = refreshing,onRefresh = onRefresh,modifier = Modifier.weight(1f)) {
-            if (config.services.isEmpty()) {
-                Text(stringResource(R.string.no_services),Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, enabled = !editOrder,
+            modifier = Modifier.weight(1f)) {
+            if (config.services.isEmpty()) Text(stringResource(R.string.no_services), Modifier.padding(20.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val grid = config.appearance.layout == Layout.Grid
-                val columns = if (grid) max(config.appearance.columns,(maxWidth.value / 240).toInt()).coerceIn(2,5) else 1
-                val grouped = if (config.appearance.showGroups) {
-                    val named = config.groups.map { it.name to config.services.filter { s -> s.groupId == it.id } }
-                    named + listOf(stringResource(R.string.ungrouped) to config.services.filter { s ->
-                        config.groups.none { it.id == s.groupId }
-                    })
-                } else listOf("" to config.services)
-                LazyVerticalGrid(columns = GridCells.Fixed(columns),contentPadding = PaddingValues(16.dp,12.dp,16.dp,88.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()) {
-                    grouped.filter { it.second.isNotEmpty() }.forEachIndexed { groupIndex, (group,items) ->
-                        if (group.isNotEmpty()) item(key = "group:$groupIndex",span = { GridItemSpan(maxLineSpan) }) {
-                            Text(group,Modifier.padding(top = 8.dp,bottom = 4.dp),style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val columns = if (grid) max(config.appearance.columns, (maxWidth.value / 216).toInt()).coerceIn(2,5) else 1
+                val groups = if (config.appearance.showGroups) config.groups.map { it.id to it.name } +
+                    (null to stringResource(R.string.ungrouped)) else listOf(null to "")
+                val state = rememberLazyGridState()
+                val order = rememberServiceReorder(state, config, editOrder, onMove)
+                LazyVerticalGrid(columns = GridCells.Fixed(columns), state = state, modifier = Modifier.fillMaxSize().then(order.modifier),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    groups.forEach { (groupId, label) ->
+                        val members = if (config.appearance.showGroups) config.services.filter { it.groupId == groupId } else config.services
+                        if (members.isNotEmpty() && label.isNotEmpty()) item(key = if (groupId == null) "ungrouped" else "group:$groupId",
+                            span = { GridItemSpan(maxLineSpan) }) {
+                            Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                                Text(members.size.toString(), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        items(items,key = { it.id }) { service ->
-                            ServiceCard(services,service,config.appearance,results[service.checkId]?.up,editOrder,columns,
-                                { onOpen(service) },{ onMenu(service) },{ onMove(service.id,it) })
+                        items(members, key = { "service:${it.id}" }) { service ->
+                            val index = members.indexOf(service)
+                            val before = stringResource(R.string.move_earlier)
+                            val after = stringResource(R.string.move_later)
+                            val accessibility = if (!editOrder) Modifier else Modifier.semantics {
+                                customActions = buildList {
+                                    if (index > 0) add(CustomAccessibilityAction(before) { onMove(service.id, -1); true })
+                                    if (index < members.lastIndex) add(CustomAccessibilityAction(after) { onMove(service.id, 1); true })
+                                }
+                            }
+                            Column(accessibility.background(if (order.target == service.id) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                                .combinedClickable(onClick = { if (editOrder) onMenu(service) else onOpen(service) },
+                                    onLongClick = if (editOrder) null else ({ onMenu(service) }))) {
+                                ServiceEntry(services, service, config.appearance, results[service.checkId]?.up, editOrder, lanRevision)
+                                HorizontalDivider()
+                            }
                         }
                     }
                 }
@@ -117,64 +147,75 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ServiceCard(services: AppServices, service: Service, appearance: Appearance, up: Boolean?,
-                        editing: Boolean, columns: Int, onOpen: () -> Unit, onMenu: () -> Unit,
-                        onMove: (Int) -> Unit) {
-    val grid = appearance.layout == Layout.Grid
-    val compact = appearance.layout == Layout.Compact
-    val threshold = with(LocalDensity.current) { 56.dp.toPx() }
-    var dx by remember { mutableFloatStateOf(0f) }
-    var dy by remember { mutableFloatStateOf(0f) }
-    val currentMove by rememberUpdatedState(onMove)
-    val drag = if (editing) Modifier.pointerInput(service.id,columns) {
-        detectDragGesturesAfterLongPress(onDragStart = { dx = 0f; dy = 0f },onDrag = { change,amount ->
-            change.consume(); dx += amount.x; dy += amount.y
-            if (abs(dy) > threshold) { currentMove(if (dy > 0) columns else -columns); dy = 0f }
-            else if (grid && abs(dx) > threshold) { currentMove(if (dx > 0) 1 else -1); dx = 0f }
-        })
-    } else Modifier
-    Surface(shape = MaterialTheme.shapes.medium,color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp,if (editing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = .4f)),
-        modifier = Modifier.fillMaxWidth().then(drag).combinedClickable(onClick = if (editing) onMenu else onOpen,
-            onLongClick = if (editing) null else onMenu)) {
-        if (grid) Column(Modifier.padding(16.dp),verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                ServiceIcon(services,service,appearance.iconStyle)
-                Spacer(Modifier.weight(1f))
-                if (editing) LineIcon(LineGlyph.Drag) else StatusDot(up)
-            }
-            Text(service.name,maxLines = 2,overflow = TextOverflow.Ellipsis,style = MaterialTheme.typography.titleSmall)
-        } else Row(Modifier.padding(if (compact) 12.dp else 16.dp),verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!compact) ServiceIcon(services,service,appearance.iconStyle)
-            Column(Modifier.weight(1f)) {
-                Text(service.name,maxLines = 1,overflow = TextOverflow.Ellipsis,style = MaterialTheme.typography.titleSmall)
-                if (!compact) Text(service.url,maxLines = 1,overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (editing) LineIcon(LineGlyph.Drag) else StatusDot(up)
+private fun QuickTimers(busy: Boolean, onTimer: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(enabled = !busy, onClick = { open = true }) {
+            LineIcon(LineGlyph.Timer, description = stringResource(R.string.quick_timer))
+        }
+        DropdownMenu(open, { open = false }) {
+            listOf(30 to R.string.on_thirty_minutes, 60 to R.string.on_one_hour, 120 to R.string.on_two_hours)
+                .forEach { (minutes, label) ->
+                    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { open = false; onTimer(minutes) })
+                }
         }
     }
 }
 
 @Composable
-private fun ServiceIcon(services: AppServices, service: Service, style: IconStyle) {
-    var bitmap by remember(service.id,service.iconUrl,service.url) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(service.url,service.iconUrl,style) {
-        if (style == IconStyle.Favicon) bitmap = runCatching { services.faviconCache.load(service) }.getOrNull()
+internal fun ServiceEntry(services: AppServices, service: Service, appearance: Appearance, up: Boolean?, editing: Boolean,
+                          lanRevision: Int = 0) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val status = stringResource(when(up) { true -> R.string.up; false -> R.string.down; null -> R.string.unknown })
+    val indicator: @Composable () -> Unit = {
+        if (editing) LineIcon(LineGlyph.Drag) else Dot(when(up) { true -> UpColor; false -> DownColor; null -> UnknownColor },
+            Modifier.semantics { contentDescription = status })
     }
-    val modifier = Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
-    if (style == IconStyle.Favicon && bitmap != null) Image(bitmap!!.asImageBitmap(),contentDescription = null,modifier = modifier)
-    else Box(modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = .12f)),contentAlignment = Alignment.Center) {
-        Text(service.name.take(1).uppercase(),style = MaterialTheme.typography.titleMedium,color = MaterialTheme.colorScheme.primary)
+    if (appearance.layout == Layout.Grid) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                ServiceIcon(services, service, appearance.iconStyle, lanRevision)
+                Spacer(Modifier.weight(1f))
+                indicator()
+            }
+            Text(service.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            val endpoint = remember(service.url) { URI(service.url).let { if (it.port < 0) it.host else "${it.host}:${it.port}" } }
+            Text(endpoint.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+    } else {
+        val compact = appearance.layout == Layout.Compact
+        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 64.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!compact) ServiceIcon(services, service, appearance.iconStyle, lanRevision)
+            Column(Modifier.weight(1f)) {
+                Text(service.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                if (!compact) Text(service.url, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            indicator()
+        }
     }
 }
 
 @Composable
-fun StatusDot(up: Boolean?) {
-    val description = stringResource(when(up) { true -> R.string.up; false -> R.string.down; null -> R.string.unknown })
-    Box(Modifier.size(8.dp).semantics { contentDescription = description }.background(when(up) { true -> UpColor; false -> DownColor; null -> UnknownColor },
-        androidx.compose.foundation.shape.CircleShape))
+internal fun ServiceIcon(services: AppServices, service: Service, style: IconStyle, lanRevision: Int = 0) {
+    val bitmap by produceState<android.graphics.Bitmap?>(null, service.url, service.iconUrl, style, lanRevision) {
+        value = null
+        value = if (style == IconStyle.Favicon) services.faviconCache.load(service) else null
+    }
+    val modifier = Modifier.size(28.dp).clip(MaterialTheme.shapes.extraSmall)
+    val image = bitmap
+    if (style == IconStyle.Favicon && image != null) Image(image.asImageBitmap(), contentDescription = null,
+        modifier = modifier, colorFilter = faviconInk)
+    else Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Text(service.name.take(1).uppercase(), style = MaterialTheme.typography.titleSmall)
+    }
 }
+
+@Composable
+internal fun Dot(color: Color, modifier: Modifier = Modifier) {
+    Box(modifier.size(8.dp).background(color, CircleShape))
+}
+
+private val faviconInk = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })

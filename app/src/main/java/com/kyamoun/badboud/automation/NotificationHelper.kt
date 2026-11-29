@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.kyamoun.badboud.MainActivity
@@ -26,10 +27,10 @@ class NotificationHelper(private val context: Context) {
         ))
     }
 
-    fun idlePrompt(minutes: Int) {
-        post(PROMPT_ID, base(context.getString(R.string.idle_prompt_title, minutes))
-            .addAction(action(context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_DISCONNECT))
-            .addAction(action(context.getString(R.string.keep_action, 30), AlarmScheduler.ACTION_KEEP))
+    fun idlePrompt(minutes: Int, promptAt: Long): Boolean {
+        return post(PROMPT_ID, base(context.getString(R.string.idle_prompt_title, minutes))
+            .addAction(action(context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_DISCONNECT, promptAt = promptAt))
+            .addAction(action(context.getString(R.string.keep_action, 30), AlarmScheduler.ACTION_KEEP, promptAt = promptAt))
             .build())
     }
 
@@ -54,17 +55,18 @@ class NotificationHelper(private val context: Context) {
     }
 
     /** Activity PendingIntent is required here: never launch an activity from an alarm receiver. */
-    fun guided(result: VpnResult.NeedsUser) {
+    fun guided(result: VpnResult.NeedsUser): Boolean {
         val intent = Intent(result.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val launch = PendingIntent.getActivity(context, 900, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        post(GUIDED_ID, base(context.getString(R.string.vpn_action_needed))
+        return post(GUIDED_ID, base(context.getString(R.string.vpn_action_needed))
             .setContentText(result.message).setContentIntent(launch)
             .addAction(NotificationCompat.Action.Builder(0,
                 context.getString(R.string.open_vpn_action), launch).build()).build())
     }
 
     fun cancelPrompt() = manager.cancel(PROMPT_ID)
+    fun cancelGuided() = manager.cancel(GUIDED_ID)
     fun cancelOff() = manager.cancel(OFF_ID)
     fun cancelStatus() { manager.cancel(STATUS_ID); manager.cancel(GUIDED_ID) }
 
@@ -77,18 +79,26 @@ class NotificationHelper(private val context: Context) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
 
-    private fun action(label: String, action: String, minutes: Int = 0): NotificationCompat.Action {
-        val pending = PendingIntent.getBroadcast(context, action.hashCode() + minutes,
-            Intent(context, AutomationReceiver::class.java).setAction(action)
-                .putExtra(AlarmScheduler.EXTRA_MINUTES, minutes),
+    private fun action(label: String, action: String, minutes: Int = 0, promptAt: Long = -1): NotificationCompat.Action {
+        val intent = Intent(context, AutomationReceiver::class.java).setAction(action)
+            .putExtra(AlarmScheduler.EXTRA_MINUTES, minutes)
+            .putExtra(AlarmScheduler.EXTRA_PROMPT, promptAt)
+        if (promptAt >= 0) intent.data = Uri.Builder().scheme("badboud").authority("prompt")
+            .appendPath(promptAt.toString()).build()
+        val pending = PendingIntent.getBroadcast(context, minutes, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Action.Builder(0, label, pending).build()
     }
 
-    private fun post(id: Int, notification: Notification) {
+    private fun post(id: Int, notification: Notification): Boolean {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED) return
-        try { manager.notify(id, notification) } catch (_: SecurityException) { /* Permission revoked. */ }
+            != PackageManager.PERMISSION_GRANTED) return false
+        if (!manager.areNotificationsEnabled() ||
+            manager.getNotificationChannel(AUTOMATION_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        return try {
+            manager.notify(id, notification)
+            true
+        } catch (_: SecurityException) { false }
     }
 
     companion object {

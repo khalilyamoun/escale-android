@@ -1,7 +1,7 @@
 <resources>
     <string name="tailscale_connect_hint">Tap Connect in Tailscale</string>
     <string name="tailscale_disconnect_hint">Tap Disconnect in Tailscale</string>
-    <string name="wireguard_remote_hint">Set a tunnel name and enable Allow remote control apps in WireGuard advanced settings</string>
+    <string name="wireguard_remote_hint">Set a tunnel name, grant tunnel control and enable Allow remote control apps in WireGuard</string>
     <string name="openvpn_connect_hint">Connect the profile in OpenVPN for Android</string>
     <string name="openvpn_disconnect_hint">Disconnect in OpenVPN for Android</string>
     <string name="guided_connect_hint">Connect in %1$s</string>
@@ -30,4 +30,9 @@
     <string name="idle_waiting_answer">Waiting for notification answer</string>
     <string name="tile_vpn_on">VPN on</string>
     <string name="tile_vpn_off">VPN off</string>
+    <string name="vpn_request_replaced">Replaced by a newer VPN request</string>
+    <string name="automation_connect">Connect</string>
+    <string name="automation_disconnect">Disconnect</string>
+    <string name="guided_notification_unavailable">%1$s. VPN notifications are off.</string>
+    <string name="idle_notification_unavailable">VPN notifications are off. VPN kept on.</string>
 </resources>

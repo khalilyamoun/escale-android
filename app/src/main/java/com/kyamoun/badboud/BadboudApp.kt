@@ -13,16 +13,27 @@ import com.kyamoun.badboud.data.StateStore
 import com.kyamoun.badboud.vpn.VpnRegistry
 import com.kyamoun.badboud.vpn.VpnStateMonitor
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 
 class BadboudApp : Application() {
-    lateinit var services: AppServices
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    lateinit var services: Deferred<AppServices>
         private set
 
     override fun onCreate() {
         super.onCreate()
-        services = AppServices(this)
+        services = scope.async(Dispatchers.IO) { AppServices(this@BadboudApp) }
+    }
+
+    fun setForeground(visible: Boolean) {
+        scope.launch {
+            val automation = services.await().automation
+            if (visible) automation.onForeground() else automation.onBackground()
+        }
     }
 }
 
@@ -34,7 +45,7 @@ class AppServices(val context: Context) {
     val healthChecker = HealthChecker()
     val faviconCache = FaviconCache(context)
     val flameImporter = FlameImporter()
-    val vpnMonitor = VpnStateMonitor(context, scope)
+    val vpnMonitor = VpnStateMonitor(context, scope, previousHandle = stateStore.state.value.vpnNetworkHandle)
     val vpnRegistry = VpnRegistry { configStore.config.value.vpn }
     val notifications = NotificationHelper(context)
     val scheduler = AlarmScheduler(context, configStore, stateStore, vpnMonitor)
@@ -43,5 +54,4 @@ class AppServices(val context: Context) {
     )
 }
 
-val Context.appServices: AppServices
-    get() = (applicationContext as BadboudApp).services
+suspend fun Context.awaitAppServices(): AppServices = (applicationContext as BadboudApp).services.await()

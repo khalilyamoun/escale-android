@@ -1,6 +1,7 @@
 package com.kyamoun.badboud.data
 
 import android.content.Context
+import com.kyamoun.badboud.domain.VpnConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,14 +22,32 @@ data class AutomationEvent(
     val latencyMs: Long = 0,
 )
 
+/** A direct command awaiting system confirmation. A short receiver can finish after dispatch. */
+@Serializable
+data class PendingChange(
+    val vpn: VpnConfig,
+    val on: Boolean,
+    val trigger: String,
+    val startedAt: Long,
+    val verifyAt: Long,
+    val alternate: Boolean = false,
+    val timerMinutes: Int? = null,
+    val idleMinutes: Int? = null,
+)
+
 @Serializable
 data class RuntimeState(
     val lastActivity: Long = System.currentTimeMillis(),
+    val vpnNetworkHandle: Long? = null,
     val vpnSessionStart: Long? = null,
     val turnedOnByUs: Boolean = false,
     val scheduledSession: Boolean = false,
     val quickOffAt: Long? = null,
     val pendingQuickMinutes: Int? = null,
+    val pendingQuickUntil: Long? = null,
+    val pendingChange: PendingChange? = null,
+    val clockOffset: Long? = null,
+    val bootCount: Int? = null,
     val pendingPrompt: Boolean = false,
     val lastPromptAt: Long? = null,
     val keepUntil: Long? = null,
@@ -53,6 +72,7 @@ class StateStore(context: Context) {
     suspend fun update(transform: (RuntimeState) -> RuntimeState) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val next = transform(mutable.value)
+            if (next == mutable.value) return@withLock
             // commit keeps a receiver's completed action durable before goAsync finishes.
             check(preferences.edit().putString("state", json.encodeToString(next)).commit()) {
                 "Could not save automation state"

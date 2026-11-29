@@ -1,6 +1,5 @@
 <resources>
     <string name="about">About</string>
-    <string name="accent">Accent</string>
     <string name="accept_status">Accept HTTP status</string>
     <string name="action">Action</string>
     <string name="add_check">Add check</string>
@@ -9,24 +8,20 @@
     <string name="add_service">Add service</string>
     <string name="allow_exact_alarms">Allow precise timing</string>
     <string name="allow_notifications">Allow notifications</string>
-    <string name="amber">Amber</string>
-    <string name="android_package">Android app package</string>
+    <string name="android_package">Android app</string>
     <string name="any_status">Any HTTP response</string>
     <string name="appearance">Appearance</string>
     <string name="automation">Automation</string>
     <string name="back">Back</string>
     <string name="backup">Backup</string>
-    <string name="backup_summary">%1$d services · %2$d groups · %3$d checks\nReplaces the current configuration.</string>
-    <string name="banner_services_down">%1$d service(s) down</string>
+    <string name="backup_summary">Services %1$d · Groups %2$d · Checks %3$d\nReplace current configuration?</string>
     <string name="banner_unresponsive">VPN on, server not responding</string>
-    <string name="banner_vpn">Server unreachable · Turn on %1$s</string>
     <string name="cancel">Cancel</string>
     <string name="cannot_open_app">Cannot open app</string>
     <string name="choose">Choose</string>
     <string name="choose_app">Choose app</string>
     <string name="choose_vpn_app">Choose VPN app</string>
     <string name="close">Close</string>
-    <string name="cobalt">Cobalt</string>
     <string name="columns">Columns</string>
     <string name="compact">Compact</string>
     <string name="connect">Connect</string>
@@ -35,7 +30,7 @@
     <string name="delete">Delete</string>
     <string name="delete_service">Delete %1$s?</string>
     <string name="device_traffic">Count device traffic</string>
-    <string name="device_traffic_detail">Device-wide traffic only; Android does not expose traffic for other apps.</string>
+    <string name="device_traffic_detail">Android reports device totals only</string>
     <string name="disconnect">Disconnect</string>
     <string name="done">Done</string>
     <string name="down">Down</string>
@@ -43,7 +38,6 @@
     <string name="edit_service">Edit service</string>
     <string name="event_action">%1$s · %2$s</string>
     <string name="event_log">Automation log</string>
-    <string name="event_result">%1$s · %2$d ms</string>
     <string name="export_complete">Backup exported</string>
     <string name="export_failed">Export failed</string>
     <string name="export_json">Export JSON</string>
@@ -60,7 +54,7 @@
     <string name="health_check">Health check</string>
     <string name="health_checks">Health checks</string>
     <string name="health_summary">%1$d/%2$d</string>
-    <string name="icon_url">Icon URL override</string>
+    <string name="icon_url">Icon URL</string>
     <string name="icons">Icons</string>
     <string name="idle_mode">Idle-off mode</string>
     <string name="idle_off">Idle-off</string>
@@ -69,8 +63,7 @@
     <string name="import_failed">Import failed</string>
     <string name="import_flame">Import from Flame</string>
     <string name="import_json">Import JSON</string>
-    <string name="indigo">Indigo</string>
-    <string name="inexact_notice">Alarm times may drift by a few minutes.</string>
+    <string name="inexact_notice">Alarm times may drift by a few minutes</string>
     <string name="ink">Ink</string>
     <string name="internet">Internet</string>
     <string name="last_change">Changed %1$s</string>
@@ -82,7 +75,6 @@
     <string name="monogram">Monogram</string>
     <string name="more_actions">More actions</string>
     <string name="move_up">Up</string>
-    <string name="move_down">Down</string>
     <string name="name">Name</string>
     <string name="needs_vpn">Needs VPN</string>
     <string name="new_group">New group</string>
@@ -91,7 +83,7 @@
     <string name="no_events">No automation events</string>
     <string name="no_services">No services</string>
     <string name="none">None</string>
-    <string name="notification_reason">Notifications are needed for VPN prompts and timer actions.</string>
+    <string name="notification_reason">Allow VPN prompts and timer actions</string>
     <string name="off">Off</string>
     <string name="offline">Offline</string>
     <string name="on">On</string>
@@ -102,8 +94,6 @@
     <string name="open_browser">Open in browser</string>
     <string name="paper">Paper</string>
     <string name="preview">Preview</string>
-    <string name="preview_media">Media</string>
-    <string name="preview_monitoring">Monitoring</string>
     <string name="profile_name">Profile name</string>
     <string name="provider">Provider</string>
     <string name="quick_timer">Quick timer</string>
@@ -112,7 +102,6 @@
     <string name="restore">Restore</string>
     <string name="restore_backup">Restore backup?</string>
     <string name="retry">Retry</string>
-    <string name="rose">Rose</string>
     <string name="safe">Safe · Ask first</string>
     <string name="sand">Sand</string>
     <string name="save">Save</string>
@@ -123,19 +112,18 @@
     <string name="schedules">Schedules</string>
     <string name="search">Search</string>
     <string name="select_all">Select all</string>
-    <string name="service_count">%1$d services</string>
     <string name="service_open_failed">Could not open service</string>
     <string name="services">Services</string>
     <string name="settings">Settings</string>
     <string name="setup_step">Setup · %1$d/4</string>
-    <string name="setup_vpn_question">Do you need a VPN to reach your services?</string>
+    <string name="setup_vpn_question">Service access</string>
     <string name="show_groups">Show groups</string>
     <string name="skip">Skip</string>
     <string name="slate">Slate</string>
     <string name="source_code">Source code</string>
     <string name="source_url" translatable="false">https://github.com/kyamoun/badboud-android</string>
     <string name="start_timer">Start timer</string>
-    <string name="storage_recovery">Configuration could not be loaded. Original saved as config.recovery.json.</string>
+    <string name="storage_recovery">Could not load configuration</string>
     <string name="success_status">2xx–3xx</string>
     <string name="suggest_vpn">Suggest VPN</string>
     <string name="system">System</string>
@@ -144,7 +132,6 @@
     <string name="time_24h">Time (HH:mm)</string>
     <string name="timeout_ms">Timeout (ms)</string>
     <string name="tunnel_name">Tunnel name</string>
-    <string name="turn_on">Turn on</string>
     <string name="turn_on_vpn">Turn on VPN</string>
     <string name="two_hours">2 hours</string>
     <string name="ungrouped">Ungrouped</string>
@@ -157,4 +144,24 @@
     <string name="vpn_automation">VPN &amp; automation</string>
     <string name="vpn_not_configured">No VPN configured</string>
     <string name="vpn_required">VPN required</string>
+    <string name="allow_tunnel_control">Allow tunnel control</string>
+    <string name="app_lock_label">App lock</string>
+    <string name="security_section">Security</string>
+    <string name="secure_screen_required">Set a device screen lock to enable app lock</string>
+    <string name="lock_after_label">Lock after</string>
+    <string name="lock_immediately">Immediately</string>
+    <string name="server_unreachable">Server unreachable</string>
+    <string name="vpn_suggested">VPN needed for private services</string>
+    <string name="move_earlier">Move earlier</string>
+    <string name="move_later">Move later</string>
+    <string name="preview_files">Files</string>
+    <string name="preview_photos">Photos</string>
+    <string name="preview_metrics">Metrics</string>
+    <string name="test_connection">Test connection</string>
+    <string name="no_flame_services">No services to import</string>
+    <string name="until_time">Until %1$s</string>
+    <plurals name="services_down">
+        <item quantity="one">%d service down</item>
+        <item quantity="other">%d services down</item>
+    </plurals>
 </resources>

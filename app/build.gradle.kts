@@ -80,6 +80,12 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    implementation(libs.biometric)
+    constraints {
+        implementation("androidx.fragment:fragment:1.3.6") {
+            because("Activity Result permission and document launchers require Fragment 1.3 or later")
+        }
+    }
     implementation(libs.browser)
     implementation(libs.core.ktx)
     testImplementation(libs.junit)

@@ -9,7 +9,7 @@ internal data class HttpBytes(val bytes: ByteArray, val contentType: String, val
 
 /** Bounded reads and redirects; never permits a redirect to file/content/etc. */
 internal object HttpFetch {
-    fun get(url: String, maxBytes: Int, timeoutMs: Int = 4000): HttpBytes {
+    fun get(url: String, maxBytes: Int, timeoutMs: Int = 4000, prefixOnly: Boolean = false): HttpBytes {
         var current = url
         repeat(6) { redirect ->
             val uri = URI(current)
@@ -28,13 +28,18 @@ internal object HttpFetch {
                     current = uri.resolve(location).toString()
                 } else {
                     check(status in 200..299) { "HTTP $status" }
-                    check(connection.contentLengthLong <= maxBytes) { "Response exceeds $maxBytes bytes" }
+                    check(prefixOnly || connection.contentLengthLong <= maxBytes) { "Response exceeds $maxBytes bytes" }
                     val bytes = connection.inputStream.use { input ->
                         val output = ByteArrayOutputStream()
                         val buffer = ByteArray(4096)
                         var count = input.read(buffer)
                         while (count != -1) {
-                            check(output.size() + count <= maxBytes) { "Response exceeds $maxBytes bytes" }
+                            val remaining = maxBytes - output.size()
+                            if (prefixOnly && count >= remaining) {
+                                output.write(buffer, 0, remaining)
+                                break
+                            }
+                            check(count <= remaining) { "Response exceeds $maxBytes bytes" }
                             output.write(buffer, 0, count)
                             count = input.read(buffer)
                         }

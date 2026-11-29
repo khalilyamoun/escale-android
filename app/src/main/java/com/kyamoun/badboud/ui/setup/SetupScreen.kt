@@ -1,9 +1,12 @@
 package com.kyamoun.badboud.ui.setup
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.AppServices
@@ -19,40 +22,49 @@ fun SetupScreen(services: AppServices, config: Config, step: Int, onStep: (Int) 
                 onFinish: () -> Unit, onConfig: ((Config) -> Config) -> Unit,
                 onAddService: () -> Unit, onImport: () -> Unit, onFlame: () -> Unit,
                 results: Map<String,HealthResult>, refreshing: Boolean, onRefresh: () -> Unit,
-                onSaveCheck: (HealthCheck) -> Unit, onDeleteCheck: (String) -> Unit) {
+                onSaveCheck: (HealthCheck) -> Unit, onDeleteCheck: (String) -> Unit,
+                busy: Boolean, onTestConnect: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        LinearProgressIndicator(progress = { (step + 1) / 4f },modifier = Modifier.fillMaxWidth())
         Box(Modifier.weight(1f)) {
             when(step) {
                 0 -> FormColumn {
-                    Text(stringResource(R.string.setup_vpn_question),style = MaterialTheme.typography.titleLarge)
-                    ProviderPanel(services,config.vpn,{ value -> onConfig { it.copy(vpn = value) } })
+                    Image(painterResource(R.drawable.ic_badboud), stringResource(R.string.app_name), Modifier.size(56.dp))
+                    Section(stringResource(R.string.setup_vpn_question)) {
+                        ProviderPanel(services,config.vpn) { change -> onConfig { it.copy(vpn = change(it.vpn)) } }
+                        if (config.vpn.required && config.vpn.provider != VpnProviderId.None)
+                            TextButton(enabled = !busy, onClick = onTestConnect) { Text(stringResource(R.string.test_connection)) }
+                    }
                 }
                 1 -> FormColumn {
-                    Text(stringResource(R.string.services),style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.service_count,config.services.size),style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = onAddService,modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_service)) }
-                    OutlinedButton(onClick = onFlame,modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_flame)) }
-                    OutlinedButton(onClick = onImport,modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_json)) }
+                    Section(stringResource(R.string.services)) {
+                        ActionRow(stringResource(R.string.add_service), onAddService)
+                        ActionRow(stringResource(R.string.import_flame), onFlame)
+                        ActionRow(stringResource(R.string.import_json), onImport)
+                    }
                     HorizontalDivider()
-                    AppearancePanel(config.appearance,{ value -> onConfig { it.copy(appearance = value) } })
-                    AppearancePreview(config.appearance)
+                    Section(stringResource(R.string.appearance)) {
+                        AppearancePanel(config.appearance) { change -> onConfig { it.copy(appearance = change(it.appearance)) } }
+                    }
+                    Section(stringResource(R.string.preview)) { AppearancePreview(services, config) }
                 }
                 2 -> HealthScreen(config.checks,results,config.services.firstOrNull()?.url,refreshing,onRefresh,onSaveCheck,onDeleteCheck)
                 else -> FormColumn {
-                    Text(stringResource(R.string.automation),style = MaterialTheme.typography.titleLarge)
-                    if (config.vpn.required && config.vpn.provider != VpnProviderId.None)
-                        AutomationPanel(services,config.automation,{ value -> onConfig { it.copy(automation = value) } })
-                    else Text(stringResource(R.string.vpn_not_configured),color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Section(stringResource(R.string.automation)) {
+                        if (config.vpn.required && config.vpn.provider != VpnProviderId.None)
+                            AutomationPanel(services,config.automation) { change -> onConfig { it.copy(automation = change(it.automation)) } }
+                        else Text(stringResource(R.string.vpn_not_configured),color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
         HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (step > 0) TextButton(onClick = { onStep(step - 1) }) { Text(stringResource(R.string.back)) }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { if (step < 3) onStep(step + 1) else onFinish() }) { Text(stringResource(R.string.skip)) }
-            Button(onClick = { if (step < 3) onStep(step + 1) else onFinish() }) {
+            val next = { if (step < 3) onStep(step + 1) else onFinish() }
+            TextButton(onClick = next) { Text(stringResource(R.string.skip)) }
+            Button(onClick = next, shape = MaterialTheme.shapes.small) {
                 Text(stringResource(if (step < 3) R.string.next else R.string.finish))
             }
         }

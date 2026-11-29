@@ -3,25 +3,27 @@ package com.kyamoun.badboud.automation
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.kyamoun.badboud.appServices
+import android.util.Log
+import com.kyamoun.badboud.awaitAppServices
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        CoroutineScope(Dispatchers.IO).launch {
             try {
-                context.appServices.vpnMonitor.refresh()
-                context.appServices.automation.reschedule()
-                context.appServices.stateStore.log(intent.action.orEmpty(), "Reschedule", "Alarms restored")
-            } catch (error: Exception) {
-                runCatching {
-                    context.appServices.stateStore.log(intent.action.orEmpty(), "Reschedule failed",
-                        error.message ?: error.javaClass.simpleName)
+                val services = context.awaitAppServices()
+                try {
+                    val clockChanged = intent.action == Intent.ACTION_TIME_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED
+                    services.automation.reschedule(clockChanged)
+                    services.stateStore.log(intent.action.orEmpty(), "Reschedule", "Alarms restored")
+                } catch (failure: Exception) {
+                    services.stateStore.log(intent.action.orEmpty(), "Reschedule failed", failure.message ?: failure.javaClass.simpleName)
                 }
+            } catch (failure: Exception) {
+                Log.e("Badboud", "Cannot restore automation services", failure)
             } finally { pending.finish() }
         }
     }

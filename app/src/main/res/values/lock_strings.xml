@@ -1,0 +1,5 @@
+<resources>
+    <string name="unlock_app">Unlock</string>
+    <string name="lock_prompt_title">Unlock Badboud</string>
+    <string name="enable_lock_title">Enable app lock</string>
+</resources>

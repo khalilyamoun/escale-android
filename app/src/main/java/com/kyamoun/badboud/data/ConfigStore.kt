@@ -35,26 +35,28 @@ class ConfigStore(context: Context) {
     }
 
     suspend fun update(transform: (Config) -> Config) = mutex.withLock {
-        persist(transform(_config.value))
+        withContext(Dispatchers.IO) {
+            val next = transform(_config.value)
+            if (next != _config.value || _error.value != null) persist(next)
+        }
     }
 
-    suspend fun replace(config: Config) = mutex.withLock { persist(config) }
+    suspend fun replace(config: Config) = update { config }
 
     /** A connect action must see provider edits already queued by its text field. */
     suspend fun awaitWrites() = mutex.withLock { }
 
-    private suspend fun persist(config: Config) = withContext(Dispatchers.IO) {
-        // Round-trip also applies the same validation used for imported files.
+    private fun persist(config: Config) {
+        // encode validates the same model and references as import.
         val encoded = ConfigCodec.encode(config)
-        val validated = ConfigCodec.decode(encoded)
         val temporary = File(file.parentFile, "config.json.tmp")
         try {
             FileOutputStream(temporary).use { stream ->
-                stream.write(ConfigCodec.encode(validated).toByteArray(Charsets.UTF_8))
+                stream.write(encoded.toByteArray(Charsets.UTF_8))
                 stream.fd.sync()
             }
             check(temporary.renameTo(file)) { "Could not replace config.json" }
-            _config.value = validated
+            _config.value = config
             _error.value = null
         } finally {
             temporary.delete()

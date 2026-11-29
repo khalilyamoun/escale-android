@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -13,6 +14,9 @@ import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
+import com.kyamoun.badboud.ui.home.ServiceIcon
+import com.kyamoun.badboud.ui.settings.LocalNetworkAccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.util.UUID
 
@@ -21,59 +25,94 @@ fun validWebUrl(text: String): Boolean = WebUrl.isValid(text.trim())
 @Composable
 fun ServiceEditor(services: AppServices, config: Config, original: Service?, sharedUrl: String?,
                   onSave: (Service, Group?) -> Unit, onDelete: (() -> Unit)? = null) {
-    var name by rememberSaveable(original?.id) { mutableStateOf(original?.name.orEmpty()) }
-    var url by rememberSaveable(original?.id) { mutableStateOf(original?.url ?: sharedUrl.orEmpty()) }
-    var groupId by rememberSaveable(original?.id) { mutableStateOf(original?.groupId) }
-    var newGroup by rememberSaveable(original?.id) { mutableStateOf("") }
-    var needsVpn by rememberSaveable(original?.id) { mutableStateOf(original?.needsVpn ?: true) }
-    var checkId by rememberSaveable(original?.id) { mutableStateOf(original?.checkId) }
-    var appPackage by rememberSaveable(original?.id) { mutableStateOf(original?.appPackage.orEmpty()) }
-    var iconUrl by rememberSaveable(original?.id) { mutableStateOf(original?.iconUrl.orEmpty()) }
-    var picker by remember { mutableStateOf(false) }
-    var touched by rememberSaveable(original?.id) { mutableStateOf(false) }
-    LaunchedEffect(url) {
-        if (validWebUrl(url) && name.isBlank()) {
+    val draftId = rememberSaveable { original?.id ?: UUID.randomUUID().toString() }
+    val newGroupId = rememberSaveable { UUID.randomUUID().toString() }
+    var manualName by rememberSaveable { mutableStateOf(original != null) }
+    var name by rememberSaveable { mutableStateOf(original?.name.orEmpty()) }
+    var url by rememberSaveable { mutableStateOf(original?.url ?: sharedUrl.orEmpty()) }
+    var groupId by rememberSaveable { mutableStateOf(original?.groupId) }
+    var newGroup by rememberSaveable { mutableStateOf("") }
+    var needsVpn by rememberSaveable { mutableStateOf(original?.needsVpn ?: true) }
+    var checkId by rememberSaveable { mutableStateOf(original?.checkId) }
+    var appPackage by rememberSaveable { mutableStateOf(original?.appPackage.orEmpty()) }
+    var iconUrl by rememberSaveable { mutableStateOf(original?.iconUrl.orEmpty()) }
+    var picker by rememberSaveable { mutableStateOf(false) }
+    var touched by rememberSaveable { mutableStateOf(false) }
+    var previewUrl by remember { mutableStateOf<String?>(null) }
+    var permissionRevision by remember { mutableIntStateOf(0) }
+    val previewOverride by produceState<String?>(null, iconUrl) {
+        if (validWebUrl(iconUrl)) {
             delay(700)
-            val metadata = runCatching { services.faviconCache.metadata(url.trim()) }.getOrNull()
-            if (name.isBlank()) name = metadata?.title.orEmpty()
+            value = iconUrl.trim()
+        } else value = null
+    }
+    LaunchedEffect(url, permissionRevision) {
+        previewUrl = null
+        if (!manualName) name = ""
+        if (validWebUrl(url)) {
+            delay(700)
+            val address = url.trim()
+            previewUrl = address
+            if (!manualName) {
+                val metadata = try {
+                    services.faviconCache.metadata(address)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                if (!manualName) name = metadata?.title.orEmpty()
+            }
         }
     }
     FormColumn {
         OutlinedTextField(url, { url = it; touched = true }, label = { Text(stringResource(R.string.url)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true,
-            isError = touched && !validWebUrl(url), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        ChoiceField(stringResource(R.string.group), listOf<String?>(null) + config.groups.map { it.id },
-            groupId, { id -> config.groups.find { it.id == id }?.name ?: stringResource(R.string.none) },
-            { groupId = it; newGroup = "" })
-        OutlinedTextField(newGroup, { newGroup = it }, label = { Text(stringResource(R.string.new_group)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        ToggleRow(stringResource(R.string.needs_vpn), needsVpn, { needsVpn = it })
-        ChoiceField(stringResource(R.string.health_check), listOf<String?>(null) + config.checks.map { it.id },
-            checkId, { id -> config.checks.find { it.id == id }?.name ?: stringResource(R.string.none) },
-            { checkId = it })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = MaterialTheme.typography.bodySmall.fontFamily),
+            isError = touched && url.isNotBlank() && !validWebUrl(url), modifier = Modifier.fillMaxWidth())
+        if (validWebUrl(url)) LocalNetworkAccess { permissionRevision++ }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            previewUrl?.let { address ->
+                ServiceIcon(services, Service(draftId, name, address, iconUrl = previewOverride),
+                    config.appearance.iconStyle, permissionRevision)
+            }
+            OutlinedTextField(name, { name = it; manualName = true }, label = { Text(stringResource(R.string.name)) },
+                singleLine = true, modifier = Modifier.weight(1f))
+        }
+        HorizontalDivider()
+        Column {
+            ChoiceField(stringResource(R.string.group), listOf<String?>(null) + config.groups.map { it.id } + newGroupId,
+                groupId, { id -> if (id == newGroupId) stringResource(R.string.new_group)
+                    else config.groups.find { it.id == id }?.name ?: stringResource(R.string.none) }, { groupId = it })
+            if (groupId == newGroupId) OutlinedTextField(newGroup, { newGroup = it },
+                label = { Text(stringResource(R.string.new_group)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            ToggleRow(stringResource(R.string.needs_vpn), needsVpn, { needsVpn = it })
+            ChoiceField(stringResource(R.string.health_check), listOf<String?>(null) + config.checks.map { it.id },
+                checkId, { id -> config.checks.find { it.id == id }?.name ?: stringResource(R.string.none) },
+                { checkId = it })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(appPackage, { appPackage = it }, label = { Text(stringResource(R.string.android_package)) },
                 singleLine = true, modifier = Modifier.weight(1f))
-            TextButton(onClick = { picker = true }, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)) {
-                Text(stringResource(R.string.choose))
-            }
+            TextButton(onClick = { picker = true }) { Text(stringResource(R.string.choose)) }
         }
         OutlinedTextField(iconUrl, { iconUrl = it }, label = { Text(stringResource(R.string.icon_url)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true,
             isError = iconUrl.isNotBlank() && !validWebUrl(iconUrl), modifier = Modifier.fillMaxWidth())
-        Button(enabled = name.isNotBlank() && validWebUrl(url) && (iconUrl.isBlank() || validWebUrl(iconUrl)),
-            onClick = {
-                val group = newGroup.trim().takeIf { it.isNotEmpty() }?.let { label ->
-                    config.groups.firstOrNull { it.name.equals(label,true) } ?: Group(UUID.randomUUID().toString(),label)
-                }
-                onSave(Service(original?.id ?: UUID.randomUUID().toString(),name.trim(),url.trim(),
-                    group?.id ?: groupId,iconUrl.trim().ifBlank { null },appPackage.trim().ifBlank { null },
-                    checkId,needsVpn),group)
-            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save)) }
-        if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete),
-            color = MaterialTheme.colorScheme.error) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (onDelete != null) TextButton(onClick = onDelete) {
+                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.weight(1f))
+            Button(enabled = name.isNotBlank() && validWebUrl(url) && (iconUrl.isBlank() || validWebUrl(iconUrl))
+                && (groupId != newGroupId || newGroup.isNotBlank()), shape = MaterialTheme.shapes.small,
+                onClick = {
+                    val group = if (groupId == newGroupId) config.groups.firstOrNull { it.name.equals(newGroup.trim(), true) }
+                        ?: Group(newGroupId, newGroup.trim()) else null
+                    onSave(Service(draftId, name.trim(), url.trim(), group?.id ?: groupId,
+                        iconUrl.trim().ifBlank { null }, appPackage.trim().ifBlank { null }, checkId, needsVpn), group)
+                }) { Text(stringResource(R.string.save)) }
+        }
     }
     if (picker) AppPickerDialog(false, { appPackage = it.orEmpty(); picker = false }, { picker = false })
 }

@@ -1,68 +1,57 @@
 # Badboud
 
-A native Android dashboard for self-hosted services. Your links stay on the phone, even when your server is unreachable. Health checks distinguish connectivity and server failures; VPN controls and alarms connect only when you need them.
+Badboud keeps a self-hosted service directory on your Android phone. Links stay available offline. The dashboard shows connectivity, check results and the current VPN state, and can connect on demand when a server is unreachable.
 
-- Local services and groups, grid/list/compact layouts, six themes and five accents.
-- Share a browser URL to add it, open installed apps or Custom Tabs, and reorder services.
-- Up to ten parallel HTTP health checks, per-service status, cached favicons.
-- VPN schedules, hard or safe idle-off, fixed quick timers, and a Quick Settings tile.
-- JSON backup/restore through Android's document picker; Flame import with selection and URL deduplication.
-- A persistent log of the last 50 automation events.
+- Organize services into groups, switch between grid, list and compact views, and drag to reorder. Six themes use Geist, Geist Mono and a cobalt accent.
+- Share a URL from a browser, add it by hand, or select entries from a Flame import. Services open in their configured Android app or a Custom Tab.
+- Run up to ten HTTP health checks. Home shows linked service status, and Health shows latency and the time of the last change.
+- Connect on a schedule or for 30, 60 or 120 minutes. Idle-off can ask first or disconnect automatically. The event log keeps the last 50 automation events.
+- Enable **Settings → Security → App lock** to require local authentication on launch. Choose immediate locking or a background grace period of 1, 5 or 15 minutes. While enabled, app lock protects the dashboard in Recents and blocks screenshots. VPN notification actions remain available.
 
-Android 8.0 (API 26) or newer. No account or server component is required.
+Android 8.0 (API 26) or newer. No account or companion server is required.
 
 ## Screenshots
 
-Screenshots will be added after device verification: home (Graphite/Paper), setup, health checks, VPN automation, and service editor.
+Device screenshots of Home, Health and VPN automation will follow device verification. The [icon concept sheet](design/logo/concepts.png) shows the selected launcher mark and two alternatives.
 
 ## VPN providers
 
-| Provider | Control | Requirements |
+| Provider | Control | Setup |
 | --- | --- | --- |
-| Tailscale | Broadcast, then guided fallback | Installed Tailscale; app confirms actual system VPN state |
-| WireGuard | Broadcast, then guided fallback | Tunnel name; enable “Allow remote control apps” in WireGuard |
-| OpenVPN for Android | Guided activity | Profile name; background requests appear as notification actions |
-| OpenVPN Connect | Guided | Connect/disconnect in the provider app |
-| Other app / any VPN | Guided | Choose an installed app, or use Android VPN settings |
-| None | Hidden | Public/local services without VPN |
+| Tailscale | Broadcast with a guided fallback | Install Tailscale and sign in |
+| WireGuard | Broadcast with a guided fallback | Enter the tunnel name, allow remote control in WireGuard and grant tunnel control when requested |
+| OpenVPN for Android | Guided activity | Select or enter a profile |
+| OpenVPN Connect | Guided | Connect or disconnect in the provider app |
+| Other app / any VPN | Guided | Choose an installed app or use Android VPN settings |
+| None | VPN controls hidden | Use public or local services directly |
 
-Provider intents, timing, and restrictions are documented in [docs/vpn-providers.md](docs/vpn-providers.md).
-
-## Build
-
-Install JDK 21, Android SDK Platform 36 and Gradle **9.9.3**. This repository intentionally contains no wrapper scripts or wrapper JAR. Generate them locally:
-
-```sh
-gradle wrapper --gradle-version 9.9.3
-./gradlew testDebugUnitTest lintRelease assembleDebug
-```
-
-The version catalog pins AGP **9.5.3**, Kotlin Compose/serialization **2.4.21**, and Compose BOM **2026.11.01**. AGP supplies built-in Kotlin; do not apply `org.jetbrains.kotlin.android`. Only the dependencies permitted in `SPEC.md` are used.
-
-The maintainer supplies licensed Geist TTFs in `app/src/main/res/font/` as `geist_regular.ttf`, `geist_medium.ttf`, `geist_semibold.ttf`, and `geist_mono_regular.ttf`. The single typography definition falls back to system fonts when those files are absent; a resource keep rule preserves dynamically looked-up fonts in release builds. The implementation does not generate font binaries. See `third_party/geist/LICENSE.txt` when using the supplied fonts.
-
-Release builds enable R8 and resource shrinking:
-
-```sh
-./gradlew assembleRelease
-```
-
-Set all four Gradle properties or environment variables to sign: `BADBOUD_KEYSTORE`, `BADBOUD_KEYSTORE_PASSWORD`, `BADBOUD_KEY_ALIAS`, `BADBOUD_KEY_PASSWORD`. Partial or missing credentials produce an unsigned release without configuring signing. Keep keystores outside the repository. APK size targets less than 4 MB; measure the release artifact after building.
+Badboud observes the system VPN transport. Android can report a VPN established by another provider. Background requests that require user interaction open the provider through a notification. [Provider intents and behavior](docs/vpn-providers.md)
 
 ## Automation
 
-Automation uses `AlarmManager`, receivers and finite coroutines, with no permanent foreground service. Exact alarms are requested only when automation is enabled; denied access uses inexact alarms. Android and device vendors may delay alarms. Notification permission is needed for safe prompts and guided providers. Safe mode never disconnects without the user's answer.
+An enabled schedule can protect a session overnight. For example, an ON at 22:00 suspends idle-off until the next scheduled OFF at 14:00. Fixed timers have their own off deadline. From the Quick Settings tile, tap to connect for 30 minutes or disconnect. Long-press for the other durations and automation settings.
 
-A schedule ON protects the session from idle-off until the next schedule OFF. Quick timers deliberately end at their deadline regardless of activity. Device traffic counting is optional and uses whole-device byte counters; Android does not expose arbitrary third-party app traffic.
+Safe idle-off asks before disconnecting. Grant notifications for prompts and guided actions. Exact-alarm access improves timing. With inexact alarms or Doze, Android can deliver an alarm late. Optional traffic activity uses whole-device counters.
+
+## Build
+
+Use JDK 21, Gradle 9.9.3 and Android SDK Platform 37.2. The app uses AGP 9.5.3 with built-in Kotlin, Kotlin Compose and serialization plugins 2.4.21, Compose BOM 2026.11.01 and AndroidX Biometric 1.1.0. It targets API 37 and supports API 26 and up.
+
+Generate the wrapper locally if needed, then build and verify.
+
+```sh
+gradle wrapper --gradle-version 9.9.3
+./gradlew testDebugUnitTest lintRelease assembleDebug assembleRelease
+```
+
+Release builds use R8 and resource shrinking. Set all four Gradle properties or environment variables to sign a release APK — `BADBOUD_KEYSTORE`, `BADBOUD_KEYSTORE_PASSWORD`, `BADBOUD_KEY_ALIAS` and `BADBOUD_KEY_PASSWORD`. With incomplete credentials the release APK is unsigned. The APK size target is under 4 MB.
+
+The four bundled Geist fonts are in `app/src/main/res/font/`. [Geist license](third_party/geist/LICENSE.txt)
 
 ## Privacy and storage
 
-No telemetry, analytics, advertisements or remote accounts. Network calls go only to configured service/check/Flame URLs and icon URLs supplied by their pages or explicit overrides. Android opens source links and services only when requested. Configuration lives in private `filesDir/config.json`, replaced atomically; runtime state is separate. Backups use the same versioned JSON document and may contain private hostnames or URL credentials. Android automatic cloud backup is disabled; use Export to choose where a backup goes.
+Badboud has no telemetry, ads or remote account. The app makes HTTP requests to the service, health, Flame and icon addresses you configure, including redirects and favicon links returned by those sites. On Android 17 and later, grant local network access for LAN endpoints.
 
-## Verification
+Configuration is an atomic, private `config.json`. Automation state and logs are stored separately. Export and import use Android’s document picker. Exported JSON can contain private URLs and credentials. Restoring a backup preserves the receiving phone’s app-lock settings. App lock controls access to the dashboard. Android handles biometrics and device credentials.
 
-Pure JVM tests cover schedule and DST behavior, idle decisions, banner priority, Flame mapping, config migration/round-trip and HTTP status acceptance. See [NOTES.md](NOTES.md) for device checks and build limitations. The development sandbox cannot run Gradle or access the network; no successful Android build is claimed.
-
-## License
-
-[MIT](LICENSE).
+[Implementation notes and device checks](NOTES.md) · [MIT license](LICENSE)

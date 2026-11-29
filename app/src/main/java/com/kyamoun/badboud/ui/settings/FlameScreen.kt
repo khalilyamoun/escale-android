@@ -1,6 +1,9 @@
 package com.kyamoun.badboud.ui.settings
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,58 +18,63 @@ import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.service.validWebUrl
-import kotlinx.coroutines.launch
+import androidx.lifecycle.viewmodel.compose.viewModel
+import java.util.UUID
+import androidx.compose.runtime.saveable.rememberSaveable
 
 @Composable
 fun FlameScreen(services: AppServices, vpnAvailable: Boolean, onVpn: () -> Unit,
                 onImport: (List<Service>,List<Group>) -> Unit) {
-    var url by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<FlamePreview?>(null) }
-    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(url,{ url = it },label = { Text(stringResource(R.string.flame_url)) },singleLine = true,
+    var url by rememberSaveable { mutableStateOf("") }
+    val id = rememberSaveable { UUID.randomUUID().toString() }
+    val draft: FlameDraft = viewModel()
+    LaunchedEffect(id, draft) { draft.open(id) }
+    if (!draft.isOpen(id)) return
+    val selected = draft.selected
+    fun preview() { draft.fetch(services.flameImporter, url) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(url,{
+            draft.clearSource()
+            url = it
+        },label = { Text(stringResource(R.string.flame_url)) },singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),modifier = Modifier.fillMaxWidth())
-        Button(enabled = !loading && validWebUrl(url),onClick = {
-            scope.launch {
-                loading = true; error = false
-                runCatching { services.flameImporter.preview(url.trim()) }
-                    .onSuccess { preview = it; selected = it.services.map(Service::id).toSet() }
-                    .onFailure { error = true }
-                loading = false
-            }
-        }) { Text(stringResource(R.string.preview)) }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (error) {
+        LocalNetworkAccess { if (draft.error && validWebUrl(url)) preview() }
+        Button(enabled = !draft.loading && validWebUrl(url), shape = MaterialTheme.shapes.small, onClick = ::preview) {
+            Text(stringResource(R.string.preview))
+        }
+        if (draft.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (draft.error) {
             Text(stringResource(R.string.flame_unreachable),color = MaterialTheme.colorScheme.error)
             if (vpnAvailable) TextButton(onClick = onVpn) { Text(stringResource(R.string.turn_on_vpn)) }
         }
-        preview?.let { data ->
+        draft.preview?.let { data ->
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { selected = data.services.map(Service::id).toSet() }) { Text(stringResource(R.string.select_all)) }
-                Button(enabled = selected.isNotEmpty(),onClick = {
+                TextButton(onClick = { draft.selected = data.services.map(Service::id).toSet() }) { Text(stringResource(R.string.select_all)) }
+                Button(enabled = selected.isNotEmpty(), shape = MaterialTheme.shapes.small, onClick = {
                     val chosen = data.services.filter { it.id in selected }
                     onImport(chosen,data.groups.filter { group -> chosen.any { it.groupId == group.id } })
                 }) { Text(stringResource(R.string.import_count,selected.size)) }
             }
+            if (data.services.isEmpty()) Text(stringResource(R.string.no_flame_services),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f)) {
                 items(data.services,key = { it.id }) { service ->
-                    Row(Modifier.fillMaxWidth().clickable {
-                        selected = if (service.id in selected) selected - service.id else selected + service.id
-                    }.padding(vertical = 8.dp),verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Checkbox(service.id in selected,{ checked ->
-                            selected = if (checked) selected + service.id else selected - service.id
-                        })
-                        Column {
-                            Text(service.name)
-                            Text(service.url,style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            data.groups.firstOrNull { it.id == service.groupId }?.let { Text(it.name,
-                                style = MaterialTheme.typography.labelSmall) }
+                    Row(Modifier.fillMaxWidth().toggleable(value = service.id in selected, role = Role.Checkbox,
+                        onValueChange = { checked -> draft.selected = if (checked) selected + service.id else selected - service.id })
+                        .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Checkbox(service.id in selected, null)
+                        Column(Modifier.weight(1f)) {
+                            Text(service.name, style = MaterialTheme.typography.titleSmall)
+                            Text(service.url, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        data.groups.firstOrNull { it.id == service.groupId }?.let {
+                            Text(it.name, Modifier.widthIn(max = 96.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    HorizontalDivider()
                 }
             }
         }

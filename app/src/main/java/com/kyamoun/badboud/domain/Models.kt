@@ -18,6 +18,7 @@ data class Config(
     val checks: List<HealthCheck> = emptyList(),
     val appearance: Appearance = Appearance(),
     val automation: Automation = Automation(),
+    val security: AppLock = AppLock(),
 )
 
 @Serializable

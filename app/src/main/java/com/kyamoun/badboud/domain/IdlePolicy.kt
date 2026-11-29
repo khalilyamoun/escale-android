@@ -9,6 +9,7 @@ data class IdleInput(
     val foreground: Boolean = false,
     val lastPromptAt: Long? = null,
     val trafficActive: Boolean = false,
+    val keepUntil: Long? = null,
 )
 
 sealed interface IdleDecision {
@@ -26,7 +27,7 @@ object IdlePolicy {
         // A wall-clock change must not cause an immediate shutdown or defer an alarm indefinitely.
         val activity = input.lastActivity.coerceAtMost(input.now)
         val prompt = input.lastPromptAt?.coerceAtMost(input.now) ?: Long.MIN_VALUE
-        val deadline = maxOf(activity, prompt) + period
+        val deadline = input.keepUntil ?: (maxOf(activity, prompt) + period)
         if (input.now < deadline) return IdleDecision.Rearm(deadline)
         return if (input.idle.mode == IdleMode.Safe) IdleDecision.Prompt else IdleDecision.TurnOff
     }

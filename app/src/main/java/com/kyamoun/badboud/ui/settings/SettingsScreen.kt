@@ -1,119 +1,139 @@
 package com.kyamoun.badboud.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
+import com.kyamoun.badboud.ui.home.ServiceEntry
+import java.util.UUID
 
 @Composable
-fun SettingsScreen(config: Config, version: String, onAppearance: (Appearance) -> Unit,
-                   onGroups: (List<Group>) -> Unit, onExport: () -> Unit, onImport: () -> Unit,
-                   onFlame: () -> Unit, onSource: () -> Unit) {
+fun SettingsScreen(config: Config, version: String, onAppearance: ((Appearance) -> Appearance) -> Unit,
+                   onGroups: ((List<Group>) -> List<Group>) -> Unit, onExport: () -> Unit, onImport: () -> Unit,
+                   onFlame: () -> Unit, onSource: () -> Unit, deviceSecure: Boolean, lockEnabled: Boolean,
+                   lockAfterMinutes: Int, onLockChange: (Boolean) -> Unit, onLockDelayChange: (Int) -> Unit) {
     FormColumn {
         Section(stringResource(R.string.appearance)) { AppearancePanel(config.appearance,onAppearance) }
         HorizontalDivider()
         Section(stringResource(R.string.groups)) { GroupManager(config.groups,onGroups) }
         HorizontalDivider()
+        Section(stringResource(R.string.security_section)) {
+            ToggleRow(stringResource(R.string.app_lock_label), lockEnabled, onLockChange,
+                detail = if (deviceSecure) null else stringResource(R.string.secure_screen_required), enabled = deviceSecure)
+            if (lockEnabled) ChoiceField(stringResource(R.string.lock_after_label), listOf(0,1,5,15), lockAfterMinutes,
+                { if (it == 0) stringResource(R.string.lock_immediately) else stringResource(R.string.timer_minutes, it) },
+                onLockDelayChange)
+            LocalNetworkAccess()
+        }
+        HorizontalDivider()
         Section(stringResource(R.string.backup)) {
-            OutlinedButton(onClick = onExport,modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.export_json)) }
-            OutlinedButton(onClick = onImport,modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_json)) }
-            OutlinedButton(onClick = onFlame,modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_flame)) }
+            ActionRow(stringResource(R.string.export_json), onExport)
+            ActionRow(stringResource(R.string.import_json), onImport)
+            ActionRow(stringResource(R.string.import_flame), onFlame)
         }
         HorizontalDivider()
         Section(stringResource(R.string.about)) {
-            Text(stringResource(R.string.version,version),style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onSource) { Text(stringResource(R.string.source_code)) }
+            Text(stringResource(R.string.version, version), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ActionRow(stringResource(R.string.source_code), onSource)
         }
     }
 }
 
 @Composable
-fun AppearancePanel(appearance: Appearance, onChange: (Appearance) -> Unit) {
+fun AppearancePanel(appearance: Appearance, onChange: ((Appearance) -> Appearance) -> Unit) {
     ChoiceField(stringResource(R.string.theme),ThemeId.entries.toList(),appearance.theme,
-        { themeLabel(it) }, { onChange(appearance.copy(theme = it)) })
-    ChoiceField(stringResource(R.string.accent),Accent.entries.toList(),appearance.accent,
-        { accentLabel(it) }, { onChange(appearance.copy(accent = it)) })
+        { themeLabel(it) }, { theme -> onChange { it.copy(theme = theme) } })
     ChoiceField(stringResource(R.string.layout),Layout.entries.toList(),appearance.layout,
-        { layoutLabel(it) }, { onChange(appearance.copy(layout = it)) })
+        { layoutLabel(it) }, { layout -> onChange { it.copy(layout = layout) } })
     if (appearance.layout == Layout.Grid) ChoiceField(stringResource(R.string.columns),listOf(2,3,4,5),
-        appearance.columns,{ it.toString() },{ onChange(appearance.copy(columns = it)) })
-    ToggleRow(stringResource(R.string.show_groups),appearance.showGroups,{ onChange(appearance.copy(showGroups = it)) })
+        appearance.columns,{ it.toString() },{ columns -> onChange { it.copy(columns = columns) } })
+    ToggleRow(stringResource(R.string.show_groups),appearance.showGroups,{ show -> onChange { it.copy(showGroups = show) } })
     ChoiceField(stringResource(R.string.icons),IconStyle.entries.toList(),appearance.iconStyle,
         { if (it == IconStyle.Favicon) stringResource(R.string.favicon) else stringResource(R.string.monogram) },
-        { onChange(appearance.copy(iconStyle = it)) })
+        { style -> onChange { it.copy(iconStyle = style) } })
 }
 
 @Composable
-fun AppearancePreview(appearance: Appearance) {
-    val labels = listOf(stringResource(R.string.preview_media),stringResource(R.string.preview_monitoring))
-    val horizontal = appearance.layout == Layout.Grid
-    Surface(tonalElevation = 2.dp, shape = MaterialTheme.shapes.medium) {
-        if (horizontal) Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            labels.forEach { label ->
-                OutlinedCard(Modifier.weight(1f)) {
-                    Column(Modifier.padding(16.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = .14f),
-                            shape = MaterialTheme.shapes.small) { Text(label.take(1),Modifier.padding(12.dp),
-                            color = MaterialTheme.colorScheme.primary) }
-                        Text(label,style = MaterialTheme.typography.titleSmall)
-                    }
+fun AppearancePreview(services: AppServices, config: Config) {
+    val appearance = config.appearance
+    val samples = config.services.isEmpty()
+    val entries = if (!samples) config.services else listOf(
+        Service("photos", stringResource(R.string.preview_photos), "https://photos.home.arpa"),
+        Service("files", stringResource(R.string.preview_files), "https://files.home.arpa"),
+        Service("metrics", stringResource(R.string.preview_metrics), "https://metrics.home.arpa")
+    )
+    val style = if (samples) appearance.copy(iconStyle = IconStyle.Monogram) else appearance
+    if (appearance.layout == Layout.Grid) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(appearance.columns) { index ->
+                Box(Modifier.weight(1f)) {
+                    entries.getOrNull(index)?.let { ServiceEntry(services, it, style, null, false) }
                 }
             }
-        } else Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            labels.forEach { Text(it,style = MaterialTheme.typography.titleSmall) }
+        }
+    } else Column {
+        entries.take(2).forEach {
+            ServiceEntry(services, it, style, null, false)
+            HorizontalDivider()
         }
     }
 }
 
 @Composable
-private fun GroupManager(groups: List<Group>, onChange: (List<Group>) -> Unit) {
-    var selected by remember { mutableStateOf<Group?>(null) }
-    var adding by remember { mutableStateOf(false) }
+private fun GroupManager(groups: List<Group>, onChange: ((List<Group>) -> List<Group>) -> Unit) {
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = groups.firstOrNull { it.id == selectedId }
+    var adding by rememberSaveable { mutableStateOf(false) }
     groups.forEachIndexed { index, group ->
-        Row(Modifier.fillMaxWidth(),verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton(onClick = { selected = group },modifier = Modifier.weight(1f)) { Text(group.name) }
-            TextButton(enabled = index > 0,onClick = {
-                val changed = groups.toMutableList()
-                changed[index] = groups[index - 1]; changed[index - 1] = group; onChange(changed)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(group.name, Modifier.weight(1f).clickable { selectedId = group.id }.padding(vertical = 12.dp),
+                maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            TextButton(enabled = index > 0, onClick = {
+                onChange { current ->
+                    val from = current.indexOfFirst { it.id == group.id }
+                    if (from <= 0) current else current.toMutableList().apply { add(from - 1, removeAt(from)) }
+                }
             }) { Text(stringResource(R.string.move_up)) }
-            TextButton(onClick = { onChange(groups.filterNot { it.id == group.id }) }) {
-                Text(stringResource(R.string.delete),color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { onChange { current -> current.filterNot { it.id == group.id } } }) {
+                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
             }
         }
     }
-    TextButton(onClick = { adding = true }) { Text(stringResource(R.string.add_group)) }
+    ActionRow(stringResource(R.string.add_group)) { adding = true }
     if (adding || selected != null) {
-        var name by remember(selected?.id) { mutableStateOf(selected?.name.orEmpty()) }
-        AlertDialog(onDismissRequest = { adding = false; selected = null },
+        var name by rememberSaveable(selected?.id) { mutableStateOf(selected?.name.orEmpty()) }
+        AlertDialog(onDismissRequest = { adding = false; selectedId = null },
             title = { Text(stringResource(R.string.group)) },
             text = { OutlinedTextField(name,{ name = it },label = { Text(stringResource(R.string.name)) },singleLine = true) },
             confirmButton = { TextButton(enabled = name.isNotBlank(),onClick = {
-                val group = Group(selected?.id ?: java.util.UUID.randomUUID().toString(),name.trim())
-                onChange(if (selected == null) groups + group else groups.map { if (it.id == group.id) group else it })
-                adding = false; selected = null
+                val insert = selected == null
+                val group = Group(selected?.id ?: UUID.randomUUID().toString(),name.trim())
+                onChange { current -> if (insert) current + group else current.map { if (it.id == group.id) group else it } }
+                adding = false
+                selectedId = null
             }) { Text(stringResource(R.string.save)) } },
-            dismissButton = { TextButton(onClick = { adding = false; selected = null }) { Text(stringResource(R.string.cancel)) } })
+            dismissButton = { TextButton(onClick = { adding = false; selectedId = null }) { Text(stringResource(R.string.cancel)) } })
     }
 }
 
 @Composable
-fun themeLabel(theme: ThemeId): String = stringResource(when(theme) {
+private fun themeLabel(theme: ThemeId): String = stringResource(when(theme) {
     ThemeId.Graphite -> R.string.graphite; ThemeId.Paper -> R.string.paper; ThemeId.Ink -> R.string.ink
     ThemeId.Slate -> R.string.slate; ThemeId.Sand -> R.string.sand; ThemeId.System -> R.string.system
 })
 
 @Composable
-fun accentLabel(accent: Accent): String = stringResource(when(accent) {
-    Accent.Cobalt -> R.string.cobalt; Accent.Indigo -> R.string.indigo; Accent.Amber -> R.string.amber
-    Accent.Rose -> R.string.rose; Accent.Graphite -> R.string.graphite
-})
-
-@Composable
-fun layoutLabel(layout: Layout): String = stringResource(when(layout) {
+private fun layoutLabel(layout: Layout): String = stringResource(when(layout) {
     Layout.Grid -> R.string.grid; Layout.List -> R.string.list; Layout.Compact -> R.string.compact
 })

@@ -1,15 +1,17 @@
 package com.kyamoun.badboud.data
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.util.LruCache
 import com.kyamoun.badboud.domain.Service
 import com.kyamoun.badboud.domain.WebUrl
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -19,14 +21,15 @@ import kotlinx.coroutines.withContext
 data class PageMetadata(val title: String?, val iconUrl: String?)
 
 class FaviconCache(context: Context) {
+    private val appContext = context.applicationContext
     private val directory = File(context.cacheDir, "icons")
-    private val locks = ConcurrentHashMap<String, Mutex>()
+    private val locks = Array(32) { Mutex() }
     private val memory = object : LruCache<String, Bitmap>(1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
     suspend fun metadata(url: String): PageMetadata = withContext(Dispatchers.IO) {
-        val response = HttpFetch.get(url, 256 * 1024)
+        val response = HttpFetch.get(url, 256 * 1024, prefixOnly = true)
         val html = response.bytes.toString(Charsets.UTF_8)
         val title = Regex("<title\\b[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             .find(html)?.groupValues?.get(1)?.let(::unescape)?.trim()?.take(160)?.takeIf { it.isNotBlank() }
@@ -49,22 +52,32 @@ class FaviconCache(context: Context) {
         val uri = runCatching { URI(service.url) }.getOrNull() ?: return@withContext null
         val host = uri.host ?: return@withContext null
         if (!isHttp(service.url)) return@withContext null
-        val key = sha1(host.lowercase(java.util.Locale.ROOT))
         val origin = URI(uri.scheme, null, uri.host, uri.port, null, null, null).toString()
-        val source = service.iconUrl?.takeIf { it.isNotBlank() } ?: origin
+        val explicit = service.iconUrl?.takeIf { it.isNotBlank() }
+        val source = explicit ?: origin
+        // Ports and overrides often distinguish several dashboards on one machine.
+        val hostKey = sha1(host.lowercase(java.util.Locale.ROOT))
+        val key = if (explicit == null && uri.port == -1 && uri.scheme.equals("https", true)) hostKey
+            else "$hostKey-${sha1(source)}"
         val memoryKey = "$key:$source"
         memory.get(memoryKey)?.let { return@withContext it }
-        locks.getOrPut(key) { Mutex() }.withLock {
+        locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
             memory.get(memoryKey)?.let { return@withLock it }
             directory.mkdirs()
             val cached = File(directory, "$key.png")
             val sourceFile = File(directory, "$key.source")
-            val failed = File(directory, "$key.failed")
-            if (sourceFile.exists() && sourceFile.readText() != source) {
+            // A local-host miss before Android 17 LAN permission is granted must be retried after grant.
+            val permissionSuffix = if (Build.VERSION.SDK_INT >= 37) {
+                if (appContext.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED)
+                    "-lan" else "-no-lan"
+            } else ""
+            val failed = File(directory, "$key.failed$permissionSuffix")
+            val previousSource = sourceFile.takeIf(File::exists)?.readText()
+            if (previousSource != source) {
                 cached.delete()
                 failed.delete()
+                sourceFile.writeText(source)
             }
-            sourceFile.writeText(source)
             if (cached.exists()) {
                 BitmapFactory.decodeFile(cached.path)?.let {
                     memory.put(memoryKey, it)
@@ -72,10 +85,9 @@ class FaviconCache(context: Context) {
                 }
                 cached.delete()
             }
-            if (failed.exists() && System.currentTimeMillis() - failed.lastModified() < 86_400_000L) {
+            if (failed.exists() && System.currentTimeMillis() - failed.lastModified() in 0 until 86_400_000L) {
                 return@withLock null
             }
-            val explicit = service.iconUrl?.takeIf { it.isNotBlank() }
             val bitmap = if (explicit != null) fetchBitmap(explicit) else {
                 fetchBitmap("$origin/apple-touch-icon.png")
                     ?: pageIcon(service.url)?.let { fetchBitmap(it) }
@@ -87,7 +99,7 @@ class FaviconCache(context: Context) {
             }
             val temp = File(directory, "$key.tmp")
             runCatching {
-                temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                check(temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) })
                 check(temp.renameTo(cached))
             }.onFailure { temp.delete() }
             failed.delete()

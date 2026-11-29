@@ -1,5 +1,7 @@
 package com.kyamoun.badboud.ui.health
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -8,13 +10,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
+import com.kyamoun.badboud.ui.home.Dot
 import com.kyamoun.badboud.ui.service.validWebUrl
 import com.kyamoun.badboud.ui.theme.*
 import java.text.DateFormat
@@ -28,37 +34,49 @@ fun HealthScreen(checks: List<HealthCheck>, results: Map<String,HealthResult>,
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = checks.firstOrNull { it.id == editingId }
     var adding by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onRefresh, enabled = !refreshing) { Text(stringResource(R.string.refresh)) }
-            TextButton(onClick = { adding = true }, enabled = checks.size < 10) { Text(stringResource(R.string.add_check)) }
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.health_summary, checks.size, 10), Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall, color = muted)
+            IconButton(onClick = onRefresh, enabled = !refreshing) {
+                LineIcon(LineGlyph.Refresh, description = stringResource(R.string.refresh))
+            }
+            TextButton(onClick = { adding = true }, enabled = checks.size < 10) {
+                LineIcon(LineGlyph.Add)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.add_check))
+            }
         }
         if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (checks.isEmpty()) Text(stringResource(R.string.no_checks), Modifier.padding(vertical = 24.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HorizontalDivider()
+        if (checks.isEmpty()) Text(stringResource(R.string.no_checks), Modifier.padding(vertical = 20.dp), color = muted)
         LazyColumn {
-            items(checks,key = { it.id }) { check ->
+            items(checks, key = { it.id }) { check ->
                 val result = results[check.id]
-                Column(Modifier.fillMaxWidth().clickable { editingId = check.id }.padding(vertical = 16.dp),
+                Column(Modifier.fillMaxWidth().clickable { editingId = check.id }.padding(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(check.name,style = MaterialTheme.typography.titleMedium)
-                        Text(when(result?.up) { true -> stringResource(R.string.up); false -> stringResource(R.string.down)
-                            else -> stringResource(R.string.unknown) }, color = when(result?.up) {
-                                true -> UpColor; false -> DownColor; else -> UnknownColor })
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Dot(when(result?.up) { true -> UpColor; false -> DownColor; null -> UnknownColor })
+                        Text(check.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(when(result?.up) { true -> R.string.up; false -> R.string.down; null -> R.string.unknown }),
+                            style = MaterialTheme.typography.labelMedium, color = muted)
                     }
-                    Text(check.url, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(check.url, style = MaterialTheme.typography.bodySmall, color = muted,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (result != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(result.latencyMs?.let { stringResource(R.string.latency_ms,it) }
-                                ?: stringResource(R.string.unknown),style = MaterialTheme.typography.bodySmall)
-                            Text(stringResource(R.string.last_change,DateFormat.getDateTimeInstance(DateFormat.SHORT,
-                                DateFormat.SHORT).format(Date(result.lastChangedAt))),
-                                style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.last_change, formatter.format(Date(result.lastChangedAt))),
+                                Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = muted)
+                            result.latencyMs?.let { Text(stringResource(R.string.latency_ms, it),
+                                style = MaterialTheme.typography.bodySmall) }
                         }
-                        result.error?.let { Text(it,style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error) }
+                        result.error?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error) }
                     }
                 }
                 HorizontalDivider()
@@ -80,7 +98,7 @@ private fun HealthEditor(original: HealthCheck?, suggestedUrl: String?, onDismis
     var accept by rememberSaveable(original?.id) { mutableStateOf(original?.acceptStatus ?: "2xx-3xx") }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.health_check)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name,{ name = it },label = { Text(stringResource(R.string.name)) },singleLine = true)
                 OutlinedTextField(url,{ url = it },label = { Text(stringResource(R.string.url)) },singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))

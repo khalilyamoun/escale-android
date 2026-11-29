@@ -19,7 +19,7 @@ class FlameImporter {
         coroutineScope {
             val apps = async { HttpFetch.get("$base/api/apps", 4 * 1024 * 1024).bytes.toString(Charsets.UTF_8) }
             val categories = async { HttpFetch.get("$base/api/categories", 4 * 1024 * 1024).bytes.toString(Charsets.UTF_8) }
-            FlameMapper.map(apps.await(), categories.await())
+            FlameMapper.map(apps.await(), categories.await(), source = WebUrl.dedupeKey(base))
         }
     }
 }

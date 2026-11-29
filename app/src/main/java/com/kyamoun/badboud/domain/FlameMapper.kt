@@ -15,25 +15,29 @@ data class FlamePreview(val groups: List<Group>, val services: List<Service>)
 object FlameMapper {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun map(appsJson: String, categoriesJson: String): FlamePreview {
+    fun map(appsJson: String, categoriesJson: String, source: String = ""): FlamePreview {
         val groups = mutableListOf<Group>()
         val services = mutableListOf<Service>()
         val seen = mutableSetOf<String>()
+        val instance = source.takeIf { it.isNotEmpty() }?.let { UUID.nameUUIDFromBytes(it.toByteArray(Charsets.UTF_8)) }
 
         fun addService(item: JsonObject, groupId: String?) {
             val rawUrl = item.text("url") ?: return
             val url = runCatching { WebUrl.normalize(rawUrl) }.getOrNull() ?: return
-            if (!seen.add(WebUrl.dedupeKey(url))) return
+            val key = WebUrl.dedupeKey(url)
+            if (!seen.add(key)) return
             val name = item.text("name")?.takeIf { it.isNotBlank() } ?: URI(url).host
-            services += Service(id = stableId("service", WebUrl.dedupeKey(url)), name = name, url = url, groupId = groupId)
+            services += Service(id = stableId("service", key), name = name, url = url, groupId = groupId)
         }
 
         payload(appsJson).forEach { element -> (element as? JsonObject)?.let { addService(it, null) } }
         payload(categoriesJson).forEachIndexed { index, element ->
             val item = element as? JsonObject ?: return@forEachIndexed
             val name = item.text("name")?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
-            val id = stableId("group", item.text("id") ?: "$index:$name")
-            groups += Group(id, name)
+            val category = item.text("id") ?: "$index:$name"
+            val legacyId = stableId("group", category)
+            val id = if (instance == null) legacyId else "$legacyId@$instance"
+            if (groups.none { it.id == id }) groups += Group(id, name)
             val bookmarks = item["bookmarks"] as? JsonArray ?: item["apps"] as? JsonArray ?: JsonArray(emptyList())
             bookmarks.forEach { bookmark -> (bookmark as? JsonObject)?.let { addService(it, id) } }
         }
@@ -42,12 +46,22 @@ object FlameMapper {
 
     fun merge(config: Config, preview: FlamePreview, selectedIds: Set<String>): Config {
         val existingUrls = config.services.mapTo(mutableSetOf()) { WebUrl.dedupeKey(it.url) }
-        val selected = preview.services.filter { it.id in selectedIds && existingUrls.add(WebUrl.dedupeKey(it.url)) }
-        val usedGroups = selected.mapNotNull { it.groupId }.toSet()
-        val groups = config.groups + preview.groups.filter { candidate ->
-            candidate.id in usedGroups && config.groups.none { it.id == candidate.id }
+        val existingIds = config.services.mapTo(mutableSetOf()) { it.id }
+        val selected = preview.services.filter { it.id in selectedIds && existingUrls.add(WebUrl.dedupeKey(it.url)) }.map {
+            // A previously imported row can retain its Flame ID after the user edits its URL.
+            if (existingIds.add(it.id)) it else it.copy(id = UUID.randomUUID().toString())
         }
-        return config.copy(groups = groups, services = config.services + selected)
+        val usedGroups = selected.mapNotNull { it.groupId }.toSet()
+        val groups = config.groups.toMutableList()
+        val groupIds = preview.groups.filter { it.id in usedGroups }.associate { candidate ->
+            val legacyId = candidate.id.substringBefore('@')
+            val group = groups.find { it.id == candidate.id } ?: groups.find { it.id == legacyId && it.name == candidate.name }
+                ?: candidate.also(groups::add)
+            candidate.id to group.id
+        }
+        return config.copy(groups = groups, services = config.services + selected.map { service ->
+            service.copy(groupId = service.groupId?.let(groupIds::get))
+        })
     }
 
     private fun payload(text: String): List<JsonElement> {

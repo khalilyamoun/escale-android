@@ -1,102 +1,115 @@
 package com.kyamoun.badboud.ui.automation
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
-import android.net.Uri
+import android.content.pm.PackageManager
+import com.kyamoun.badboud.vpn.CONTROL_TUNNELS
+import com.kyamoun.badboud.vpn.needsTunnelPermission
+import androidx.core.net.toUri
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
+import com.kyamoun.badboud.automation.NotificationHelper
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
 import java.text.DateFormat
-import java.time.DayOfWeek
-import java.time.LocalTime
-import java.time.format.TextStyle
 import java.util.Date
-import java.util.Locale
-import java.util.UUID
 
 @Composable
-fun ProviderPanel(services: AppServices, vpn: VpnConfig, onChange: (VpnConfig) -> Unit) {
-    var picker by remember { mutableStateOf(false) }
+fun ProviderPanel(services: AppServices, vpn: VpnConfig, onChange: ((VpnConfig) -> VpnConfig) -> Unit) {
+    var picker by rememberSaveable { mutableStateOf(false) }
     ToggleRow(stringResource(R.string.vpn_required),vpn.required,{ required ->
-        onChange(vpn.copy(required = required,provider = if (!required) VpnProviderId.None else
-            vpn.provider.takeUnless { it == VpnProviderId.None } ?: VpnProviderId.Tailscale))
+        onChange { current -> current.copy(required = required, provider = if (!required) VpnProviderId.None else
+            current.provider.takeUnless { it == VpnProviderId.None } ?: VpnProviderId.Tailscale) }
     })
     if (vpn.required) {
-        val providers = remember(services) { services.vpnRegistry.all(services.context).filter { it.id != VpnProviderId.None } }
-        ChoiceField(stringResource(R.string.provider),providers.map { it.id },vpn.provider,
-            { id -> providers.firstOrNull { it.id == id }?.displayName ?: stringResource(R.string.none) },
-            { onChange(vpn.copy(provider = it)) })
+        val providers by produceState(VpnProviderId.entries.filter { it != VpnProviderId.None }, services) {
+            value = withContext(Dispatchers.IO) {
+                services.vpnRegistry.all(services.context).map { it.id }.filter { it != VpnProviderId.None }
+            }
+        }
+        ChoiceField(stringResource(R.string.provider),providers,vpn.provider,
+            { id -> services.vpnRegistry.get(id).displayName },
+            { id -> onChange { it.copy(provider = id) } })
         if (vpn.provider == VpnProviderId.WireGuard || vpn.provider == VpnProviderId.OpenVpnAndroid) {
             var tunnel by rememberSaveable(vpn.provider) { mutableStateOf(vpn.tunnelName.orEmpty()) }
             var focused by remember { mutableStateOf(false) }
             LaunchedEffect(vpn.tunnelName) { if (!focused) tunnel = vpn.tunnelName.orEmpty() }
             OutlinedTextField(tunnel,{
                 tunnel = it
-                onChange(vpn.copy(tunnelName = it.ifBlank { null }))
+                val name = it.ifBlank { null }
+                onChange { current -> current.copy(tunnelName = name) }
             },
                 label = { Text(stringResource(if (vpn.provider == VpnProviderId.WireGuard) R.string.tunnel_name else R.string.profile_name)) },
                 singleLine = true,modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused })
         }
+        if (vpn.provider == VpnProviderId.WireGuard) WireGuardPermission()
         if (vpn.provider == VpnProviderId.Other) {
-            OutlinedButton(onClick = { picker = true },modifier = Modifier.fillMaxWidth()) {
-                Text(vpn.customPackage ?: stringResource(R.string.choose_vpn_app))
-            }
+            ActionRow(vpn.customPackage ?: stringResource(R.string.choose_vpn_app)) { picker = true }
         }
     }
-    if (picker) AppPickerDialog(true,{ onChange(vpn.copy(customPackage = it)); picker = false },{ picker = false })
+    if (picker) AppPickerDialog(true,{ selected -> onChange { it.copy(customPackage = selected) }; picker = false },{ picker = false })
 }
 
 @Composable
-fun AutomationPanel(services: AppServices, automation: Automation, onChange: (Automation) -> Unit) {
+fun AutomationPanel(services: AppServices, automation: Automation, onChange: ((Automation) -> Automation) -> Unit) {
     val idle = automation.idleOff
-    var customMinutes by remember(idle.minutes) { mutableStateOf(idle.minutes.toString()) }
-    val selected = if (!idle.enabled) 0 else idle.minutes.takeIf { it in listOf(30,60,120) } ?: -1
+    var custom by rememberSaveable { mutableStateOf(idle.enabled && idle.minutes !in listOf(30,60,120)) }
+    var customMinutes by rememberSaveable { mutableStateOf(idle.minutes.toString()) }
+    val selected = if (!idle.enabled) 0 else if (custom) -1 else idle.minutes.takeIf { it in listOf(30,60,120) } ?: -1
     ChoiceField(stringResource(R.string.idle_off),listOf(0,30,60,120,-1),selected,
         { value -> when(value) {
             0 -> stringResource(R.string.off); -1 -> stringResource(R.string.custom)
             60 -> stringResource(R.string.one_hour); 120 -> stringResource(R.string.two_hours)
             else -> stringResource(R.string.thirty_minutes)
         } }, { value ->
-            onChange(automation.copy(idleOff = idle.copy(enabled = value != 0,
-                minutes = if (value > 0) value else idle.minutes)))
-            if (value == -1) customMinutes = ""
+            custom = value == -1
+            if (custom) customMinutes = idle.minutes.toString()
+            onChange { current -> current.copy(idleOff = current.idleOff.copy(
+                enabled = value != 0, minutes = if (value > 0) value else current.idleOff.minutes)) }
         })
     if (idle.enabled) {
-        OutlinedTextField(customMinutes,{ text ->
+        if (selected == -1) OutlinedTextField(customMinutes,{ text ->
             customMinutes = text.filter(Char::isDigit)
             customMinutes.toIntOrNull()?.takeIf { it in 1..10080 }?.let {
-                onChange(automation.copy(idleOff = idle.copy(minutes = it)))
+                val minutes = it
+                onChange { current -> current.copy(idleOff = current.idleOff.copy(minutes = minutes)) }
             }
         },label = { Text(stringResource(R.string.minutes)) },singleLine = true,
+            isError = (customMinutes.toIntOrNull() ?: 0) !in 1..10080,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),modifier = Modifier.fillMaxWidth())
         ChoiceField(stringResource(R.string.idle_mode),IdleMode.entries.toList(),idle.mode,
             { if (it == IdleMode.Hard) stringResource(R.string.hard) else stringResource(R.string.safe) },
-            { onChange(automation.copy(idleOff = idle.copy(mode = it))) })
+            { mode -> onChange { it.copy(idleOff = it.idleOff.copy(mode = mode)) } })
         ToggleRow(stringResource(R.string.device_traffic),idle.countDeviceTraffic,
-            { onChange(automation.copy(idleOff = idle.copy(countDeviceTraffic = it))) },
+            { count -> onChange { it.copy(idleOff = it.idleOff.copy(countDeviceTraffic = count)) } },
             stringResource(R.string.device_traffic_detail))
     }
-    ToggleRow(stringResource(R.string.suggest_vpn),automation.suggestVpn,{ onChange(automation.copy(suggestVpn = it)) })
-    ScheduleList(automation.schedules,{ onChange(automation.copy(schedules = it)) })
-    val runtime by services.stateStore.state.collectAsState()
+    ToggleRow(stringResource(R.string.suggest_vpn),automation.suggestVpn,{ suggest -> onChange { it.copy(suggestVpn = suggest) } })
+    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    ScheduleList(automation.schedules) { change -> onChange { it.copy(schedules = change(it.schedules)) } }
+    val runtime by services.stateStore.state.collectAsStateWithLifecycle()
     if (idle.enabled || automation.schedules.any { it.enabled } || runtime.quickOffAt != null) AutomationPermissions(services)
 }
 
@@ -106,58 +119,95 @@ fun AutomationPermissions(services: AppServices) {
     var refresh by remember { mutableIntStateOf(0) }
     val notificationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
     val exactRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh++ }
-    val notificationsEnabled = remember(refresh) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
-    if (!notificationsEnabled) {
-        Text(stringResource(R.string.notification_reason),style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = {
-            if (Build.VERSION.SDK_INT >= 33) notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else exactRequest.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName))
-        }) { Text(stringResource(R.string.allow_notifications)) }
+    var requested by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        refresh++
+        onPauseOrDispose {}
     }
-    if (!services.scheduler.canScheduleExact()) {
-        Text(stringResource(R.string.inexact_notice),style = MaterialTheme.typography.bodySmall)
-        if (Build.VERSION.SDK_INT >= 31) OutlinedButton(onClick = {
+    val manager = remember(context) { context.getSystemService(NotificationManager::class.java) }
+    val appNotifications = remember(manager, refresh) { manager.areNotificationsEnabled() }
+    val channelBlocked = remember(manager, refresh) {
+        manager.getNotificationChannel(NotificationHelper.AUTOMATION_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
+    }
+    if (!appNotifications || channelBlocked) {
+        Text(stringResource(R.string.notification_reason), style = MaterialTheme.typography.labelMedium)
+        ActionRow(stringResource(R.string.allow_notifications)) {
+            if (Build.VERSION.SDK_INT >= 33 && !requested &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requested = true
+                notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                val intent = if (appNotifications && channelBlocked) {
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHelper.AUTOMATION_CHANNEL)
+                } else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                runCatching { exactRequest.launch(intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
+            }
+        }
+    }
+    if (Build.VERSION.SDK_INT >= 31 && !services.scheduler.canScheduleExact()) {
+        Text(stringResource(R.string.inexact_notice),style = MaterialTheme.typography.labelMedium)
+        ActionRow(stringResource(R.string.allow_exact_alarms)) {
             runCatching { exactRequest.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                Uri.parse("package:${context.packageName}"))) }
-        }) { Text(stringResource(R.string.allow_exact_alarms)) }
+                "package:${context.packageName}".toUri())) }
+        }
     }
 }
 
 @Composable
-fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: (VpnConfig) -> Unit,
-                     onAutomation: (Automation) -> Unit, busy: Boolean,
+fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnConfig) -> VpnConfig) -> Unit,
+                     onAutomation: ((Automation) -> Automation) -> Unit, busy: Boolean,
                      onConnect: () -> Unit, onDisconnect: () -> Unit, onTimer: (Int) -> Unit) {
-    val runtime by services.stateStore.state.collectAsState()
+    val runtime by services.stateStore.state.collectAsStateWithLifecycle()
+    val locale = LocalConfiguration.current.locales[0]
     FormColumn {
         Section(stringResource(R.string.vpn)) {
             ProviderPanel(services,config.vpn,onVpnConfig)
-            if (config.vpn.required) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onConnect,enabled = !busy,modifier = Modifier.weight(1f)) {
+            if (config.vpn.required && config.vpn.provider != VpnProviderId.None) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onConnect,enabled = !busy, shape = MaterialTheme.shapes.small) {
                     Text(stringResource(R.string.connect))
                 }
-                OutlinedButton(onClick = onDisconnect,enabled = !busy,modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = onDisconnect,enabled = !busy, shape = MaterialTheme.shapes.small) {
                     Text(stringResource(R.string.disconnect))
                 }
             }
         }
         if (config.vpn.required && config.vpn.provider != VpnProviderId.None) {
-            ChoiceField(stringResource(R.string.quick_timer),listOf(30,60,120),30,
-                { stringResource(when(it) { 60 -> R.string.on_one_hour; 120 -> R.string.on_two_hours; else -> R.string.on_thirty_minutes }) },
-                onTimer)
-        }
-        HorizontalDivider()
-        if (config.vpn.required && config.vpn.provider != VpnProviderId.None)
+            HorizontalDivider()
+            Section(stringResource(R.string.quick_timer)) {
+                runtime.quickOffAt?.let { deadline ->
+                    Text(stringResource(R.string.until_time, DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(deadline))),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(30,60,120).forEach { minutes ->
+                        TextButton(onClick = { onTimer(minutes) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(when(minutes) {
+                                60 -> R.string.one_hour
+                                120 -> R.string.two_hours
+                                else -> R.string.thirty_minutes
+                            }))
+                        }
+                    }
+                }
+            }
+            HorizontalDivider()
             Section(stringResource(R.string.automation)) { AutomationPanel(services,config.automation,onAutomation) }
+        }
         HorizontalDivider()
         Section(stringResource(R.string.event_log)) {
             if (runtime.logs.isEmpty()) Text(stringResource(R.string.no_events),color = MaterialTheme.colorScheme.onSurfaceVariant)
             runtime.logs.forEach { event ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(event.time)),
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.event_action,event.trigger,event.action), Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.latency_ms,event.latencyMs),style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(event.result, style = MaterialTheme.typography.bodyMedium)
+                    Text(DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT, locale).format(Date(event.time)),
                         style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.event_action,event.trigger,event.action),style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.event_result,event.result,event.latencyMs),style = MaterialTheme.typography.bodySmall)
                 }
                 HorizontalDivider()
             }
@@ -166,59 +216,14 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: (VpnCon
 }
 
 @Composable
-private fun ScheduleList(schedules: List<VpnSchedule>, onChange: (List<VpnSchedule>) -> Unit) {
-    var editing by remember { mutableStateOf<VpnSchedule?>(null) }
-    var adding by remember { mutableStateOf(false) }
-    Text(stringResource(R.string.schedules),style = MaterialTheme.typography.titleMedium)
-    schedules.forEach { schedule ->
-        Row(Modifier.fillMaxWidth(),verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).clickable { editing = schedule }.padding(vertical = 8.dp)) {
-                Text(stringResource(if (schedule.action == VpnAction.On) R.string.schedule_on else R.string.schedule_off,schedule.time))
-                Text(schedule.days.sortedBy { it.value }.joinToString(" ") {
-                    it.getDisplayName(TextStyle.SHORT,Locale.getDefault())
-                },style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(schedule.enabled,{ enabled -> onChange(schedules.map { if (it.id == schedule.id) it.copy(enabled = enabled) else it }) })
-        }
+private fun WireGuardPermission() {
+    val context = LocalContext.current
+    var revision by remember { mutableIntStateOf(0) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
+    val needed by produceState(false, context, revision) {
+        value = needsTunnelPermission(context)
     }
-    TextButton(onClick = { adding = true }) { Text(stringResource(R.string.add_schedule)) }
-    if (adding || editing != null) ScheduleEditor(editing,{ adding = false; editing = null },{ item ->
-        onChange(if (editing == null) schedules + item else schedules.map { if (it.id == item.id) item else it })
-        adding = false; editing = null
-    },editing?.let { item -> { onChange(schedules.filterNot { it.id == item.id }); editing = null } })
-}
-
-@Composable
-private fun ScheduleEditor(original: VpnSchedule?, onDismiss: () -> Unit,
-                           onSave: (VpnSchedule) -> Unit, onDelete: (() -> Unit)?) {
-    var time by remember { mutableStateOf(original?.time ?: "22:00") }
-    var action by remember { mutableStateOf(original?.action ?: VpnAction.On) }
-    var days by remember { mutableStateOf(original?.days ?: DayOfWeek.values().toList().toSet()) }
-    val valid = Regex("\\d{2}:\\d{2}").matches(time) && runCatching { LocalTime.parse(time) }.isSuccess
-    AlertDialog(onDismissRequest = onDismiss,title = { Text(stringResource(R.string.schedule)) },text = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ChoiceField(stringResource(R.string.action),VpnAction.entries.toList(),action,
-                { if (it == VpnAction.On) stringResource(R.string.on) else stringResource(R.string.off) },{ action = it })
-            OutlinedTextField(time,{ time = it },label = { Text(stringResource(R.string.time_24h)) },singleLine = true,
-                isError = !valid,keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                DayOfWeek.values().toList().forEach { day ->
-                    val picked = day in days
-                    Surface(onClick = { days = if (picked) days - day else days + day },
-                        modifier = Modifier.weight(1f),shape = MaterialTheme.shapes.small,
-                        color = if (picked) MaterialTheme.colorScheme.primary.copy(alpha = .15f) else MaterialTheme.colorScheme.surface) {
-                        Text(day.getDisplayName(TextStyle.NARROW,Locale.getDefault()),Modifier.padding(vertical = 12.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            color = if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-            if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete),
-                color = MaterialTheme.colorScheme.error) }
-        }
-    },confirmButton = { TextButton(enabled = valid && days.isNotEmpty(),onClick = {
-        onSave(VpnSchedule(original?.id ?: UUID.randomUUID().toString(),action,time,days,original?.enabled ?: true))
-    }) { Text(stringResource(R.string.save)) } },dismissButton = {
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-    })
+    if (needed) TextButton(onClick = { request.launch(CONTROL_TUNNELS) }) {
+        Text(stringResource(R.string.allow_tunnel_control))
+    }
 }

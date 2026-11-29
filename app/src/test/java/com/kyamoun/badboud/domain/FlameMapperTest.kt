@@ -36,4 +36,22 @@ class FlameMapperTest {
     fun rejectsFlameFailureEnvelopes() {
         FlameMapper.map("""{"success":false,"data":[]}""", """{"success":true,"data":[]}""")
     }
+
+    @Test fun reimportAfterEditingAnImportedUrlKeepsBothValidServices() {
+        val preview = FlameMapper.map(apps, categories)
+        val media = preview.services.first()
+        val existing = Config(services = listOf(media.copy(url = "https://elsewhere.test")))
+        val merged = FlameMapper.merge(existing, preview, setOf(media.id))
+        assertEquals(listOf("https://elsewhere.test", media.url), merged.services.map { it.url })
+        assertEquals(merged, ConfigCodec.validate(merged))
+    }
+
+    @Test fun categoryIdsAreScopedToEachFlameInstance() {
+        val one = FlameMapper.map(apps, categories, "https://one.test")
+        val two = FlameMapper.map(apps, categories.replace("beszel.example.test", "grafana.example.test"), "https://two.test")
+        assertTrue(one.groups.single().id != two.groups.single().id)
+        val firstImport = FlameMapper.merge(Config(), one, one.services.map { it.id }.toSet())
+        val both = FlameMapper.merge(firstImport, two, two.services.map { it.id }.toSet())
+        assertEquals(listOf(one.groups.single(), two.groups.single()), both.groups)
+    }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -22,7 +23,7 @@ private data class InstalledApp(val label: String, val packageName: String, val 
 fun AppPickerDialog(vpnFirst: Boolean, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
-    var search by remember { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
             val pm = context.packageManager
@@ -31,8 +32,9 @@ fun AppPickerDialog(vpnFirst: Boolean, onPick: (String?) -> Unit, onDismiss: () 
             pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                 .map { InstalledApp(it.loadLabel(pm).toString(), it.activityInfo.packageName,
                     it.activityInfo.packageName in vpnPackages) }
-                .distinctBy { it.packageName }.sortedWith(compareBy<InstalledApp> { if (vpnFirst && it.vpn) 0 else 1 }
-                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+                .distinctBy { it.packageName }
+                .let { all -> if (vpnFirst) all.filter { it.vpn }.ifEmpty { all } else all }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
         }
     }
     AlertDialog(onDismissRequest = onDismiss,

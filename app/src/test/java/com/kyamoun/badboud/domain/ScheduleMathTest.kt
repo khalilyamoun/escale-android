@@ -51,6 +51,18 @@ class ScheduleMathTest {
         assertFalse(ScheduleMath.scheduledSessionActive(schedules, Instant.parse("2026-11-24T14:00:00Z"), utc))
     }
 
+    @Test fun delayedDeliveryAfterTheMorningOffSkipsTheMissedOvernightOn() {
+        val schedules = listOf(VpnSchedule("on", VpnAction.On, "22:00"), VpnSchedule("off", VpnAction.Off, "08:00"))
+        assertEquals(ScheduleEvent(Instant.parse("2026-11-24T08:00:00Z"), schedules[1]),
+            ScheduleMath.latestEvent(schedules, Instant.parse("2026-11-24T09:00:00Z"), utc))
+    }
+
+    @Test fun repeatedAutumnHourDoesNotReplayTheEarlierOn() {
+        val schedules = listOf(VpnSchedule("on", VpnAction.On, "02:20"), VpnSchedule("off", VpnAction.Off, "02:45"))
+        assertEquals(ScheduleEvent(Instant.parse("2026-10-25T00:45:00Z"), schedules[1]),
+            ScheduleMath.latestEvent(schedules, Instant.parse("2026-10-25T01:30:00Z"), ZoneId.of("Europe/Paris")))
+    }
+
     @Test fun offWinsWhenScheduleTimesCollide() {
         val schedules = listOf(VpnSchedule("on", VpnAction.On, "22:00"), VpnSchedule("off", VpnAction.Off, "22:00"))
         assertFalse(ScheduleMath.scheduledSessionActive(schedules, Instant.parse("2026-11-23T23:00:00Z"), utc))

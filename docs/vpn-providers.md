@@ -20,7 +20,7 @@ Package `com.wireguard.android`. Package-scoped broadcasts:
 - `com.wireguard.android.action.SET_TUNNEL_UP`
 - `com.wireguard.android.action.SET_TUNNEL_DOWN`
 
-Both carry the string extra `tunnel`, exactly matching the configured tunnel name. The manifest declares `com.wireguard.android.permission.CONTROL_TUNNELS`. The user must enable **Allow remote control apps** in WireGuard's advanced settings. If no state change occurs within ten seconds, the guided fallback explains this requirement. A missing tunnel name also goes to guided configuration. Android's global VPN transport cannot identify which WireGuard tunnel is up.
+Both carry the string extra `tunnel`, exactly matching the configured tunnel name. The manifest declares `com.wireguard.android.permission.CONTROL_TUNNELS`. Badboud needs the tunnel-control permission. The user must also enable **Allow remote control apps** in WireGuard's advanced settings. If no state change occurs within ten seconds, the guided fallback explains this requirement. A missing tunnel name also goes to guided configuration. Android's global VPN transport cannot identify which WireGuard tunnel is up.
 
 ## OpenVPN for Android
 
@@ -47,9 +47,12 @@ No VPN controls or automation are shown. Changing the provider does not disconne
 
 - Direct operations wait for system state, and log their result and latency. A provider can fall back to Guided if remote control is unavailable.
 - Guided operations use an activity from the foreground or a notification action from a receiver. A user-initiated tile request can open the provider with `startActivityAndCollapse`. A pending intent requests user interaction; it does not imply a successful toggle.
-- An active VPN may belong to another provider; Android does not expose provider identity through `NetworkCapabilities`. Always-on or lockdown policies can prevent disconnecting. Badboud reports observed outcomes rather than overriding those policies.
+- An active VPN may belong to another provider. Android does not expose provider identity through `NetworkCapabilities`. Always-on or lockdown policies can prevent disconnecting. Badboud reports observed outcomes rather than overriding those policies.
 - VPN state changes request a Home health refresh after five seconds. There is no background health polling.
-- The Quick Settings tile reads the same system state and opens automation settings on long-press. A tap connects for 30 minutes when off, or disconnects when on. The automation notification offers 30/60/120 minute timer actions to reset or extend that deadline.
-- Runtime events persist in a separate private SharedPreferences JSON value as a fifty-entry ring buffer. Schedules and idle deadlines are restored on boot, package replacement, time/time-zone changes and config changes. Wall-clock schedule changes recompute future occurrences; fixed timers retain their stored deadline.
+- The Quick Settings tile reads the same system state and opens automation settings on long-press. A tap connects for 30 minutes when off, or disconnects when on. Long-press opens VPN & automation, which has 30/60/120 minute timers. The automation notification offers 30/60/120 minute timer actions to reset or extend that deadline.
+- Background receivers dispatch the request and return. A network callback verifies the result, with a ten-second timeout and a persisted verification alarm. Doze or inexact delivery can delay a fallback after process death.
+- With idle-off enabled, a system network callback can wake the private receiver for an externally connected VPN. The receiver checks the supplied network’s current capabilities before arming an alarm.
+- Simultaneous schedule events prefer OFF. Late delivery applies the latest due event, including overnight boundaries. A fixed timer temporarily takes priority over idle-off.
+- Runtime events persist in a separate private SharedPreferences JSON value as a fifty-entry ring buffer. Schedules and idle deadlines are restored on boot, package replacement, time/time-zone changes and config changes. After a wall-clock change the calendar uses the new local time. Fixed timers use elapsed-realtime alarms and keep their remaining duration across clock adjustments during the same boot.
 
 No provider behavior could be verified against installed third-party apps in the offline development sandbox. This document describes the implemented contract from `SPEC.md`.
