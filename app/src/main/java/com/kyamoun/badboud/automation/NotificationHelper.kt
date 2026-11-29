@@ -1,0 +1,102 @@
+package com.kyamoun.badboud.automation
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.kyamoun.badboud.MainActivity
+import com.kyamoun.badboud.R
+import com.kyamoun.badboud.vpn.VpnResult
+
+class NotificationHelper(private val context: Context) {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+
+    init {
+        manager.createNotificationChannels(listOf(
+            NotificationChannel(AUTOMATION_CHANNEL, context.getString(R.string.vpn_automation_channel),
+                NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(ALERTS_CHANNEL, context.getString(R.string.service_alerts_channel),
+                NotificationManager.IMPORTANCE_DEFAULT),
+        ))
+    }
+
+    fun idlePrompt(minutes: Int) {
+        post(PROMPT_ID, base(context.getString(R.string.idle_prompt_title, minutes))
+            .addAction(action(context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_DISCONNECT))
+            .addAction(action(context.getString(R.string.keep_action, 30), AlarmScheduler.ACTION_KEEP))
+            .build())
+    }
+
+    fun turnedOff(minutes: Int) {
+        cancelPrompt()
+        post(OFF_ID, base(context.getString(R.string.idle_off_title, minutes))
+            .setSilent(true)
+            .addAction(action(context.getString(R.string.turn_on_again_action), AlarmScheduler.ACTION_CONNECT))
+            .build())
+    }
+
+    fun timers(minutes: Int? = null) {
+        cancelOff()
+        post(STATUS_ID, base(context.getString(
+            if (minutes == null) R.string.vpn_is_on else R.string.quick_timer_title,
+            minutes ?: 0,
+        )).setSilent(true)
+            .addAction(action(context.getString(R.string.timer_thirty), AlarmScheduler.ACTION_QUICK, 30))
+            .addAction(action(context.getString(R.string.timer_hour), AlarmScheduler.ACTION_QUICK, 60))
+            .addAction(action(context.getString(R.string.timer_two_hours), AlarmScheduler.ACTION_QUICK, 120))
+            .build())
+    }
+
+    /** Activity PendingIntent is required here: never launch an activity from an alarm receiver. */
+    fun guided(result: VpnResult.NeedsUser) {
+        val intent = Intent(result.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val launch = PendingIntent.getActivity(context, 900, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        post(GUIDED_ID, base(context.getString(R.string.vpn_action_needed))
+            .setContentText(result.message).setContentIntent(launch)
+            .addAction(NotificationCompat.Action.Builder(0,
+                context.getString(R.string.open_vpn_action), launch).build()).build())
+    }
+
+    fun cancelPrompt() = manager.cancel(PROMPT_ID)
+    fun cancelOff() = manager.cancel(OFF_ID)
+    fun cancelStatus() { manager.cancel(STATUS_ID); manager.cancel(GUIDED_ID) }
+
+    private fun base(title: String): NotificationCompat.Builder =
+        NotificationCompat.Builder(context, AUTOMATION_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentIntent(PendingIntent.getActivity(context, 901,
+                Intent(context, MainActivity::class.java).putExtra("open_automation", true),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .setAutoCancel(true)
+
+    private fun action(label: String, action: String, minutes: Int = 0): NotificationCompat.Action {
+        val pending = PendingIntent.getBroadcast(context, action.hashCode() + minutes,
+            Intent(context, AutomationReceiver::class.java).setAction(action)
+                .putExtra(AlarmScheduler.EXTRA_MINUTES, minutes),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Action.Builder(0, label, pending).build()
+    }
+
+    private fun post(id: Int, notification: Notification) {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) return
+        try { manager.notify(id, notification) } catch (_: SecurityException) { /* Permission revoked. */ }
+    }
+
+    companion object {
+        const val AUTOMATION_CHANNEL = "vpn_automation"
+        const val ALERTS_CHANNEL = "service_alerts"
+        private const val PROMPT_ID = 100
+        private const val STATUS_ID = 101
+        private const val GUIDED_ID = 102
+        private const val OFF_ID = 103
+    }
+}

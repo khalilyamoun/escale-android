@@ -1,0 +1,33 @@
+<resources>
+    <string name="tailscale_connect_hint">Tap Connect in Tailscale</string>
+    <string name="tailscale_disconnect_hint">Tap Disconnect in Tailscale</string>
+    <string name="wireguard_remote_hint">Set a tunnel name and enable Allow remote control apps in WireGuard advanced settings</string>
+    <string name="openvpn_connect_hint">Connect the profile in OpenVPN for Android</string>
+    <string name="openvpn_disconnect_hint">Disconnect in OpenVPN for Android</string>
+    <string name="guided_connect_hint">Connect in %1$s</string>
+    <string name="guided_disconnect_hint">Disconnect in %1$s</string>
+    <string name="no_vpn_provider">Choose a VPN provider</string>
+    <string name="vpn_state_unchanged">VPN state did not change. Open the VPN app.</string>
+    <string name="vpn_system_confirmed">System state confirmed</string>
+    <string name="vpn_automation_channel">VPN automation</string>
+    <string name="service_alerts_channel">Service alerts</string>
+    <string name="idle_prompt_title">Turn off VPN? Idle for %1$d min</string>
+    <string name="idle_off_title">VPN turned off after %1$d min idle</string>
+    <string name="turn_off_action">Turn off</string>
+    <string name="keep_action">Keep %1$d min</string>
+    <string name="turn_on_again_action">Turn on again</string>
+    <string name="timer_thirty">On for 30 min</string>
+    <string name="timer_hour">On for 1 h</string>
+    <string name="timer_two_hours">On for 2 h</string>
+    <string name="vpn_is_on">VPN is on</string>
+    <string name="quick_timer_title">VPN on for %1$d min</string>
+    <string name="vpn_action_needed">VPN needs your action</string>
+    <string name="open_vpn_action">Open VPN app</string>
+    <string name="idle_rearmed">Idle deadline rearmed</string>
+    <string name="timer_minutes">%1$d min</string>
+    <string name="idle_app_active">App is in the foreground</string>
+    <string name="idle_traffic_active">Device traffic exceeded 200 KB/min</string>
+    <string name="idle_waiting_answer">Waiting for notification answer</string>
+    <string name="tile_vpn_on">VPN on</string>
+    <string name="tile_vpn_off">VPN off</string>
+</resources>

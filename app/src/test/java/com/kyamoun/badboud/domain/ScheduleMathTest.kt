@@ -1,0 +1,58 @@
+package com.kyamoun.badboud.domain
+
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScheduleMathTest {
+    private val utc = ZoneId.of("UTC")
+
+    @Test fun selectsTheNextEnabledWeekday() {
+        val schedule = VpnSchedule("a", time = "08:00", days = setOf(DayOfWeek.TUESDAY))
+        assertEquals(Instant.parse("2026-11-24T08:00:00Z"), ScheduleMath.nextTrigger(schedule, Instant.parse("2026-11-23T23:00:00Z"), utc))
+        assertEquals(Instant.parse("2026-12-01T08:00:00Z"), ScheduleMath.nextTrigger(schedule, Instant.parse("2026-11-24T08:00:00Z"), utc))
+    }
+
+    @Test fun disabledAndEmptySchedulesHaveNoAlarm() {
+        val now = Instant.parse("2026-11-23T23:00:00Z")
+        assertNull(ScheduleMath.nextTrigger(VpnSchedule("a", enabled = false), now, utc))
+        assertNull(ScheduleMath.nextTrigger(VpnSchedule("a", days = emptySet()), now, utc))
+        assertNull(ScheduleMath.nextTrigger(VpnSchedule("a", time = "25:99"), now, utc))
+    }
+
+    @Test fun springGapMovesToTheFirstCorrespondingValidTime() {
+        val schedule = VpnSchedule("a", time = "02:30", days = setOf(DayOfWeek.SUNDAY))
+        assertEquals(Instant.parse("2026-03-29T01:30:00Z"), ScheduleMath.nextTrigger(schedule, Instant.parse("2026-03-28T22:00:00Z"), ZoneId.of("Europe/Paris")))
+    }
+
+    @Test fun autumnOverlapFiresOnlyOnceAtTheEarlierOffset() {
+        val schedule = VpnSchedule("a", time = "02:30", days = setOf(DayOfWeek.SUNDAY))
+        val zone = ZoneId.of("Europe/Paris")
+        assertEquals(Instant.parse("2026-10-25T00:30:00Z"), ScheduleMath.nextTrigger(schedule, Instant.parse("2026-10-24T22:00:00Z"), zone))
+        assertEquals(Instant.parse("2026-11-01T01:30:00Z"), ScheduleMath.nextTrigger(schedule, Instant.parse("2026-10-25T00:45:00Z"), zone))
+    }
+
+    @Test fun changingTimeZoneChangesTheNextCalendarOccurrence() {
+        val schedule = VpnSchedule("a", time = "08:00", days = setOf(DayOfWeek.MONDAY))
+        val now = Instant.parse("2026-11-23T06:00:00Z")
+        assertEquals(Instant.parse("2026-11-23T08:00:00Z"), ScheduleMath.nextTrigger(schedule, now, utc))
+        assertEquals(Instant.parse("2026-11-29T23:00:00Z"), ScheduleMath.nextTrigger(schedule, now, ZoneId.of("Asia/Tokyo")))
+    }
+
+    @Test fun overnightSessionsStayActiveUntilTheNextOff() {
+        val schedules = listOf(VpnSchedule("on", VpnAction.On, "22:00"), VpnSchedule("off", VpnAction.Off, "14:00"))
+        assertTrue(ScheduleMath.scheduledSessionActive(schedules, Instant.parse("2026-11-23T23:00:00Z"), utc))
+        assertTrue(ScheduleMath.scheduledSessionActive(schedules, Instant.parse("2026-11-24T13:59:00Z"), utc))
+        assertFalse(ScheduleMath.scheduledSessionActive(schedules, Instant.parse("2026-11-24T14:00:00Z"), utc))
+    }
+
+    @Test fun offWinsWhenScheduleTimesCollide() {
+        val schedules = listOf(VpnSchedule("on", VpnAction.On, "22:00"), VpnSchedule("off", VpnAction.Off, "22:00"))
+        assertFalse(ScheduleMath.scheduledSessionActive(schedules, Instant.parse("2026-11-23T23:00:00Z"), utc))
+    }
+}

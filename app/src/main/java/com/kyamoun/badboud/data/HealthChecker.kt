@@ -1,0 +1,77 @@
+package com.kyamoun.badboud.data
+
+import com.kyamoun.badboud.domain.HealthCheck
+import com.kyamoun.badboud.domain.HealthResult
+import com.kyamoun.badboud.domain.HealthStatus
+import com.kyamoun.badboud.domain.WebUrl
+import java.net.HttpURLConnection
+import java.net.URI
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+class HealthChecker {
+    private val mutex = Mutex()
+    private val _results = MutableStateFlow<Map<String, HealthResult>>(emptyMap())
+    val results: StateFlow<Map<String, HealthResult>> = _results.asStateFlow()
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    suspend fun refresh(checks: List<HealthCheck>) = mutex.withLock {
+        _refreshing.value = true
+        try {
+            val current = _results.value
+            val checked = coroutineScope {
+                checks.take(10).map { check -> async { runCheck(check, current[check.id]) } }.awaitAll()
+            }
+            _results.value = checked.associateBy { it.checkId }
+        } finally {
+            _refreshing.value = false
+        }
+    }
+
+    private suspend fun runCheck(check: HealthCheck, previous: HealthResult?) = withContext(Dispatchers.IO) {
+        val started = android.os.SystemClock.elapsedRealtime()
+        var connection: HttpURLConnection? = null
+        var status: Int? = null
+        var error: String? = null
+        val up = try {
+            val uri = URI(check.url)
+            require(WebUrl.isValid(check.url)) { "HTTP or HTTPS URL required" }
+            val opened = (uri.toURL().openConnection() as HttpURLConnection).apply {
+                connectTimeout = check.timeoutMs.coerceIn(250, 60_000)
+                readTimeout = check.timeoutMs.coerceIn(250, 60_000)
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                useCaches = false
+            }
+            connection = opened
+            val responseCode = opened.responseCode
+            status = responseCode
+            HealthStatus.accepts(responseCode, check.acceptStatus)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.message ?: failure.javaClass.simpleName
+            false
+        } finally {
+            connection?.disconnect()
+        }
+        val now = System.currentTimeMillis()
+        HealthResult(
+            checkId = check.id, up = up,
+            latencyMs = (android.os.SystemClock.elapsedRealtime() - started).coerceAtLeast(0),
+            checkedAt = now,
+            lastChangedAt = if (previous != null && previous.up == up) previous.lastChangedAt else now,
+            statusCode = status, error = error
+        )
+    }
+}
