@@ -24,6 +24,7 @@ class ProbeHistory(context: Context, private val configStore: ConfigStore, priva
     private val disk = HistoryFile(File(context.noBackupFilesDir, "probes.json"), MapSerializer(String.serializer(), ProbeSeries.serializer()))
     private var loaded = false
     private val samples = MutableStateFlow(emptyMap<String,ProbeSeries>())
+    private var savedSamples = emptyMap<String,ProbeSeries>()
     val history = samples.asStateFlow()
     private val prober = ServiceProber(context)
     private val parallel = Semaphore(4)
@@ -36,7 +37,8 @@ class ProbeHistory(context: Context, private val configStore: ConfigStore, priva
         if (!config.connectionQuality.enabled) return@withContext
         val initial = guard.withLock {
             if (!loaded) {
-                samples.value = disk.read(emptyMap())
+                savedSamples = disk.read(emptyMap())
+                samples.value = savedSamples
                 loaded = true
             }
             samples.value
@@ -78,13 +80,17 @@ class ProbeHistory(context: Context, private val configStore: ConfigStore, priva
         } finally {
             withContext(NonCancellable) {
                 batchLock.withLock {
-                    if (entries.isEmpty() && samples.value.isEmpty()) return@withLock
                     val snapshot = guard.withLock {
                         val live = configStore.config.value.services.associate { it.id to it.url }
                         samples.value = samples.value.filter { live[it.key] == it.value.url }
                         samples.value
                     }
-                    try { disk.write(snapshot) } catch (_: java.io.IOException) { /* Memory samples remain available. */ }
+                    if (snapshot != savedSamples) {
+                        try {
+                            disk.write(snapshot)
+                            savedSamples = snapshot
+                        } catch (_: java.io.IOException) { /* Retry the in-memory changes on the next refresh. */ }
+                    }
                     if (!debugEvents.isNullOrEmpty()) {
                         // One debug log write per batch, away from the probe worker slots.
                         try {

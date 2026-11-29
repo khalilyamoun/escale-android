@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.BuildConfig
 import androidx.activity.ExperimentalActivityApi
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
@@ -61,9 +62,12 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
     var screen by rememberSaveable { mutableStateOf(if (runtime.setupComplete) Screen.Home else Screen.Setup) }
     var returnScreen by rememberSaveable { mutableStateOf(Screen.Home) }
     var setupStep by rememberSaveable { mutableIntStateOf(0) }
-    var duplicatingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var initialServiceJson by rememberSaveable { mutableStateOf<String?>(null) }
+    val initialService = remember(initialServiceJson) {
+        initialServiceJson?.let { ConfigCodec.json.decodeFromString(Service.serializer(), it) }
+    }
     var search by rememberSaveable { mutableStateOf(false) }
-    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingService by rememberSaveable { mutableStateOf(false) }
     var editorSession by rememberSaveable { mutableLongStateOf(0L) }
     var sharedDraft by rememberSaveable { mutableStateOf<String?>(null) }
     var menuService by rememberSaveable { mutableStateOf<String?>(null) }
@@ -98,7 +102,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
     val opener = serviceOpening(services,config,::report) { openFailed=it }
     val vpnActions = opener.vpn
     fun addService() {
-        editorSession++; editingId=null; duplicatingId=null; sharedDraft=null; returnScreen=screen; screen=Screen.Service
+        editorSession++; initialServiceJson=null; editingService=false; sharedDraft=null; returnScreen=screen; screen=Screen.Service
     }
     fun openService(service: Service) = opener.launch(service,ServiceTarget.Default,false)
     fun share(text: String) {
@@ -128,7 +132,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
     LaunchedEffect(sharedUrl) {
         if (sharedUrl != null) {
             editorSession++
-            editingId = null; duplicatingId = null; sharedDraft = sharedUrl
+            initialServiceJson = null; editingService = false; sharedDraft = sharedUrl
             returnScreen = if (runtime.setupComplete) Screen.Home else Screen.Setup
             screen = Screen.Service; onShareConsumed()
         }
@@ -142,6 +146,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
             else -> if (runtime.setupComplete) Screen.Home else Screen.Setup
         }
     }
+    BackHandler(launcherMode && (screen == Screen.Home || (screen == Screen.Setup && setupStep == 0))) { /* Stay home. */ }
     PredictiveBackHandler(screen != Screen.Home && (screen != Screen.Setup || setupStep > 0)) { progress ->
         try { progress.collect { }; if (screen == Screen.Setup) setupStep-- else goBack() } catch (_: CancellationException) { /* Gesture cancelled. */ }
     }
@@ -163,7 +168,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
         TopAppBar(title = { Text(when(screen) {
             Screen.Home -> stringResource(R.string.app_name)
             Screen.Setup -> stringResource(R.string.setup_step,setupStep + 1)
-            Screen.Service -> stringResource(if (editingId == null) R.string.add_service else R.string.edit_service)
+            Screen.Service -> stringResource(if (editingService) R.string.edit_service else R.string.add_service)
             Screen.Health -> stringResource(R.string.health_checks)
             Screen.Automation -> stringResource(R.string.vpn_automation)
             Screen.Settings -> stringResource(R.string.settings)
@@ -237,23 +242,17 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                         returnScreen = Screen.Setup; screen = Screen.Flame
                     },results,refreshing,::refresh,::saveCheck,::deleteCheck,vpnActions.busy,{ vpnActions.toggle(true) })
                     Screen.Service -> key(editorSession) {
-                        val template = config.services.find { it.id==duplicatingId }
-                        val draftId = rememberSaveable { java.util.UUID.randomUUID().toString() }
-                        val original = config.services.find { it.id==editingId } ?: template?.copy(id=draftId,
-                            name=stringResource(R.string.service_copy_name,template.name),probeCertificate=null)
-                        ServiceEditor(services,config,original,sharedDraft,
+                        val original = initialService.takeIf { editingService }
+                        ServiceEditor(services,config,initialService,sharedDraft,
                         { service,group ->
                             scope.launch {
-                                runCatching { services.configStore.update { current -> current.copy(
-                                    services = if (current.services.any { it.id == service.id }) current.services.map {
-                                        if (it.id == service.id) service.copy(probeCertificate =
-                                            it.probeCertificate?.takeIf { pin -> pin.matches(service.url) }) else it
-                                    } else current.services + service,
-                                    groups = if (group != null && current.groups.none { it.id == group.id }) current.groups + group else current.groups)
+                                runCatching { services.configStore.update { current ->
+                                    current.saveServiceDraft(original, service, group)
+                                        ?: error(resources.getString(R.string.service_edit_conflict))
                                 } }.onSuccess { screen = returnScreen; sharedDraft = null }
                                     .onFailure { report(it.message ?: resources.getString(R.string.save_failed)) }
                             }
-                        },editingId?.let { id -> { deleting = id } }) }
+                        },original?.let { item -> { deleting = item.id } }) }
                     Screen.Health -> HealthScreen(config.checks,results,config.services.firstOrNull()?.url,
                         refreshing,::refresh,::saveCheck,::deleteCheck) { id,index ->
                             services.scope.launch { services.configStore.reorder { current ->
@@ -331,8 +330,10 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                 ServiceCommand.Share -> share(service.url)
                 ServiceCommand.Edit,ServiceCommand.Duplicate -> {
                     editorSession++
-                    editingId=service.id.takeIf { action==ServiceCommand.Edit }
-                    duplicatingId=service.id.takeIf { action==ServiceCommand.Duplicate }
+                    editingService = action == ServiceCommand.Edit
+                    val initial = if (editingService) service else service.copy(id = java.util.UUID.randomUUID().toString(),
+                        name = resources.getString(R.string.service_copy_name, service.name), probeCertificate = null)
+                    initialServiceJson = ConfigCodec.json.encodeToString(Service.serializer(), initial)
                     sharedDraft=null; returnScreen=Screen.Home; screen=Screen.Service
                 }
                 ServiceCommand.Move -> moving=service.id

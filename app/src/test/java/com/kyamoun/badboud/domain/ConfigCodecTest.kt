@@ -3,6 +3,7 @@ package com.kyamoun.badboud.domain
 import java.time.DayOfWeek
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -56,9 +57,9 @@ class ConfigCodecTest {
         expectInvalid { ConfigCodec.encode(Config(automation = Automation(schedules = listOf(VpnSchedule("a", days = emptySet()))))) }
     }
 
-    @Test fun urlNormalizationKeepsPathsAndQueriesButDedupesDefaultPortsAndFragments() {
+    @Test fun urlNormalizationKeepsPathsQueriesAndFragmentsButDedupesDefaultPorts() {
         assertEquals("https://example.test/path?q=1", WebUrl.normalize(" example.test/path?q=1 "))
-        assertEquals(WebUrl.dedupeKey("https://EXAMPLE.test:443/"), WebUrl.dedupeKey("https://example.test/#top"))
+        assertEquals(WebUrl.dedupeKey("https://EXAMPLE.test:443/#top"), WebUrl.dedupeKey("https://example.test/#top"))
         assertFalse(WebUrl.isValid("file:///tmp/config.json"))
     }
 
@@ -66,6 +67,15 @@ class ConfigCodecTest {
         assertFalse(WebUrl.dedupeKey("https://server/a%2Fb") == WebUrl.dedupeKey("https://server/a/b"))
         assertFalse(WebUrl.dedupeKey("https://server/#/logs") == WebUrl.dedupeKey("https://server/#/users"))
         assertFalse(WebUrl.dedupeKey("https://server/?x=1%26y=2") == WebUrl.dedupeKey("https://server/?x=1&y=2"))
+        assertFalse(WebUrl.dedupeKey("https://server/ui#tab%2Fone") == WebUrl.dedupeKey("https://server/ui#tab/one"))
+    }
+
+    @Test fun backupImportAcceptsTheByteLimitAndRejectsAnExtraByteBeforeParsing() {
+        val atLimit = "{}" + " ".repeat(ConfigCodec.MAX_IMPORT_BYTES - 2)
+        assertEquals(Config(), ConfigCodec.decode(atLimit.byteInputStream()))
+        val oversized = (atLimit + " ".repeat(8192)).byteInputStream()
+        assertThrows(ConfigCodec.BackupTooLarge::class.java) { ConfigCodec.decode(oversized) }
+        assertEquals(8191, oversized.available())
     }
 
     private fun expectInvalid(block: () -> Unit) {

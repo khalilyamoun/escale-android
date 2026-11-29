@@ -9,12 +9,14 @@ import android.os.Build
 import android.os.SystemClock
 import com.kyamoun.badboud.data.ConfigStore
 import com.kyamoun.badboud.data.StateStore
+import com.kyamoun.badboud.domain.ScheduleCalendar
 import com.kyamoun.badboud.domain.ScheduleEvent
-import com.kyamoun.badboud.domain.ScheduleMath
 import com.kyamoun.badboud.domain.VpnProviderId
+import com.kyamoun.badboud.domain.VpnSchedule
 import com.kyamoun.badboud.vpn.VpnStateMonitor
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -27,6 +29,7 @@ class AlarmScheduler(
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val preferences = context.getSharedPreferences("alarms", Context.MODE_PRIVATE)
     private val armed = mutableMapOf<String, Long>()
+    private var calendar: ScheduleCalendar? = null
 
     fun canScheduleExact(): Boolean = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
 
@@ -37,17 +40,19 @@ class AlarmScheduler(
         val enabled = config.vpn.required && config.vpn.provider != VpnProviderId.None
         val schedules = config.automation.schedules.filter { enabled && it.enabled }
         val zone = ZoneId.systemDefault()
-        val signature = zone.id + Json.encodeToString(schedules)
-        if (resetCalendar || preferences.getString("calendar", null) != signature) {
-            val next = schedules.mapNotNull { ScheduleMath.nextTrigger(it, Instant.now(), zone) }.minOrNull()
-            preferences.edit().putString("calendar", signature).putLong("next", next?.toEpochMilli() ?: 0L).apply()
+        val previous = if (resetCalendar) null else calendar ?: try {
+            readCalendar(zone)
+        } catch (_: IllegalArgumentException) {
+            null // Rebuild unreadable alarm metadata from the configured schedules.
         }
+        val plan = ScheduleCalendar.plan(schedules, Instant.now(), zone, previous)
+        saveCalendar(plan)
         // Retire identities from the per-schedule alarm implementation on an upgrade.
         preferences.getStringSet("schedule_ids", null)?.let { old ->
             old.forEach { cancel(ACTION_SCHEDULE, it) }
             preferences.edit().remove("schedule_ids").apply()
         }
-        set(ACTION_SCHEDULE, "calendar", preferences.getLong("next", 0L).takeIf { it > 0 }, calendar = true)
+        set(ACTION_SCHEDULE, "calendar", plan.entries.minOfOrNull { it.deadline }, calendar = true)
 
         val state = stateStore.state.value
         val on = enabled && monitor.state.value.vpnActive
@@ -58,20 +63,37 @@ class AlarmScheduler(
         } else null
         set(ACTION_IDLE, "idle", idleDeadline)
         set(ACTION_QUICK_OFF, "quick", state.quickOffAt.takeIf { enabled })
-        set(ACTION_VERIFY, "verify", state.pendingChange?.verifyAt)
+        set(ACTION_VERIFY, "verify", state.pendingChange?.takeUnless { it.guidedTimer }?.verifyAt)
     }
 
     /** Consume the newest event since the armed deadline. An OFF at the same time wins. */
     fun dueSchedule(): ScheduleEvent? {
-        val deadline = preferences.getLong("next", 0L)
         val now = Instant.now()
-        if (deadline <= 0 || deadline > now.toEpochMilli()) return null
-        val schedules = configStore.config.value.automation.schedules
         val zone = ZoneId.systemDefault()
-        val event = ScheduleMath.latestEvent(schedules, now, zone)
-        val next = schedules.mapNotNull { ScheduleMath.nextTrigger(it, now, zone) }.minOrNull()
-        preferences.edit().putLong("next", next?.toEpochMilli() ?: 0L).apply()
-        return event?.takeIf { it.at.toEpochMilli() >= deadline }
+        val plan = calendar ?: return null
+        val event = plan.due(now, zone) ?: return null
+        saveCalendar(ScheduleCalendar.plan(plan.entries.map { it.schedule }, now, zone))
+        return event
+    }
+
+    private fun readCalendar(zone: ZoneId): ScheduleCalendar? {
+        return try {
+            preferences.getString("occurrences", null)?.let { return Json.decodeFromString<ScheduleCalendar>(it) }
+            // Previous releases persisted the zone + schedule list and only its earliest deadline.
+            val signature = preferences.getString("calendar", null) ?: return null
+            val earliest = preferences.getLong("next", 0L)
+            if (!signature.startsWith(zone.id + "[") || earliest <= 0) return null
+            val old = Json.decodeFromString<List<VpnSchedule>>(signature.removePrefix(zone.id))
+            ScheduleCalendar.plan(old, Instant.ofEpochMilli(earliest - 1), zone)
+        } catch (_: IllegalArgumentException) {
+            null // Rebuild an unreadable alarm cache from the current config.
+        }
+    }
+
+    private fun saveCalendar(plan: ScheduleCalendar) {
+        if (calendar == plan) return
+        preferences.edit().putString("occurrences", Json.encodeToString(plan)).remove("calendar").remove("next").apply()
+        calendar = plan
     }
 
     fun delivered(action: String?) { armed.remove(action) }

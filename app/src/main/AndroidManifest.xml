@@ -78,6 +78,9 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+        <!-- Only the tile can deliver a deferred command to the dashboard through this entry. -->
+        <activity-alias android:name=".TileDashboard" android:targetActivity=".DashboardActivity"
+            android:exported="false"/>
         <receiver android:name=".automation.AutomationReceiver" android:exported="false"/>
         <receiver android:name=".automation.BootReceiver" android:exported="false">
             <intent-filter>

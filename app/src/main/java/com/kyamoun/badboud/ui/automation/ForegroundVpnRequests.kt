@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 
 /** Retains one user command through rotation. Activity launchers and callbacks stay with the current UI. */
 internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : ViewModel() {
-    data class Command(val on: Boolean, val minutes: Int?)
+    data class Command(val on: Boolean, val minutes: Int?, val trigger: String = "Manual")
 
     sealed interface Step {
         data object Idle : Step
@@ -28,7 +28,8 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
     private var canNotify = false
     private var services: AppServices? = null
     var step by mutableStateOf<Step>(saved.get<Boolean>("vpnOn")?.let {
-        Step.TunnelPermission(Command(it, saved.get<Int>("vpnMinutes")), saved.get<Boolean>("tunnelAsked") == true)
+        Step.TunnelPermission(Command(it, saved.get<Int>("vpnMinutes"), saved.get<String>("vpnTrigger") ?: "Manual"),
+            saved.get<Boolean>("tunnelAsked") == true)
     } ?: Step.Idle)
         private set
 
@@ -42,6 +43,7 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
                 if (app.configStore.config.value.vpn.provider == VpnProviderId.WireGuard && needsTunnelPermission(app.context)) {
                     saved["vpnOn"] = command.on
                     saved["vpnMinutes"] = command.minutes
+                    saved["vpnTrigger"] = command.trigger
                     saved["tunnelAsked"] = false
                     step = Step.TunnelPermission(command, false)
                 } else dispatch(app, command)
@@ -65,6 +67,7 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
         if (!waiting.launched) return
         saved.remove<Boolean>("vpnOn")
         saved.remove<Int>("vpnMinutes")
+        saved.remove<String>("vpnTrigger")
         saved.remove<Boolean>("tunnelAsked")
         services = app
         step = Step.Working
@@ -74,7 +77,7 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
 
     private suspend fun dispatch(app: AppServices, command: Command) {
         val result = try {
-            if (command.minutes == null) app.automation.setVpn(command.on, "Manual", foreground = true)
+            if (command.minutes == null) app.automation.setVpn(command.on, command.trigger, foreground = true)
             else app.automation.quickTimer(command.minutes, foreground = true)
         } catch (cancelled: CancellationException) {
             throw cancelled

@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import com.kyamoun.badboud.domain.UNKNOWN_VPN_HANDLE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ data class NetworkState(
     val internetValidated: Boolean = false,
     val vpnActive: Boolean = false,
     val vpnHandle: Long? = null,
+    val vpnOwnerUid: Int? = null,
 )
 
 /** Track the default route and VPNs visible to this app, including split tunnels. */
@@ -67,6 +69,10 @@ class VpnStateMonitor(context: Context, scope: CoroutineScope, previousHandle: L
             vpnNetworks.remove(network)
             mutable.value = snapshot()
         }
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = synchronized(callbackLock) {
+            mutable.value = snapshot()
+        }
     }
 
     init {
@@ -98,15 +104,29 @@ class VpnStateMonitor(context: Context, scope: CoroutineScope, previousHandle: L
         }
     }
 
+    /** A command may precede the first callback for an existing split VPN. Sample once at dispatch. */
+    @Suppress("DEPRECATION")
+    fun handleBeforeCommand(): Long? = synchronized(callbackLock) {
+        mutable.value.vpnHandle ?: try {
+            connectivity.allNetworks.firstOrNull(::isVpn)?.networkHandle
+                ?: UNKNOWN_VPN_HANDLE.takeIf { awaitingLegacyVpn }
+        } catch (_: SecurityException) {
+            UNKNOWN_VPN_HANDLE
+        }
+    }
+
     private fun isVpn(network: Network) =
         connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
 
     private fun snapshot(): NetworkState {
         val vpn = if (defaultCaps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true)
             defaultNetwork else vpnNetworks.firstOrNull()
+        val owner = if (Build.VERSION.SDK_INT >= 30 && vpn != null) {
+            connectivity.getNetworkCapabilities(vpn)?.ownerUid?.takeIf { it >= 0 }
+        } else null
         return NetworkState(defaultNetwork != null || vpn != null,
             defaultCaps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
-            vpnActive = vpn != null, vpnHandle = vpn?.networkHandle)
+            vpnActive = vpn != null, vpnHandle = vpn?.networkHandle, vpnOwnerUid = owner)
     }
 }
 

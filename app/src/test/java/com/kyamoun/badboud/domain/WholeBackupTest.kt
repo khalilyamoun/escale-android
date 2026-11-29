@@ -5,6 +5,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WholeBackupTest {
+    @Test fun mergingAnOlderScheduleKeepsLocalEditsAndOrder() {
+        val off = VpnSchedule("off", VpnAction.Off, "08:00", enabled = false)
+        val on = VpnSchedule("on")
+        val local = Config(automation = Automation(listOf(off, on)))
+        val new = VpnSchedule("extra", VpnAction.On, "16:00")
+        val incoming = Config(automation = Automation(listOf(on.copy(id = "duplicate"), off.copy(enabled = true), new)))
+        val merged = mergeBackup(local, incoming)
+        assertEquals(listOf(off, on, new), merged.automation.schedules)
+        assertEquals(merged, mergeBackup(merged, incoming))
+    }
+
+    @Test fun distinctFragmentsKeepTheirOwnDockPinsWhenServiceIdsCollide() {
+        val status = Service("page", "Status", "https://proxy/ui#status")
+        val backups = status.copy(name = "Backups", url = "https://proxy/ui#backups")
+        val local = Config(services = listOf(status), dockOrder = listOf("Service:page"))
+        val incoming = local.copy(services = listOf(backups))
+        val merged = mergeBackup(local, incoming)
+        assertEquals(listOf(status.url, backups.url), merged.services.map { it.url })
+        assertEquals(merged.services.map { "Service:${it.id}" }, merged.dockKeys())
+        assertEquals(merged, mergeBackup(merged, incoming))
+    }
+
     private val theme = BuiltInThemes.byId.getValue("terminal").copy(id="personal",name="Lab",
         baseThemeId="terminal",colors=BuiltInThemes.byId.getValue("paper").colors.copy(accent="#0000E8"),
         isDark=false,shape=ThemeShape(17),density=ThemeDensity.Compact,iconStyle=IconStyle.FaviconTinted,

@@ -1,17 +1,16 @@
 package com.kyamoun.badboud.domain
 
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.URI
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.JsonElement
@@ -20,6 +19,8 @@ import kotlinx.serialization.json.encodeToJsonElement
 /** The exported document is also the on-disk format. Unknown fields remain forward compatible. */
 object ConfigCodec {
     const val CURRENT_SCHEMA = 2
+    const val MAX_IMPORT_BYTES = 1024 * 1024
+    class BackupTooLarge : IllegalArgumentException("Backup exceeds the 1 MiB import limit")
     private val knownKeys = setOf("schemaVersion","vpn","groups","services","checks","appearance","automation",
         "security","launcher","pinnedApps","privacy","connectionQuality","dockOrder")
     val json = Json {
@@ -33,8 +34,17 @@ object ConfigCodec {
 
     fun decode(text: String): Config = decodeDocument(json.parseToJsonElement(text))
 
-    @OptIn(ExperimentalSerializationApi::class)
-    fun decode(input: InputStream): Config = decodeDocument(json.decodeFromStream<JsonElement>(input))
+    fun decode(input: InputStream): Config {
+        val bytes = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            val remaining = MAX_IMPORT_BYTES - bytes.size()
+            val count = input.read(buffer, 0, minOf(buffer.size, remaining + 1))
+            if (count < 0) return decode(bytes.toString("UTF-8"))
+            if (count > remaining) throw BackupTooLarge()
+            bytes.write(buffer, 0, count)
+        }
+    }
 
     private fun decodeDocument(element: JsonElement): Config {
         val document = element as? JsonObject ?: throw IllegalArgumentException("Configuration must be an object")
@@ -130,7 +140,7 @@ object WebUrl {
         return url
     }
 
-    fun dedupeKey(value: String): String = runCatching {
+    fun dedupeKey(value: String, includeAllFragments: Boolean = true): String = runCatching {
         val uri = URI(normalize(value)).normalize()
         val scheme = uri.scheme.lowercase(java.util.Locale.ROOT)
         val host = uri.host.lowercase(java.util.Locale.ROOT)
@@ -143,7 +153,7 @@ object WebUrl {
             if (port != -1) append(':').append(port)
             append(uri.rawPath.orEmpty().trimEnd('/'))
             uri.rawQuery?.let { append('?').append(it) }
-            uri.rawFragment?.takeIf { it.startsWith('/') || it.startsWith("!/") }
+            uri.rawFragment?.takeIf { includeAllFragments || it.startsWith('/') || it.startsWith("!/") }
                 ?.let { append('#').append(it) }
         }
     }.getOrElse { value.trim().trimEnd('/') }

@@ -7,6 +7,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.kyamoun.badboud.DashboardActivity
+import com.kyamoun.badboud.ProcessAuthentication
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.awaitAppServices
 import com.kyamoun.badboud.domain.VpnProviderId
@@ -61,9 +62,17 @@ class VpnTileService : TileService() {
         if (toggling?.isActive == true) return
         toggling = scope.launch {
             val services = awaitAppServices()
-            val vpn = services.configStore.config.value.vpn
+            val config = services.configStore.config.value
+            val vpn = config.vpn
             if (!vpn.required || vpn.provider == VpnProviderId.None) return@launch
-            val result = if (services.vpnMonitor.state.value.vpnActive)
+            val connect = !services.vpnMonitor.state.value.vpnActive
+            if (ProcessAuthentication.needsUnlock(config.security)) {
+                val gate = Intent().setClassName(this@VpnTileService, "${packageName}.TileDashboard")
+                    .putExtra(TILE_CONNECT, connect).putExtra("open_automation", true)
+                open(gate, services.notifications)
+                return@launch
+            }
+            val result = if (!connect)
                 services.automation.setVpn(false, "Quick Settings", foreground = true)
             else services.automation.quickTimer(30, foreground = true)
             val intent = when (result) {
@@ -72,11 +81,15 @@ class VpnTileService : TileService() {
                     .putExtra("open_automation", true)
                 VpnResult.Sent -> return@launch
             }
-            try {
-                launchCollapsed(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: RuntimeException) {
-                services.notifications.guided(VpnResult.NeedsUser(intent, getString(R.string.vpn_action_needed)))
-            }
+            open(intent, services.notifications)
+        }
+    }
+
+    private fun open(intent: Intent, notifications: NotificationHelper) {
+        try {
+            launchCollapsed(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: RuntimeException) {
+            notifications.guided(VpnResult.NeedsUser(intent, getString(R.string.vpn_action_needed)))
         }
     }
 
@@ -94,4 +107,8 @@ class VpnTileService : TileService() {
 
     override fun onStopListening() { watching?.cancel(); super.onStopListening() }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
+
+    internal companion object {
+        const val TILE_CONNECT = "tile_connect"
+    }
 }

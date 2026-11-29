@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -34,6 +35,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kyamoun.badboud.automation.VpnTileService
 import com.kyamoun.badboud.domain.Appearance
 import com.kyamoun.badboud.domain.LauncherNavigation
 import com.kyamoun.badboud.domain.LauncherOptions
@@ -42,9 +45,11 @@ import com.kyamoun.badboud.domain.shouldAutoPromptNow
 import com.kyamoun.badboud.domain.sharedLink
 import com.kyamoun.badboud.ui.BadboudRoot
 import com.kyamoun.badboud.ui.LockScreen
+import com.kyamoun.badboud.ui.automation.ForegroundVpnRequests
 import com.kyamoun.badboud.ui.launcher.AppDrawer
 import com.kyamoun.badboud.ui.launcher.PublicLauncherActions
 import com.kyamoun.badboud.ui.theme.BadboudTheme
+import com.kyamoun.badboud.ui.theme.TextAction
 import kotlinx.coroutines.launch
 
 open class MainActivity : FragmentActivity() {
@@ -55,6 +60,7 @@ open class MainActivity : FragmentActivity() {
     private var deviceSecure by mutableStateOf(false)
     private var sharedUrl by mutableStateOf<String?>(null)
     private var openAutomation by mutableStateOf(false)
+    private var pendingTileConnect by mutableStateOf<Boolean?>(null)
     private var drawerOpen by mutableStateOf(false)
     private var homeGeneration by mutableIntStateOf(0)
     private var protectedAreaRequested by mutableStateOf(false)
@@ -85,12 +91,15 @@ open class MainActivity : FragmentActivity() {
         session = ViewModelProvider(this)[LockSession::class.java]
         authenticator = LocalAuthenticator(this, session) { setLockEnabled(true) }
         consumeIntent(intent)
+        if (savedInstanceState != null) {
+            pendingTileConnect = if (savedInstanceState.containsKey(VpnTileService.TILE_CONNECT))
+                savedInstanceState.getBoolean(VpnTileService.TILE_CONNECT) else null
+        }
         setContent {
-            BackHandler(enabled = homeHost || drawerOpen) {
-                if (launcherNavigation(false, homeHost, drawerOpen) == LauncherNavigation.CloseDrawer) drawerOpen = false
-            }
+            BackHandler(enabled = drawerOpen) { drawerOpen = false }
             val ready = services
             if (ready == null) {
+                BackHandler(enabled = homeHost && !drawerOpen) { /* Stay at public Home. */ }
                 // Show a safe first frame while the application reads the config and histories on IO.
                 BadboudTheme(remember { Appearance() }) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -104,15 +113,35 @@ open class MainActivity : FragmentActivity() {
                 }
             } else {
                 val config by ready.configStore.config.collectAsStateWithLifecycle()
-                val locked = config.security.enabled && !ProcessAuthentication.authenticated
+                val unavailable by ready.configStore.recoveryRequired.collectAsStateWithLifecycle()
+                val writeFailed by ready.stateStore.writeFailed.collectAsStateWithLifecycle()
+                LaunchedEffect(writeFailed) {
+                    if (writeFailed) Toast.makeText(this@MainActivity, R.string.automation_save_failed, Toast.LENGTH_LONG).show()
+                }
+                val locked = unavailable || (config.security.enabled && !ProcessAuthentication.authenticated)
                 BadboudTheme(config.appearance, wallpaper = homeHost && config.launcher.showWallpaper && !locked) {
                     key(homeGeneration) {
                         val screens = rememberSaveableStateHolder()
                         when {
                             drawerOpen && (!locked || homeHost) -> AppDrawer(ready, config.pinnedApps,
                                 allowPin = !locked, onClose = { drawerOpen = false })
+                            unavailable -> {
+                                BackHandler(enabled = homeHost) { /* Stay at public Home. */ }
+                                Surface(Modifier.fillMaxSize()) {
+                                    Column(Modifier.safeDrawingPadding().padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center) {
+                                        Text(stringResource(R.string.config_unavailable))
+                                        TextAction(onClick = { lifecycleScope.launch { ready.configStore.retryLoad() } }) {
+                                            Text(stringResource(R.string.retry))
+                                        }
+                                        if (homeHost) PublicLauncherActions(::openDrawer)
+                                    }
+                                }
+                            }
                             locked -> {
                                 val publicHome = homeHost && !protectedAreaRequested
+                                BackHandler(enabled = homeHost) { protectedAreaRequested = false }
                                 LockScreen(publicHome = publicHome, errorMessage = ProcessAuthentication.errorMessage,
                                     launcherActions = if (homeHost) {
                                         { PublicLauncherActions(::openDrawer) }
@@ -123,6 +152,7 @@ open class MainActivity : FragmentActivity() {
                                 AutomaticUnlock()
                             }
                             else -> screens.SaveableStateProvider("dashboard") {
+                                DispatchPendingTile(ready)
                                 BadboudRoot(
                                     services = ready, sharedUrl = sharedUrl, initialVpnScreen = openAutomation,
                                     deviceSecure = deviceSecure, launcherMode = homeHost,
@@ -158,6 +188,20 @@ open class MainActivity : FragmentActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 if (homeHost && it.launcher != appliedOptions) applyLauncherWindow(it.launcher)
             }
+        }
+    }
+
+    @Composable
+    private fun DispatchPendingTile(ready: AppServices) {
+        val requests: ForegroundVpnRequests = viewModel()
+        LaunchedEffect(pendingTileConnect, fragmentsResumed, interactive, requests.step) {
+            val connect = pendingTileConnect ?: return@LaunchedEffect
+            val config = ready.configStore.config.value
+            if (!fragmentsResumed || !interactive || ProcessAuthentication.needsUnlock(config.security) ||
+                ready.configStore.recoveryRequired.value || requests.step != ForegroundVpnRequests.Step.Idle) return@LaunchedEffect
+            pendingTileConnect = null
+            intent.removeExtra(VpnTileService.TILE_CONNECT)
+            requests.request(ready, ForegroundVpnRequests.Command(connect, if (connect) 30 else null, "Quick Settings"))
         }
     }
 
@@ -276,6 +320,7 @@ open class MainActivity : FragmentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        pendingTileConnect?.let { outState.putBoolean(VpnTileService.TILE_CONNECT, it) }
         outState.putBoolean(PROTECTED_AREA, protectedAreaRequested)
         outState.putBoolean(DRAWER_OPEN, drawerOpen)
         outState.putInt(HOME_GENERATION, homeGeneration)
@@ -297,6 +342,10 @@ open class MainActivity : FragmentActivity() {
     }
 
     private fun consumeIntent(intent: Intent?) {
+        // DashboardActivity is exported. Only the private alias accepts a tile command.
+        if (intent?.component?.className == "${packageName}.TileDashboard" && intent.hasExtra(VpnTileService.TILE_CONNECT)) {
+            pendingTileConnect = intent.getBooleanExtra(VpnTileService.TILE_CONNECT, false)
+        }
         openAutomation = intent?.getBooleanExtra("open_automation", false) == true || intent?.action == QS_PREFERENCES
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()

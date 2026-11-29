@@ -1,5 +1,15 @@
 package com.kyamoun.badboud.domain
 
+internal enum class DragStep { Move, Release, Cancel }
+
+/** Only an unconsumed up from the original, sole pointer completes the drag. */
+internal fun dragStep(singleActivePointer: Boolean, consumed: Boolean, wasPressed: Boolean, pressed: Boolean): DragStep =
+    when {
+        !singleActivePointer || consumed || !wasPressed -> DragStep.Cancel
+        pressed -> DragStep.Move
+        else -> DragStep.Release
+    }
+
 /** Index is the item's desired final position. Unknown IDs and identical moves are no-ops. */
 fun <T> moveItem(items: List<T>, id: String, index: Int, key: (T) -> String): List<T> {
     val from = items.indexOfFirst { key(it) == id }

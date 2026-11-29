@@ -1,4 +1,8 @@
 <resources>
+    <string name="confirm_provider_title">Is %1$s connected?</string>
+    <string name="confirm_provider_detail">Check the connection in the VPN app before confirming.</string>
+    <string name="confirm_provider_action">Confirm connection</string>
+    <string name="provider_unconfirmed">The selected connection could not be confirmed.</string>
     <string name="tailscale_connect_hint">Tap Connect in Tailscale</string>
     <string name="tailscale_disconnect_hint">Tap Disconnect in Tailscale</string>
     <string name="wireguard_remote_hint">Set a tunnel name, grant tunnel control and enable Allow remote control apps in WireGuard</string>
@@ -33,6 +37,7 @@
     <string name="vpn_request_replaced">Replaced by a newer VPN request</string>
     <string name="automation_connect">Connect</string>
     <string name="automation_disconnect">Disconnect</string>
+    <string name="automation_save_failed">Could not save VPN automation state. Check available storage.</string>
     <string name="guided_notification_unavailable">%1$s. VPN notifications are off.</string>
     <string name="idle_notification_unavailable">VPN notifications are off. VPN kept on.</string>
 </resources>

@@ -6,6 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FlameMapperTest {
+    @Test fun importsDistinctBookmarksWithNamedFragments() {
+        val apps = """[{"url":"https://lab/ui#status"},{"url":"https://lab/ui#backups"}]"""
+        val preview = FlameMapper.map(apps, "[]")
+        val local = Config(services = listOf(Service("local", "Status", "https://lab/ui#status")))
+        val merged = FlameMapper.merge(local, preview, preview.services.map { it.id }.toSet())
+        assertEquals(listOf("https://lab/ui#status", "https://lab/ui#backups"), merged.services.map { it.url })
+    }
+
     private val apps = """{"success":true,"data":[{"id":1,"name":"Media","url":"https://media.example.test/","icon":"mdi-video"},{"id":2,"name":"Invalid","url":"javascript:alert(1)"}]}"""
     private val categories = """{"success":true,"data":[{"id":4,"name":"Monitoring","bookmarks":[{"id":1,"name":"Beszel","url":"beszel.example.test"},{"id":2,"name":"Media again","url":"https://media.example.test"}]}]}"""
 

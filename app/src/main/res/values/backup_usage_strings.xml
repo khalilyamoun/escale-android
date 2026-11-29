@@ -1,5 +1,7 @@
 <resources>
     <string name="invalid_backup">Invalid configuration file.</string>
+    <string name="backup_too_large">This file exceeds the 1 MiB backup import limit.</string>
+    <string name="config_unavailable">Configuration is unavailable. Check device storage and retry.</string>
     <string name="backup_needs_credential">Set a device lock before restoring this app lock.</string>
     <string name="import_inventory">Services %1$d · Checks %2$d · Custom themes %3$d</string>
     <string name="import_scope">Replace all overwrites settings, services, groups, checks, themes, pins and schedules. Merge keeps current settings and adds missing items, up to 10 checks.</string>

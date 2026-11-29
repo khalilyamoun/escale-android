@@ -6,6 +6,9 @@ import com.kyamoun.badboud.data.ConfigStore
 import com.kyamoun.badboud.data.PendingChange
 import com.kyamoun.badboud.data.StateStore
 import com.kyamoun.badboud.domain.VpnProviderId
+import com.kyamoun.badboud.domain.newCommandConnection
+import com.kyamoun.badboud.domain.sameTunnelAs
+import com.kyamoun.badboud.vpn.NetworkState
 import com.kyamoun.badboud.vpn.VpnRegistry
 import com.kyamoun.badboud.vpn.VpnResult
 import com.kyamoun.badboud.vpn.VpnStateMonitor
@@ -25,6 +28,11 @@ internal class VpnCommands(
 ) {
     private var waiter: CompletableDeferred<VpnResult>? = null
 
+    fun failWaiter(reason: String) {
+        waiter?.complete(VpnResult.Failed(reason))
+        waiter = null
+    }
+
     suspend fun start(
         on: Boolean, trigger: String, timer: Int? = null, idle: Int? = null,
         reply: CompletableDeferred<VpnResult>? = null,
@@ -38,16 +46,20 @@ internal class VpnCommands(
         if (previous != null) supersede()
         waiter = reply
         val now = System.currentTimeMillis()
-        val change = PendingChange(vpn, on, trigger, now, now + WAIT_MS, timerMinutes = timer, idleMinutes = idle)
+        val network = monitor.state.value
+        val initialHandle = monitor.handleBeforeCommand()
+        val change = PendingChange(vpn, on, trigger, now, now + WAIT_MS, timerMinutes = timer,
+            idleMinutes = idle, initialHandle = initialHandle)
         stateStore.update { it.copy(
             pendingChange = change, pendingQuickMinutes = null, pendingQuickUntil = null,
             pendingPrompt = false, lastPromptAt = null, keepUntil = null,
         ) }
         notifications.cancelPrompt()
         notifications.cancelGuided()
-        if (monitor.state.value.vpnActive == on && (on || !monitor.awaitingLegacyVpn) &&
-            (previous == null || previous.on == on)) {
-            finish(change, VpnResult.Sent)
+        val alreadyReached = if (on) stateStore.state.value.verified(vpn, network.vpnHandle, network.vpnOwnerUid)
+            else initialHandle == null
+        if (alreadyReached && (previous == null || previous.on == on)) {
+            finish(change, VpnResult.Sent, network.vpnHandle)
             return
         }
         val provider = registry.get(vpn.provider)
@@ -66,20 +78,31 @@ internal class VpnCommands(
 
     suspend fun verify() {
         val change = stateStore.state.value.pendingChange ?: return
-        if (change.vpn != configStore.config.value.vpn) {
+        val selected = configStore.config.value.vpn
+        if (!selected.required || !change.vpn.sameTunnelAs(selected)) {
             supersede()
             return
         }
         val now = System.currentTimeMillis()
-        if (monitor.state.value.vpnActive == change.on &&
-            (change.on || !monitor.awaitingLegacyVpn || now >= change.verifyAt)) {
-            finish(change, VpnResult.Sent)
+        val network = monitor.state.value
+        if (change.guided && now >= change.verifyAt) {
+            // The timer's hard-off alarm consumes its deadline together with due calendar alarms.
+            if (change.timerMinutes == null) stateStore.update { it.copy(pendingChange = null) }
+            return
+        }
+        val reached = if (change.on) {
+            newCommandConnection(change.initialHandle, network.vpnHandle, ownerMatches(change, network),
+                withinDirectWait = !change.guided && now <= change.verifyAt)
+        } else !network.vpnActive && (!monitor.awaitingLegacyVpn || now >= change.verifyAt)
+        if (reached) {
+            finish(change, VpnResult.Sent, network.vpnHandle)
             return
         }
         if (now < change.verifyAt) return
         val provider = registry.get(change.vpn.provider)
         if (provider is TailscaleController && !change.alternate) {
-            val next = change.copy(alternate = true, verifyAt = now + WAIT_MS)
+            val next = change.copy(alternate = true, verifyAt = now + WAIT_MS,
+                initialHandle = change.initialHandle ?: monitor.handleBeforeCommand())
             stateStore.update { it.copy(pendingChange = next) }
             val result = provider.send(context, change.on, alternate = true)
             if (result != VpnResult.Sent) finish(next, result)
@@ -94,25 +117,45 @@ internal class VpnCommands(
         }
     }
 
-    private suspend fun finish(change: PendingChange, result: VpnResult) {
+    private fun ownerMatches(change: PendingChange, network: NetworkState): Boolean? {
+        val uid = network.vpnOwnerUid ?: return null
+        val pkg = registry.get(change.vpn.provider).packageName ?: return null
+        return packageUid(pkg) == uid
+    }
+
+    private fun packageUid(pkg: String?) =
+        pkg?.let { runCatching { context.packageManager.getPackageUid(it, 0) }.getOrNull() }
+
+    suspend fun confirmGuided(change: PendingChange, handle: Long): Boolean {
+        val network = monitor.state.value
+        if (!change.guided || change != stateStore.state.value.pendingChange ||
+            change.verifyAt <= System.currentTimeMillis() || !change.vpn.sameTunnelAs(configStore.config.value.vpn) ||
+            network.vpnHandle != handle || ownerMatches(change, network) == false) return false
+        finish(change, VpnResult.Sent, handle)
+        return true
+    }
+
+    private suspend fun finish(change: PendingChange, result: VpnResult, handle: Long? = null) {
         val now = System.currentTimeMillis()
         val timer = change.timerMinutes
+        val guidedDeadline = timer?.let { change.startedAt + it * 60_000L }
         stateStore.update { state ->
             when {
                 result == VpnResult.Sent && change.on -> state.copy(
                     pendingChange = null, turnedOnByUs = true, vpnSessionStart = state.vpnSessionStart ?: now,
-                    lastActivity = now, quickOffAt = timer?.let { now + it * 60_000L } ?: state.quickOffAt,
+                    verifiedVpn = change.vpn, verifiedHandle = handle,
+                    verifiedPackageUid = packageUid(registry.get(change.vpn.provider).packageName), lastActivity = now,
+                    quickOffAt = timer?.let { if (change.guided) change.verifyAt else now + it * 60_000L }
+                        ?: state.quickOffAt,
                 )
                 result == VpnResult.Sent -> state.copy(
                     pendingChange = null, turnedOnByUs = false, vpnSessionStart = null, scheduledSession = false,
-                    quickOffAt = null,
+                    quickOffAt = null, verifiedVpn = null, verifiedHandle = null,
                 )
-                else -> state.copy(
-                    pendingChange = null, lastActivity = now,
-                    pendingQuickMinutes = timer.takeIf { result is VpnResult.NeedsUser },
-                    // Abandoned guidance must not attach a timer to an unrelated future connection.
-                    pendingQuickUntil = timer?.takeIf { result is VpnResult.NeedsUser }?.let { now + it * 60_000L },
-                )
+                result is VpnResult.NeedsUser && change.on -> state.copy(
+                    pendingChange = change.copy(guided = true, verifyAt = guidedDeadline ?: (now + 120_000L)),
+                    quickOffAt = guidedDeadline ?: state.quickOffAt, lastActivity = now)
+                else -> state.copy(pendingChange = null, lastActivity = now)
             }
         }
         val hasCaller = waiter?.isActive == true
@@ -122,7 +165,11 @@ internal class VpnCommands(
             is VpnResult.Failed -> result.reason
         }
         if (result == VpnResult.Sent) {
-            if (change.on) notifications.timers(timer) else {
+            if (change.on) {
+                notifications.cancelGuided()
+                val remaining = stateStore.state.value.quickOffAt?.let { ((it - now + 59_999) / 60_000).coerceAtLeast(0).toInt() }
+                notifications.timers(remaining)
+            } else {
                 notifications.cancelStatus()
                 change.idleMinutes?.let(notifications::turnedOff)
             }

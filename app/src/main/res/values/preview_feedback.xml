@@ -22,6 +22,7 @@
     <string name="detail_no">No</string>
     <string name="copied_url">URL copied</string>
     <string name="service_deleted">%1$s deleted</string>
+    <string name="service_edit_conflict">Could not save. This service was removed or replaced while you were editing.</string>
     <string name="search_services">Search services</string>
     <string name="no_matching_services">No matching services</string>
     <string name="service_details">Service details</string>

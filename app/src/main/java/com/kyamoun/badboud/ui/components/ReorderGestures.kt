@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.kyamoun.badboud.domain.DragStep
+import com.kyamoun.badboud.domain.dragStep
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,7 +66,7 @@ internal fun Modifier.orderGestures(
     onMenu: (String) -> Unit,
     onLift: (String) -> Unit,
     onSlot: (String, String) -> Boolean,
-    onFinish: (String) -> Unit = {},
+    onFinish: (String, Boolean) -> Unit,
     horizontal: Boolean = false,
     rtl: Boolean = false,
     isEmpty: (String) -> Boolean = { false },
@@ -119,14 +121,21 @@ internal fun Modifier.orderGestures(
                     }
                 }
                 var autoScroll: kotlinx.coroutines.Job? = null
+                var released = false
                 try {
                     while (true) {
-                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
-                        if (change.id != down.id || change.isConsumed) break
-                        change.consume()
-                        if (!change.pressed) {
-                            if (drag.source == null) menu(slot.key)
-                            break
+                        val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                        val change = changes.firstOrNull() ?: break
+                        when (dragStep(changes.size == 1 && change.id == down.id, change.isConsumed,
+                            change.previousPressed, change.pressed)) {
+                            DragStep.Cancel -> break
+                            DragStep.Release -> {
+                                change.consume()
+                                released = true
+                                if (drag.source == null) menu(slot.key)
+                                break
+                            }
+                            DragStep.Move -> change.consume()
                         }
                         drag.pointer = change.position
                         if (drag.source == null && (drag.pointer - heldAt).getDistance() >= viewConfiguration.touchSlop) {
@@ -161,7 +170,7 @@ internal fun Modifier.orderGestures(
                     autoScroll?.cancel()
                     val id = drag.source
                     drag.source = null
-                    if (id != null) finish(id)
+                    if (id != null) finish(id, released)
                 }
             }
         }

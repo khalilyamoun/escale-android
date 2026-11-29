@@ -71,9 +71,9 @@ internal fun PinnedDock(
             preview = next
             true
         } else false
-    }, onFinish = { id ->
+    }, onFinish = { id, dropped ->
         val shown = preview.orEmpty()
-        if (shown != order) moves.change { current ->
+        if (dropped && shown != order) moves.change { current ->
             val keys = current.dockKeys()
             val index = dropIndex(id, shown, keys)
             if (index == null) current else current.copy(dockOrder = moveItem(keys, id, index) { it })

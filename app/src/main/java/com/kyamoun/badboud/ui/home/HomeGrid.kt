@@ -70,18 +70,21 @@ internal fun HomeGrid(
                 targets.add(target)
                 true
             }
-        }, { key ->
+        }, finish@{ key, dropped ->
             onDragging(false)
             val path = targets.toList()
+            targets.clear()
             val before = original
             val finalOrder = preview
+            val restore = undoMove
             preview = null
             original = null
-            if (path.isNotEmpty()) moves.change { current ->
+            undoMove = null
+            if (!dropped || path.isEmpty()) return@finish
+            moves.change { current ->
                 if (current === before && finalOrder != null) finalOrder
                 else path.fold(current) { order, target -> moveHomeSlot(order, key, target) }
             }
-            val restore = undoMove
             val fromIndex = originalIndex
             val fromGroup = originalGroup
             moves.afterChanges { after ->
@@ -94,7 +97,6 @@ internal fun HomeGrid(
                 }
                 if (changed && restore != null) onUndo(restore)
             }
-            undoMove = null
         }, isEmpty = { it == "empty" || it == UNGROUPED })
     val up = stringResource(R.string.order_up)
     val down = stringResource(R.string.order_down)

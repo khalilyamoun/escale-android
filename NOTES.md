@@ -3,11 +3,11 @@
 ## Correctness
 
 - Startup loads configuration and runtime state on an I/O dispatcher. The activity, tile and receivers use the same initialized services. Foreground activity tracking survives removal of the dashboard during app lock. Health polling follows the activity lifecycle and runs at 30-second intervals only on Home.
-- VPN state comes from default-route capabilities and a callback for VPN transports. Control requests wait for an observed state, retain pending verification across process death, and support Tailscale’s single legacy retry. The event log records the outcome. Android reports VPN presence across providers and cannot establish which tunnel changed.
+- VPN state comes from default-route capabilities and a callback for VPN transports. Control requests retain pending verification across process death and support Tailscale’s single legacy retry. Android can hide the VPN owner UID. When a pre-existing VPN makes attribution ambiguous, Badboud asks the user to confirm the selected provider or tunnel before opening the service.
 - Calendar alarms keep the due occurrence through inexact delivery. If several events became due, the newest determines the action, with OFF winning ties. A spring gap advances by the gap and an autumn overlap uses the earlier offset once. Time and zone changes recalculate the calendar. Relative timers use elapsed-realtime alarms and persisted deadlines.
 - Safe prompts replace the previous notification and recheck the prompt and policy before accepting an action. Disabled notifications are logged. A fixed timer takes priority over idle-off. Direct background requests use callbacks and a verification alarm so a receiver can return while the provider responds.
 - Services, groups, providers and schedules update the latest config. Title suggestions respect manual edits. Edited checks get fresh results. Flame imports scope group identities to the source and deduplicate URLs. SAF import reads the JSON stream off the main thread, migrates its document version and validates references before presenting it. Favicon caches distinguish source URLs sharing a host.
-- The tile, alarm and notification actions use immutable pending intents. With idle-off enabled, a separate explicit network callback lets Android wake the private receiver when an external VPN connects. Its pending intent is mutable so Android can supply the network handle, which the receiver checks against current capabilities. External entry points are the dashboard activity, the optional HOME alias and the permission-protected tile service. Package visibility includes launchable apps, known providers and VPN services.
+- The tile, alarm and notification actions use immutable pending intents. A separate explicit network callback lets Android wake the private receiver while idle-off is enabled or a quick timer awaits connection. Its pending intent is mutable so Android can supply the network handle, which the receiver checks against current capabilities. External entry points are the dashboard activity, the optional HOME alias and the permission-protected tile service. Package visibility includes launchable apps, known providers and VPN services.
 
 ## App lock
 
@@ -124,3 +124,12 @@ Standalone release lint with the AndroidX rules reported **0 errors and 15 warni
 warnings flag the requested LAN cleartext policy and the probe-only X.509 trust manager.
 The pin tests check rejection during fingerprint inspection, exact certificate and origin
 matching, and replacement detection. Device checks still cover Android’s hostname verifier.
+
+## Review fixes and device checks
+
+Standalone Kotlin 2.4.21 compiled the final application against the 58 cached release artifacts and SDK 37.2. AAPT2 linked the resources and manifest, and all 101 JVM tests passed. Gradle packaging, R8 and lint remain for the maintainer.
+
+- SAF imports accept up to 1 MiB of UTF-8 JSON. If the private configuration cannot be read or an invalid file cannot be archived, Retry reloads the original. Public launcher actions stay available during recovery. On a low-storage test device, verify failed automation writes show the storage message and the drawer still launches apps.
+- Start a VPN-based ad blocker, then try the Tailscale Connect test and a VPN-only service. Verify the installed receiver's primary and alternate actions. With idle-off disabled, start a guided quick timer, leave for the provider and kill the Badboud process. Check the network wakeup and original hard-off deadline during inexact alarm delivery.
+- With the device unlocked and Badboud locked, tap the tile, cancel, rotate and unlock. Confirm the original action executes once. Repeat with an expired background grace period and on both sides of API 34. From the launcher's manual Unlock page, Back should return to public Home.
+- Edit notes in one task while moving or deleting the service in the other. Try a second finger during a cross-group drag and edge scroll. Check that a redirect to an unreachable host reports the destination error and that disabling every probe leaves the history file's timestamp stable.

@@ -62,7 +62,7 @@ internal fun serviceOpening(
         val current = services.configStore.config.value
         if (current.security.enabled && !ProcessAuthentication.authenticated) return false
         if (current.services.none { it.id == service.id && it.url == service.url }) return true
-        if (vpnRequired && !services.vpnMonitor.state.value.vpnActive) {
+        if (vpnRequired && !services.automation.isSelectedVpnConnected()) {
             report(timedOut)
             return true
         }
@@ -90,8 +90,8 @@ internal fun serviceOpening(
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val remaining = until - SystemClock.elapsedRealtime()
             val connected = remaining in 1..VPN_OPEN_TIMEOUT_MS && withTimeoutOrNull(remaining) {
-                services.vpnMonitor.state.first { it.vpnActive }
-            } != null
+                services.automation.verifiedConnection.first { it }
+            } == true
             if (generation != requestId) return@repeatOnLifecycle
             if (!connected) {
                 pending = null
@@ -106,7 +106,7 @@ internal fun serviceOpening(
     }
     fun request(service: Service, how: ServiceTarget, force: Boolean) {
         val requiresVpn = requiresVpnBeforeOpen(config.vpn, service.needsVpn, force)
-        val connect = requiresVpn && !services.vpnMonitor.state.value.vpnActive
+        val connect = requiresVpn && !services.automation.isSelectedVpnConnected()
         if (connect && actions.busy) return
         val requestId = ++generation
         if (connect) {

@@ -22,6 +22,9 @@ internal object ProcessAuthentication {
     private var awayAt: Long? = null
     private var awayDuringPrompt = false
 
+    fun needsUnlock(lock: AppLock): Boolean =
+        requiresUnlock(lock, authenticated, awayAt, SystemClock.elapsedRealtime())
+
     fun onStart(lock: AppLock?, interactive: Boolean) {
         started++
         foreground(lock, interactive)

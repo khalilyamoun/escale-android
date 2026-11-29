@@ -34,6 +34,7 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
     var previewUri by rememberSaveable { mutableStateOf<String?>(null) }
     var preview by remember(previewUri) { mutableStateOf<Config?>(null) }
     val invalid = stringResource(R.string.invalid_backup)
+    val tooLarge = stringResource(R.string.backup_too_large)
     val importError = stringResource(R.string.import_failed)
     val exportError = stringResource(R.string.export_failed)
     val exported = stringResource(R.string.export_complete)
@@ -60,6 +61,9 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
+        } catch (_: ConfigCodec.BackupTooLarge) {
+            previewUri = null
+            report(tooLarge)
         } catch (_: Exception) {
             previewUri = null
             report(invalid)

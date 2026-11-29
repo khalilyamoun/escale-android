@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReorderTest {
+    @Test fun onlyTheActivePointersUnconsumedReleaseCommitsTheDrag() {
+        assertEquals(DragStep.Move, dragStep(true, false, true, true))
+        assertEquals(DragStep.Release, dragStep(true, false, true, false))
+        assertEquals(DragStep.Cancel, dragStep(false, false, true, true)) // Second finger.
+        assertEquals(DragStep.Cancel, dragStep(false, false, true, false)) // Another pointer released.
+        assertEquals(DragStep.Cancel, dragStep(true, true, true, false)) // Consumed or cancelled up.
+        assertEquals(DragStep.Cancel, dragStep(true, false, false, false))
+    }
+
     private val groups = listOf(Group("a", "A"), Group("b", "B"), Group("c", "C"))
     private fun service(id: String, group: String?) = Service(id, id, "https://example.test/$id", groupId = group)
     private val config = Config(groups = groups, services = listOf(service("1", "a"), service("2", "b"), service("3", "a")))

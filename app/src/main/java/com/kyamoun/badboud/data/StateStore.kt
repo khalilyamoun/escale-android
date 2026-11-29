@@ -1,7 +1,10 @@
 package com.kyamoun.badboud.data
 
 import android.content.Context
+import com.kyamoun.badboud.domain.UNKNOWN_VPN_HANDLE
 import com.kyamoun.badboud.domain.VpnConfig
+import com.kyamoun.badboud.domain.VpnProviderId
+import com.kyamoun.badboud.domain.sameTunnelAs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +25,7 @@ data class AutomationEvent(
     val latencyMs: Long = 0,
 )
 
-/** A direct command awaiting system confirmation. A short receiver can finish after dispatch. */
+/** A dispatched command, or its guided fallback awaiting a connection. */
 @Serializable
 data class PendingChange(
     val vpn: VpnConfig,
@@ -33,7 +36,11 @@ data class PendingChange(
     val alternate: Boolean = false,
     val timerMinutes: Int? = null,
     val idleMinutes: Int? = null,
-)
+    val initialHandle: Long? = UNKNOWN_VPN_HANDLE,
+    val guided: Boolean = false,
+) {
+    val guidedTimer: Boolean get() = guided && timerMinutes != null
+}
 
 @Serializable
 data class RuntimeState(
@@ -55,7 +62,14 @@ data class RuntimeState(
     val trafficAt: Long = 0,
     val logs: List<AutomationEvent> = emptyList(),
     val setupComplete: Boolean = false,
-)
+    val verifiedVpn: VpnConfig? = null,
+    val verifiedHandle: Long? = null,
+    val verifiedPackageUid: Int? = null,
+) {
+    fun verified(vpn: VpnConfig, handle: Long?, ownerUid: Int?): Boolean =
+        vpn.required && handle != null && verifiedHandle == handle && verifiedVpn?.sameTunnelAs(vpn) == true &&
+            (ownerUid == null || ownerUid == verifiedPackageUid || (vpn.provider == VpnProviderId.Other && vpn.customPackage == null))
+}
 
 /** Runtime state is separate from the portable config document. */
 class StateStore(context: Context) {
@@ -68,15 +82,19 @@ class StateStore(context: Context) {
         }.getOrNull() ?: RuntimeState(),
     )
     val state: StateFlow<RuntimeState> = mutable
+    private val failed = MutableStateFlow(false)
+    val writeFailed: StateFlow<Boolean> = failed
 
     suspend fun update(transform: (RuntimeState) -> RuntimeState) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val next = transform(mutable.value)
             if (next == mutable.value) return@withLock
             // commit keeps a receiver's completed action durable before goAsync finishes.
-            check(preferences.edit().putString("state", json.encodeToString(next)).commit()) {
-                "Could not save automation state"
+            if (!preferences.edit().putString("state", json.encodeToString(next)).commit()) {
+                failed.value = true
+                throw AutomationStorageException()
             }
+            failed.value = false
             mutable.value = next
         }
     }
@@ -89,3 +107,5 @@ class StateStore(context: Context) {
         }
     }
 }
+
+internal class AutomationStorageException : IllegalStateException("Could not save automation state")

@@ -17,8 +17,9 @@ class BootReceiver : BroadcastReceiver() {
                 val services = context.awaitAppServices()
                 try {
                     val clockChanged = intent.action == Intent.ACTION_TIME_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED
-                    services.automation.reschedule(clockChanged)
-                    services.stateStore.log(intent.action.orEmpty(), "Reschedule", "Alarms restored")
+                    val error = services.automation.reschedule(clockChanged)
+                    if (error == null) services.stateStore.log(intent.action.orEmpty(), "Reschedule", "Alarms restored")
+                    else Log.e("Badboud", error)
                 } catch (failure: Exception) {
                     services.stateStore.log(intent.action.orEmpty(), "Reschedule failed", failure.message ?: failure.javaClass.simpleName)
                 }

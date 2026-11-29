@@ -10,7 +10,8 @@ fun mergeBackup(local: Config, incoming: Config): Config {
     }
     val checks = local.checks.toMutableList()
     val checkIds = incoming.checks.associate { check ->
-        val match = checks.firstOrNull { WebUrl.dedupeKey(it.url) == WebUrl.dedupeKey(check.url) &&
+        val key = WebUrl.dedupeKey(check.url, includeAllFragments = false)
+        val match = checks.firstOrNull { WebUrl.dedupeKey(it.url, includeAllFragments = false) == key &&
             it.acceptStatus == check.acceptStatus && it.timeoutMs == check.timeoutMs }
         val id = match?.id ?: if (checks.size < 10) uniqueId(check.id, checks.map(HealthCheck::id)).also {
             checks.add(check.copy(id = it))
@@ -40,8 +41,8 @@ fun mergeBackup(local: Config, incoming: Config): Config {
     }
     val schedules = local.automation.schedules.toMutableList()
     for (schedule in incoming.automation.schedules) {
-        if (schedules.none { it.copy(id = schedule.id) == schedule }) {
-            schedules += schedule.copy(id = uniqueId(schedule.id, schedules.map(VpnSchedule::id)))
+        if (schedules.none { it.id == schedule.id || it.copy(id = schedule.id) == schedule }) {
+            schedules += schedule
         }
     }
     val remappedDock = incoming.dockKeys().map { key ->

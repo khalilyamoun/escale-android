@@ -53,13 +53,13 @@ internal fun <T> OrderedRows(
                 order = next
                 true
             } else false
-        }, { id ->
+        }, { id, dropped ->
             val current = items.map(key)
             val from = current.indexOf(id)
             val to = dropIndex(id, order.orEmpty(), current)
             order = null
             onDragging(false)
-            if (to != null && from != to) nudge(id, from, to)
+            if (dropped && to != null && from != to) nudge(id, from, to)
         })
     val earlier = stringResource(R.string.order_up)
     val later = stringResource(R.string.order_down)

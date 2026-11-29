@@ -24,7 +24,10 @@ import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.ProcessAuthentication
+import com.kyamoun.badboud.domain.VpnProviderId
+import com.kyamoun.badboud.domain.sameTunnelAs
 import com.kyamoun.badboud.vpn.*
+import kotlinx.coroutines.launch
 
 internal class VpnActions(val busy: Boolean, val toggle: (Boolean) -> Unit, val timer: (Int) -> Unit)
 
@@ -62,6 +65,30 @@ internal fun vpnActions(services: AppServices, report: (String) -> Unit, onFailu
     val failed by rememberUpdatedState(onFailure)
     val config by services.configStore.config.collectAsStateWithLifecycle()
     val allowed = !config.security.enabled || ProcessAuthentication.authenticated
+    val runtime by services.stateStore.state.collectAsStateWithLifecycle()
+    val network by services.vpnMonitor.state.collectAsStateWithLifecycle()
+    val guide = runtime.pendingChange?.takeIf { it.guided && it.vpn.sameTunnelAs(config.vpn) }
+    val handle = network.vpnHandle
+    var dismissedGuide by rememberSaveable { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
+    if (allowed && guide != null && handle != null && dismissedGuide != guide.startedAt) {
+        val vpn = guide.vpn
+        val provider = services.vpnRegistry.get(vpn.provider).displayName
+        val label = if (vpn.provider in setOf(VpnProviderId.WireGuard, VpnProviderId.OpenVpnAndroid) &&
+            !vpn.tunnelName.isNullOrBlank()) "$provider (${vpn.tunnelName})" else provider
+        fun dismiss() { dismissedGuide = guide.startedAt; failed() }
+        AlertDialog(onDismissRequest = ::dismiss,
+            title = { Text(stringResource(R.string.confirm_provider_title, label)) },
+            text = { Text(stringResource(R.string.confirm_provider_detail)) },
+            confirmButton = { TextAction(onClick = {
+                scope.launch {
+                    if (!services.automation.confirmGuided(guide, handle)) {
+                        latestReport(resources.getString(R.string.provider_unconfirmed))
+                    }
+                }
+            }) { Text(stringResource(R.string.confirm_provider_action)) } },
+            dismissButton = { TextAction(onClick = ::dismiss) { Text(stringResource(R.string.cancel)) } })
+    }
     LaunchedEffect(step, permission, lifecycleOwner, allowed) {
         if (!allowed) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

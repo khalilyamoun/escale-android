@@ -1,10 +1,15 @@
 package com.kyamoun.badboud.data
 
 import android.content.Context
+import com.kyamoun.badboud.domain.AppLock
 import com.kyamoun.badboud.domain.Config
 import com.kyamoun.badboud.domain.ConfigCodec
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,33 +19,68 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** One canonical document; readers never observe half a write. */
-class ConfigStore(context: Context) {
-    private val file = File(context.filesDir, "config.json")
+class ConfigStore internal constructor(private val file: File) {
+    constructor(context: Context) : this(File(context.filesDir, "config.json"))
     private val mutex = Mutex()
     private var pendingOrder = false
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
-    private val _config = MutableStateFlow(read())
+    private val _recoveryRequired = MutableStateFlow(false)
+    val recoveryRequired = _recoveryRequired.asStateFlow()
+    private val _config = MutableStateFlow(read() ?: run {
+        _recoveryRequired.value = true
+        Config(security = AppLock(enabled = true))
+    })
     val config: StateFlow<Config> = _config.asStateFlow()
 
-    private fun read(): Config {
-        if (!file.exists()) return Config()
+    private fun read(): Config? {
+        _error.value = null
         return try {
-            ConfigCodec.decode(file.readText())
-        } catch (failure: Exception) {
-            _error.value = failure.message ?: "Invalid configuration"
-            val directory = file.parentFile
-            var time = System.currentTimeMillis()
-            var bad = File(directory, "config.corrupt-$time.json")
-            while (bad.exists()) bad = File(directory, "config.corrupt-${++time}.json")
-            if (!file.renameTo(bad)) {
-                runCatching { file.copyTo(bad); file.delete() }
+            val text = try {
+                Files.readAllBytes(file.toPath()).toString(Charsets.UTF_8)
+            } catch (_: NoSuchFileException) {
+                return Config()
             }
-            Config()
+            try {
+                ConfigCodec.decode(text)
+            } catch (invalid: IllegalArgumentException) {
+                archiveInvalidFile()
+                _error.value = invalid.message ?: "Invalid configuration"
+                Config()
+            }
+        } catch (failure: IOException) {
+            _error.value = failure.message
+            null
+        } catch (failure: SecurityException) {
+            _error.value = failure.message
+            null
         }
     }
 
+    private fun archiveInvalidFile() {
+        var time = System.currentTimeMillis()
+        while (true) {
+            val archive = File(file.parentFile, "config.corrupt-${time++}.json")
+            try {
+                Files.move(file.toPath(), archive.toPath())
+                return
+            } catch (_: FileAlreadyExistsException) {
+                // Keep an existing archive if two recoveries share a timestamp.
+            }
+        }
+    }
+
+    suspend fun retryLoad() = mutex.withLock {
+        if (!_recoveryRequired.value) return@withLock
+        val recovered = withContext(Dispatchers.IO) { read() } ?: return@withLock
+        _config.value = recovered
+        _recoveryRequired.value = false
+    }
+
+    private fun requireAvailable() = check(!_recoveryRequired.value) { "Configuration is unavailable" }
+
     suspend fun update(transform: (Config) -> Config) = mutex.withLock {
+        requireAvailable()
         withContext(Dispatchers.IO) {
             val next = transform(_config.value)
             if (next != _config.value || pendingOrder || _error.value != null) persist(next)
@@ -51,6 +91,7 @@ class ConfigStore(context: Context) {
 
     /** The UI previews slot changes locally and submits one atomic write on release. */
     suspend fun reorder(move: (Config) -> Config) = mutex.withLock {
+        if (_recoveryRequired.value) return@withLock
         val next = move(_config.value)
         if (next == _config.value) return@withLock
         _config.value = next
@@ -58,7 +99,7 @@ class ConfigStore(context: Context) {
         trySavingOrder()
     }
 
-    suspend fun awaitWrites() = mutex.withLock { savePendingOrder() }
+    suspend fun awaitWrites() = mutex.withLock { requireAvailable(); savePendingOrder() }
 
     suspend fun flushOrder() = mutex.withLock { trySavingOrder() }
 

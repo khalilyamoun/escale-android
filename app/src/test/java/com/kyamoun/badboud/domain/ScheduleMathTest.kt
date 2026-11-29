@@ -12,6 +12,29 @@ import org.junit.Test
 class ScheduleMathTest {
     private val utc = ZoneId.of("UTC")
 
+    @Test fun reorderingSchedulesRetainsAnOverdueOccurrence() {
+        val off = VpnSchedule("off", VpnAction.Off, "08:00")
+        val on = VpnSchedule("on", VpnAction.On, "12:00")
+        val before = Instant.parse("2026-11-24T07:59:00Z")
+        val after = Instant.parse("2026-11-24T08:02:00Z")
+        val original = ScheduleCalendar.plan(listOf(off, on), before, utc)
+        val reordered = ScheduleCalendar.plan(listOf(on, off), after, utc, original)
+        assertEquals(original, reordered)
+        assertEquals(ScheduleEvent(Instant.parse("2026-11-24T08:00:00Z"), off), reordered.due(after, utc))
+    }
+
+    @Test fun editsKeepOnlyUnchangedEnabledOccurrencesDue() {
+        val off = VpnSchedule("off", VpnAction.Off, "08:00")
+        val on = VpnSchedule("on", VpnAction.On, "08:01")
+        val before = Instant.parse("2026-11-24T07:59:00Z")
+        val after = Instant.parse("2026-11-24T08:02:00Z")
+        val original = ScheduleCalendar.plan(listOf(off, on.copy(enabled = false)), before, utc)
+        val added = ScheduleCalendar.plan(listOf(off, on), after, utc, original)
+        assertEquals(off, added.due(after, utc)?.schedule)
+        assertNull(ScheduleCalendar.plan(listOf(off.copy(enabled = false), on), after, utc, added).due(after, utc))
+        assertNull(ScheduleCalendar.plan(listOf(off.copy(time = "07:30")), after, utc, added).due(after, utc))
+    }
+
     @Test fun selectsTheNextEnabledWeekday() {
         val schedule = VpnSchedule("a", time = "08:00", days = setOf(DayOfWeek.TUESDAY))
         assertEquals(Instant.parse("2026-11-24T08:00:00Z"), ScheduleMath.nextTrigger(schedule, Instant.parse("2026-11-23T23:00:00Z"), utc))
