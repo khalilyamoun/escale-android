@@ -1,0 +1,7 @@
+<resources>
+    <string name="order_move">Move</string>
+    <string name="order_up">Move up</string>
+    <string name="order_down">Move down</string>
+    <string name="order_group">Move to group…</string>
+    <string name="order_dock">Pinned apps</string>
+</resources>

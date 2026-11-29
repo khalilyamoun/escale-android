@@ -6,4 +6,9 @@
         <item name="android:windowBackground">#151619</item>
         <item name="android:colorAccent">#2D5BE3</item>
     </style>
+    <style name="Theme.Badboud.Home" parent="Theme.Badboud">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

@@ -4,12 +4,14 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.vpn.CONTROL_TUNNELS
 import com.kyamoun.badboud.vpn.needsTunnelPermission
 import androidx.core.net.toUri
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.os.Build
@@ -108,7 +110,14 @@ fun AutomationPanel(services: AppServices, automation: Automation, onChange: ((A
     }
     ToggleRow(stringResource(R.string.suggest_vpn),automation.suggestVpn,{ suggest -> onChange { it.copy(suggestVpn = suggest) } })
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
-    ScheduleList(automation.schedules) { change -> onChange { it.copy(schedules = change(it.schedules)) } }
+    ScheduleList(automation.schedules, { id, index ->
+        services.scope.launch {
+            services.configStore.reorder { current ->
+                current.copy(automation = current.automation.copy(
+                    schedules = moveItem(current.automation.schedules, id, index, VpnSchedule::id)))
+            }
+        }
+    }) { change -> onChange { it.copy(schedules = change(it.schedules)) } }
     val runtime by services.stateStore.state.collectAsStateWithLifecycle()
     if (idle.enabled || automation.schedules.any { it.enabled } || runtime.quickOffAt != null) AutomationPermissions(services)
 }
@@ -181,7 +190,7 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(30,60,120).forEach { minutes ->
-                        TextButton(onClick = { onTimer(minutes) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                        TextAction(onClick = { onTimer(minutes) }, enabled = !busy, modifier = Modifier.weight(1f)) {
                             Text(stringResource(when(minutes) {
                                 60 -> R.string.one_hour
                                 120 -> R.string.two_hours
@@ -223,7 +232,7 @@ private fun WireGuardPermission() {
     val needed by produceState(false, context, revision) {
         value = needsTunnelPermission(context)
     }
-    if (needed) TextButton(onClick = { request.launch(CONTROL_TUNNELS) }) {
+    if (needed) TextAction(onClick = { request.launch(CONTROL_TUNNELS) }) {
         Text(stringResource(R.string.allow_tunnel_control))
     }
 }

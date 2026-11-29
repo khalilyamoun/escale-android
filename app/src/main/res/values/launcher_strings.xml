@@ -1,0 +1,21 @@
+<resources>
+    <string name="home_settings_unavailable">Home settings unavailable.</string>
+    <string name="use_as_home">Use as home screen</string>
+    <string name="default_home_yes">Badboud is the default home screen.</string>
+    <string name="default_home_no">Badboud is not the default home screen.</string>
+    <string name="choose_default_home">Choose default home screen</string>
+    <string name="hide_status_bar">Hide status bar</string>
+    <string name="immersive">Immersive</string>
+    <string name="show_wallpaper">Show wallpaper</string>
+    <string name="other_profile_app">Profile app</string>
+    <string name="launcher_action_unavailable">Action unavailable.</string>
+    <string name="app_drawer">Apps</string>
+    <string name="no_matching_apps">No matching apps</string>
+    <string name="launcher_app_info">App info</string>
+    <string name="launcher_uninstall">Uninstall</string>
+    <string name="unpin_from_home">Unpin from home</string>
+    <string name="pin_to_home">Pin to home</string>
+    <string name="local_auth_unavailable">Device authentication unavailable.</string>
+    <string name="launcher_dialer">Dialer</string>
+    <string name="launcher_emergency">Emergency</string>
+</resources>

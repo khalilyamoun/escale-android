@@ -1,0 +1,56 @@
+package com.kyamoun.badboud.domain
+
+import java.time.DayOfWeek
+import org.junit.Assert.*
+import org.junit.Test
+
+class WholeBackupTest {
+    private val theme = BuiltInThemes.byId.getValue("terminal").copy(id="personal",name="Lab",
+        baseThemeId="terminal",colors=BuiltInThemes.byId.getValue("paper").colors.copy(accent="#0000E8"),
+        isDark=false,shape=ThemeShape(17),density=ThemeDensity.Compact,iconStyle=IconStyle.FaviconTinted,
+        iconShape=IconShape.Circle,fontFamily=ThemeFont.System,layout=Layout.List,columns=4,
+        suggestions=SuggestionLayout(SuggestionPosition.AboveDock,6,false))
+    private val pin = PinnedApp("a.b","a.b.Main",12)
+    private val config = Config(
+        vpn=VpnConfig(true,VpnProviderId.WireGuard,"wg0","net.example"),
+        groups=listOf(Group("g","Storage")), services=listOf(Service("s","Files","https://lab/files","g",
+            "https://lab/icon","net.files","c",false,false)),checks=listOf(HealthCheck("c","NAS","https://lab",800,"any")),
+        appearance=Appearance(theme.id,listOf(theme),false,Layout.Compact,5,IconStyle.MonogramOutline),
+        automation=Automation(listOf(VpnSchedule("cron",VpnAction.Off,"04:22",setOf(DayOfWeek.SUNDAY),false)),
+            IdleOff(true,43,IdleMode.Hard,true),false), security=AppLock(true,15),
+        launcher=LauncherOptions(true,true,true),pinnedApps=listOf(pin),privacy=UsagePreferences(true,setOf("Service:s","App:${pin.id}")),
+        connectionQuality=QualitySettings(false,100,200,350,900,2,11,25,45))
+
+    @Test fun completePortableConfigurationRoundTripsThroughStream() {
+        val json = ConfigCodec.encode(config)
+        assertEquals(config, ConfigCodec.decode(json.byteInputStream()))
+        for (field in listOf("selectedThemeId","customThemes","blocked","connectionQuality","pinnedApps","security"))
+            assertTrue(field in json)
+        for (privateField in listOf("externalSince","certificateExpires","samples","events")) assertFalse(privateField in json)
+    }
+
+    @Test fun mergeRemapsReferencesAndKeepsLocalPreferences() {
+        val localTheme = theme.copy(id="other",name="lab")
+        val local = Config(groups=listOf(Group("g","Other")), services=listOf(Service("s","Other","https://different")),
+            checks=listOf(HealthCheck("c","Other","https://different")),appearance=Appearance(customThemes=listOf(localTheme)))
+        val merged = mergeBackup(local,config)
+        val added = merged.services.last()
+        assertEquals("g-2",added.groupId)
+        assertEquals("c-2",added.checkId)
+        assertEquals("s-2",added.id)
+        assertTrue("Service:s-2" in merged.privacy.blocked)
+        assertEquals("Lab (2)",merged.appearance.customThemes.last().name)
+        assertEquals(local.security,merged.security)
+        assertEquals(local.appearance.selectedThemeId,merged.appearance.selectedThemeId)
+        assertEquals(merged,mergeBackup(merged,config))
+        assertEquals(merged,ConfigCodec.decode(ConfigCodec.encode(merged)))
+    }
+
+    @Test fun mergeCoalescesCanonicalServiceUrlsAndPinIds() {
+        val local=config.copy(services=listOf(config.services.single().copy(id="another",url="https://LAB:443/files/")))
+        val merged=mergeBackup(local,config)
+        assertEquals(1,merged.services.size)
+        assertEquals(listOf(pin),merged.pinnedApps)
+        assertTrue("Service:another" in merged.privacy.blocked)
+    }
+}

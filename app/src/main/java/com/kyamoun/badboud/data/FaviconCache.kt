@@ -23,6 +23,8 @@ data class PageMetadata(val title: String?, val iconUrl: String?)
 class FaviconCache(context: Context) {
     private val appContext = context.applicationContext
     private val directory = File(context.cacheDir, "icons")
+    fun clearMemory() { memory.evictAll() }
+
     private val locks = Array(32) { Mutex() }
     private val memory = object : LruCache<String, Bitmap>(1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount

@@ -1,6 +1,5 @@
 package com.kyamoun.badboud.ui.automation
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,10 +15,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.VpnAction
 import com.kyamoun.badboud.domain.VpnSchedule
 import com.kyamoun.badboud.ui.components.ActionRow
+import com.kyamoun.badboud.ui.components.OrderedRows
 import com.kyamoun.badboud.ui.components.ChoiceField
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -27,15 +28,22 @@ import java.time.format.TextStyle
 import java.util.UUID
 
 @Composable
-internal fun ScheduleList(schedules: List<VpnSchedule>, onChange: ((List<VpnSchedule>) -> List<VpnSchedule>) -> Unit) {
+internal fun ScheduleList(schedules: List<VpnSchedule>, onReorder: (String, Int) -> Unit, onChange: ((List<VpnSchedule>) -> List<VpnSchedule>) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = schedules.firstOrNull { it.id == editingId }
     var adding by rememberSaveable { mutableStateOf(false) }
-    Text(stringResource(R.string.schedules),style = MaterialTheme.typography.titleMedium)
-    schedules.forEach { schedule ->
+    var ordering by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.schedules), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        if (schedules.isNotEmpty()) TextAction(onClick = { ordering = !ordering }) {
+            Text(stringResource(if (ordering) R.string.done else R.string.edit))
+        }
+    }
+    OrderedRows(schedules, VpnSchedule::id, VpnSchedule::time, ordering, { ordering = it },
+        { editingId = it.id }, onReorder, Modifier.fillMaxWidth().heightIn(max = 360.dp)) { schedule ->
         Row(Modifier.fillMaxWidth(),verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).clickable { editingId = schedule.id }.padding(vertical = 8.dp)) {
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(stringResource(if (schedule.action == VpnAction.On) R.string.schedule_on else R.string.schedule_off,schedule.time))
                 Text(schedule.days.sortedBy { it.value }.joinToString(" ") {
                     it.getDisplayName(TextStyle.SHORT,locale)
@@ -89,12 +97,12 @@ private fun ScheduleEditor(original: VpnSchedule?, onDismiss: () -> Unit,
                     repeat(4 - weekPart.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete),
+            if (onDelete != null) TextAction(onClick = onDelete) { Text(stringResource(R.string.delete),
                 color = MaterialTheme.colorScheme.error) }
         }
-    },confirmButton = { TextButton(enabled = valid && days.isNotEmpty(),onClick = {
+    },confirmButton = { TextAction(enabled = valid && days.isNotEmpty(),onClick = {
         onSave(VpnSchedule(original?.id ?: UUID.randomUUID().toString(),action,time,days.map(DayOfWeek::of).toSet(),original?.enabled ?: true))
     }) { Text(stringResource(R.string.save)) } },dismissButton = {
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        TextAction(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
     })
 }

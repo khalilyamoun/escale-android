@@ -5,6 +5,10 @@ import android.content.Context
 import com.kyamoun.badboud.automation.AlarmScheduler
 import com.kyamoun.badboud.automation.AutomationEngine
 import com.kyamoun.badboud.automation.NotificationHelper
+import com.kyamoun.badboud.launcher.AppCatalog
+import com.kyamoun.badboud.data.UsageHistory
+import com.kyamoun.badboud.data.ProbeHistory
+import com.kyamoun.badboud.domain.ItemKind
 import com.kyamoun.badboud.data.ConfigStore
 import com.kyamoun.badboud.data.FaviconCache
 import com.kyamoun.badboud.data.FlameImporter
@@ -16,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 
@@ -29,10 +35,29 @@ class BadboudApp : Application() {
         services = scope.async(Dispatchers.IO) { AppServices(this@BadboudApp) }
     }
 
-    fun setForeground(visible: Boolean) {
+    private var startedActivities = 0
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (!services.isCompleted) return
         scope.launch {
-            val automation = services.await().automation
-            if (visible) automation.onForeground() else automation.onBackground()
+            services.await().apply {
+                faviconCache.clearMemory()
+                launcherApps.clearIcons()
+            }
+        }
+    }
+
+    fun setForeground(visible: Boolean) {
+        val before = startedActivities
+        startedActivities = (startedActivities + if (visible) 1 else -1).coerceAtLeast(0)
+        if ((before > 0) == (startedActivities > 0)) return
+        scope.launch {
+            val ready = services.await()
+            if (visible) ready.automation.onForeground() else {
+                ready.automation.onBackground()
+                ready.configStore.flushOrder()
+            }
         }
     }
 }
@@ -42,6 +67,23 @@ class AppServices(val context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val configStore = ConfigStore(context)
     val stateStore = StateStore(context)
+    val launcherApps = AppCatalog(context, scope)
+    val usage = UsageHistory(context)
+    val probes = ProbeHistory(context, configStore)
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            configStore.config.map { it.privacy.includeExternal }.distinctUntilChanged().collect { enabled ->
+                try { usage.setExternalPolling(enabled) } catch (_: java.io.IOException) { /* Retried on resume. */ }
+            }
+        }
+    }
+
+    fun recordAppOpen(id: String) = recordOpen(id, ItemKind.App)
+    fun recordOpen(id: String, kind: ItemKind) {
+        val vpn = vpnMonitor.state.value.vpnActive
+        scope.launch { try { usage.record(id,kind,vpn) } catch (_: java.io.IOException) { /* Opening remains available. */ } }
+    }
     val healthChecker = HealthChecker()
     val faviconCache = FaviconCache(context)
     val flameImporter = FlameImporter()

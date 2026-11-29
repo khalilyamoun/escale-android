@@ -11,7 +11,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import com.kyamoun.badboud.MainActivity
+import com.kyamoun.badboud.DashboardActivity
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.vpn.VpnResult
 
@@ -75,7 +75,7 @@ class NotificationHelper(private val context: Context) {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentIntent(PendingIntent.getActivity(context, 901,
-                Intent(context, MainActivity::class.java).putExtra("open_automation", true),
+                Intent(context, DashboardActivity::class.java).putExtra("open_automation", true),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
 

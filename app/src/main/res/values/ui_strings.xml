@@ -14,7 +14,6 @@
     <string name="automation">Automation</string>
     <string name="back">Back</string>
     <string name="backup">Backup</string>
-    <string name="backup_summary">Services %1$d · Groups %2$d · Checks %3$d\nReplace current configuration?</string>
     <string name="banner_unresponsive">VPN on, server not responding</string>
     <string name="cancel">Cancel</string>
     <string name="cannot_open_app">Cannot open app</string>
@@ -45,7 +44,6 @@
     <string name="finish">Finish</string>
     <string name="flame_unreachable">Flame unreachable · VPN may be off</string>
     <string name="flame_url">Flame base URL</string>
-    <string name="graphite">Graphite</string>
     <string name="grid">Grid</string>
     <string name="group">Group</string>
     <string name="groups">Groups</string>
@@ -64,7 +62,6 @@
     <string name="import_flame">Import from Flame</string>
     <string name="import_json">Import JSON</string>
     <string name="inexact_notice">Alarm times may drift by a few minutes</string>
-    <string name="ink">Ink</string>
     <string name="internet">Internet</string>
     <string name="last_change">Changed %1$s</string>
     <string name="latency_ms">%1$d ms</string>
@@ -74,7 +71,6 @@
     <string name="minutes">Minutes</string>
     <string name="monogram">Monogram</string>
     <string name="more_actions">More actions</string>
-    <string name="move_up">Up</string>
     <string name="name">Name</string>
     <string name="needs_vpn">Needs VPN</string>
     <string name="new_group">New group</string>
@@ -92,18 +88,14 @@
     <string name="on_two_hours">On for 2 h</string>
     <string name="one_hour">1 hour</string>
     <string name="open_browser">Open in browser</string>
-    <string name="paper">Paper</string>
     <string name="preview">Preview</string>
     <string name="profile_name">Profile name</string>
     <string name="provider">Provider</string>
     <string name="quick_timer">Quick timer</string>
     <string name="refresh">Refresh</string>
-    <string name="reorder">Reorder</string>
-    <string name="restore">Restore</string>
     <string name="restore_backup">Restore backup?</string>
     <string name="retry">Retry</string>
     <string name="safe">Safe · Ask first</string>
-    <string name="sand">Sand</string>
     <string name="save">Save</string>
     <string name="save_failed">Could not save changes</string>
     <string name="schedule">Schedule</string>
@@ -119,7 +111,6 @@
     <string name="setup_vpn_question">Service access</string>
     <string name="show_groups">Show groups</string>
     <string name="skip">Skip</string>
-    <string name="slate">Slate</string>
     <string name="source_code">Source code</string>
     <string name="source_url" translatable="false">https://github.com/kyamoun/badboud-android</string>
     <string name="start_timer">Start timer</string>
@@ -152,8 +143,6 @@
     <string name="lock_immediately">Immediately</string>
     <string name="server_unreachable">Server unreachable</string>
     <string name="vpn_suggested">VPN needed for private services</string>
-    <string name="move_earlier">Move earlier</string>
-    <string name="move_later">Move later</string>
     <string name="preview_files">Files</string>
     <string name="preview_photos">Photos</string>
     <string name="preview_metrics">Metrics</string>

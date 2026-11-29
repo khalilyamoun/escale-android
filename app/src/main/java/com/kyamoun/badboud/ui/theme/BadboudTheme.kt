@@ -6,8 +6,7 @@ import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -18,86 +17,120 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.kyamoun.badboud.R
-import com.kyamoun.badboud.domain.Appearance
-import com.kyamoun.badboud.domain.ThemeId
+import com.kyamoun.badboud.domain.*
 
-val UpColor = Color(0xFF2D5BE3)
-val DownColor = Color(0xFFD14343)
-val UnknownColor = Color(0xFF81858D)
-val DegradedColor = Color(0xFFC98A1B)
+internal fun themeColor(hex: String) = Color(android.graphics.Color.parseColor(hex))
+
+class ThemePalette(tokens: ThemeColors) {
+    val background = themeColor(tokens.background)
+    val surface = themeColor(tokens.surface)
+    val surfaceRaised = themeColor(tokens.surfaceRaised)
+    val outline = themeColor(tokens.outline)
+    val text = themeColor(tokens.text)
+    val textMuted = themeColor(tokens.textMuted)
+    val accent = themeColor(tokens.accent)
+    val onAccent = themeColor(tokens.onAccent)
+    val qualityVeryGood = themeColor(tokens.qualityVeryGood)
+    val qualityGood = themeColor(tokens.qualityGood)
+    val qualityAverage = themeColor(tokens.qualityAverage)
+    val qualityBad = themeColor(tokens.qualityBad)
+    val qualityVeryBad = themeColor(tokens.qualityVeryBad)
+    val unreachable = themeColor(tokens.unreachable)
+    val statusUnknown = themeColor(tokens.statusUnknown)
+    val warning = themeColor(tokens.warning)
+}
+
+class UiTheme(val theme: Theme) {
+    val colors = ThemePalette(theme.colors)
+    val compact = theme.density == ThemeDensity.Compact
+    val actionText = if (with(theme.colors) {
+        listOf(background, surface, surfaceRaised).all { Contrast.ratio(accent, it) >= 4.5 }
+    }) colors.accent else colors.text
+}
+
+val LocalTheme = staticCompositionLocalOf<UiTheme> { error("Missing BadboudTheme") }
+val UpColor: Color @Composable get() = LocalTheme.current.colors.accent
+val DownColor: Color @Composable get() = LocalTheme.current.colors.unreachable
+val UnknownColor: Color @Composable get() = LocalTheme.current.colors.statusUnknown
+val DegradedColor: Color @Composable get() = LocalTheme.current.colors.warning
 
 @Composable
-fun BadboudTheme(appearance: Appearance, content: @Composable () -> Unit) {
-    val darkSystem = isSystemInDarkTheme()
-    val theme = if (appearance.theme == ThemeId.System) {
-        if (darkSystem) ThemeId.Graphite else ThemeId.Paper
-    } else appearance.theme
-    val dark = theme == ThemeId.Ink || theme == ThemeId.Slate || theme == ThemeId.Graphite
-    val background = when (theme) {
-        ThemeId.Ink -> Color.Black
-        ThemeId.Slate -> Color(0xFF171A20)
-        ThemeId.Paper -> Color(0xFFF9F9FA)
-        ThemeId.Sand -> Color(0xFFF7F5F1)
-        else -> Color(0xFF17181A)
-    }
-    val surface = when (theme) {
-        ThemeId.Ink -> Color(0xFF101113)
-        ThemeId.Slate -> Color(0xFF202329)
-        ThemeId.Sand -> Color(0xFFEFEBE5)
-        ThemeId.Paper -> Color.White
-        else -> Color(0xFF202124)
-    }
-    val raised = if (dark) Color(0xFF2B2C30) else Color(0xFFE9E9EB)
-    val text = if (dark) Color(0xFFEBEBED) else Color(0xFF202124)
-    val muted = if (dark) Color(0xFFB2B3BA) else Color(0xFF58595F)
-    val rule = if (dark) Color(0xFF37383C) else Color(0xFFDCDCDF)
-    val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
-        primary = UpColor, onPrimary = Color.White, primaryContainer = raised, onPrimaryContainer = text,
-        secondary = muted, onSecondary = background, secondaryContainer = raised, onSecondaryContainer = text,
-        tertiary = muted, onTertiary = background, tertiaryContainer = raised, onTertiaryContainer = text,
-        background = background, onBackground = text, surface = background, surfaceBright = surface,
-        surfaceDim = background, onSurface = text, surfaceVariant = raised, onSurfaceVariant = muted,
-        surfaceTint = Color.Transparent, surfaceContainerLowest = background, surfaceContainerLow = surface,
-        surfaceContainer = surface, surfaceContainerHigh = raised, surfaceContainerHighest = raised,
-        inverseSurface = text, inverseOnSurface = background, inversePrimary = UpColor,
-        outline = muted, outlineVariant = rule, error = DownColor, onError = Color.White,
-        errorContainer = surface, onErrorContainer = text,
-    )
+fun BadboudTheme(appearance: Appearance, wallpaper: Boolean = false, content: @Composable () -> Unit) {
+    val theme = appearance.resolve(isSystemInDarkTheme())
     val view = LocalView.current
     SideEffect {
         findActivity(view.context)?.let { activity ->
             WindowCompat.getInsetsController(activity.window, view).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
+                isAppearanceLightStatusBars = !theme.isDark
+                isAppearanceLightNavigationBars = !theme.isDark
             }
         }
     }
-    MaterialTheme(colorScheme = scheme, typography = typography, shapes = shapes, content = content)
+    ThemeContent(theme, wallpaper, content)
 }
 
-private val shapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp), small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(8.dp), large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(16.dp),
-)
+@Composable
+internal fun ThemeContent(theme: Theme, wallpaper: Boolean = false, content: @Composable () -> Unit) {
+    val ui = remember(theme) { UiTheme(theme) }
+    val scheme = remember(ui, wallpaper) { scheme(ui, wallpaper) }
+    val type = remember(theme.fontFamily) { typeFor(theme.fontFamily) }
+    val shapes = remember(theme.shape) {
+        val corner = RoundedCornerShape(theme.shape.cornerRadiusDp.dp)
+        Shapes(extraSmall = corner, small = corner, medium = corner, large = corner, extraLarge = corner)
+    }
+    CompositionLocalProvider(LocalTheme provides ui) {
+        MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes, content = content)
+    }
+}
 
-// A font-free build can replace the pair with FontFamily.Default to FontFamily.Monospace.
-private val families = FontFamily(
+private fun scheme(theme: UiTheme, wallpaper: Boolean): ColorScheme = with(theme.colors) {
+    val base = if (wallpaper) background.copy(alpha = .76f) else background
+    val panel = if (wallpaper) surface.copy(alpha = .90f) else surface
+    val raised = if (wallpaper) surfaceRaised.copy(alpha = .95f) else surfaceRaised
+    (if (theme.theme.isDark) darkColorScheme() else lightColorScheme()).copy(
+        primary = accent, onPrimary = onAccent, primaryContainer = raised, onPrimaryContainer = text,
+        secondary = textMuted, onSecondary = background, secondaryContainer = raised, onSecondaryContainer = text,
+        tertiary = accent, onTertiary = onAccent, tertiaryContainer = raised, onTertiaryContainer = text,
+        background = base, onBackground = text, surface = panel, onSurface = text, surfaceVariant = raised,
+        surfaceBright = raised, surfaceDim = base, onSurfaceVariant = textMuted, surfaceTint = accent.copy(alpha = 0f),
+        surfaceContainerLowest = base, surfaceContainerLow = panel, surfaceContainer = panel,
+        surfaceContainerHigh = raised, surfaceContainerHighest = raised, inverseSurface = text,
+        inverseOnSurface = background, inversePrimary = accent, outline = textMuted, outlineVariant = outline,
+        error = unreachable, onError = if (theme.theme.isDark) background else onAccent,
+        errorContainer = raised, onErrorContainer = text,
+        scrim = if (theme.theme.isDark) background else text,
+        primaryFixed = accent, primaryFixedDim = accent, onPrimaryFixed = onAccent, onPrimaryFixedVariant = onAccent,
+        secondaryFixed = surfaceRaised, secondaryFixedDim = surface, onSecondaryFixed = text, onSecondaryFixedVariant = textMuted,
+        tertiaryFixed = accent, tertiaryFixedDim = accent, onTertiaryFixed = onAccent, onTertiaryFixedVariant = onAccent,
+    )
+}
+
+private val geist = FontFamily(
     Font(R.font.geist_regular), Font(R.font.geist_medium, FontWeight.Medium),
     Font(R.font.geist_semibold, FontWeight.SemiBold),
-) to FontFamily(Font(R.font.geist_mono_regular))
-
-private fun text(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, family: FontFamily = families.first) =
-    TextStyle(fontFamily = family, fontSize = size.sp, fontWeight = weight, lineHeight = line.sp,
-        fontFeatureSettings = "tnum", letterSpacing = 0.sp)
-
-private val typography = Typography(
-    headlineMedium = text(28, 36, FontWeight.Medium), headlineSmall = text(24, 32, FontWeight.Medium),
-    titleLarge = text(20, 28, FontWeight.SemiBold), titleMedium = text(16, 24, FontWeight.Medium),
-    titleSmall = text(14, 20, FontWeight.Medium), bodyLarge = text(16, 24), bodyMedium = text(14, 20),
-    bodySmall = text(12, 16, family = families.second), labelLarge = text(14, 20, FontWeight.Medium),
-    labelMedium = text(12, 16, FontWeight.Medium), labelSmall = text(12, 16),
 )
+private val geistMono = FontFamily(Font(R.font.geist_mono_regular))
+
+private fun typeFor(font: ThemeFont): Typography {
+    val body = when (font) {
+        ThemeFont.Geist -> geist
+        ThemeFont.GeistMono -> geistMono
+        ThemeFont.System -> FontFamily.Default
+    }
+    val mono = if (font == ThemeFont.System) FontFamily.Monospace else geistMono
+    fun text(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, family: FontFamily = body) =
+        TextStyle(fontFamily = family, fontSize = size.sp, fontWeight = weight, lineHeight = line.sp,
+            fontFeatureSettings = "tnum", letterSpacing = 0.sp)
+    return Typography(
+        displayLarge = text(56, 64), displayMedium = text(44, 52), displaySmall = text(36, 44),
+        headlineLarge = text(32, 40, FontWeight.Medium), headlineMedium = text(28, 36, FontWeight.Medium),
+        headlineSmall = text(24, 32, FontWeight.Medium), titleLarge = text(20, 28, FontWeight.SemiBold),
+        titleMedium = text(16, 24, FontWeight.Medium), titleSmall = text(14, 20, FontWeight.Medium),
+        bodyLarge = text(16, 24), bodyMedium = text(14, 20), bodySmall = text(12, 16, family = mono),
+        labelLarge = text(14, 20, FontWeight.Medium), labelMedium = text(12, 16, FontWeight.Medium),
+        labelSmall = text(12, 16),
+    )
+}
 
 private tailrec fun findActivity(context: Context): Activity? = when (context) {
     is Activity -> context

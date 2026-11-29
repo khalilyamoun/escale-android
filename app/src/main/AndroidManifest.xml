@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Usage access is granted by the user through the special-access app-op in Settings. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+    <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES"/>
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -10,6 +15,9 @@
     <uses-permission android:name="com.wireguard.android.permission.CONTROL_TUNNELS"/>
 
     <queries>
+        <intent>
+            <action android:name="com.android.phone.EmergencyDialer.DIAL"/>
+        </intent>
         <package android:name="com.tailscale.ipn"/>
         <package android:name="com.wireguard.android"/>
         <package android:name="de.blinkt.openvpn"/>
@@ -37,7 +45,24 @@
         android:theme="@style/Theme.Badboud"
         android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+        <!-- Activity aliases inherit task flags and theme from their target. -->
+        <activity android:name=".MainActivity" android:exported="false"
+            android:launchMode="singleTask" android:stateNotNeeded="true"
+            android:taskAffinity="com.kyamoun.badboud.home" android:excludeFromRecents="true"
+            android:theme="@style/Theme.Badboud.Home"/>
+        <activity-alias android:name=".HomeAlias" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.HOME"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity-alias>
+        <provider android:name="androidx.core.content.FileProvider" android:exported="false"
+            android:authorities="${applicationId}.files" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths"/>
+        </provider>
+        <activity android:name=".DashboardActivity" android:exported="true" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

@@ -1,5 +1,6 @@
 package com.kyamoun.badboud.ui.components
 
+import com.kyamoun.badboud.ui.theme.LocalTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -81,10 +82,12 @@ fun ActionRow(label: String, onClick: () -> Unit) {
 
 @Composable
 fun FormColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val compact = LocalTheme.current.compact
+    val spacing = if (compact) 8.dp else 16.dp
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+            .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = spacing),
+            verticalArrangement = Arrangement.spacedBy(spacing), content = content)
     }
 }
 

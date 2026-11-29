@@ -25,7 +25,7 @@ first, in safe mode).
 
 ## Technology (lightweight, modern)
 
-- Kotlin, Jetpack Compose with Material 3, single Activity. No Hilt/Dagger, no
+- Kotlin, Jetpack Compose with Material 3, one Compose dashboard shared by the regular activity and home activity. No Hilt/Dagger, no
   Retrofit, no Room, no image libraries, no Firebase or analytics. No network
   calls other than the ones the user configured.
 - AGP 9.5.3 (built-in Kotlin support: do NOT apply `org.jetbrains.kotlin.android`;
@@ -33,11 +33,11 @@ first, in safe mode).
   `org.jetbrains.kotlin.plugin.compose` and
   `org.jetbrains.kotlin.plugin.serialization` at Kotlin 2.4.21), Gradle 9.9.3,
   version catalog `gradle/libs.versions.toml`, Compose BOM 2026.11.01, JDK 21
-  toolchain. compileSdk/targetSdk 37, minSdk 26.
+  toolchain. compileSdk 37.2 (minor API 2), targetSdk 37, minSdk 26.
 - Allowed dependencies: compose BOM (ui, material3, foundation, ui-tooling-preview,
   debug ui-tooling), activity-compose, lifecycle-runtime-compose,
   lifecycle-viewmodel-compose, kotlinx-serialization-json, kotlinx-coroutines-android,
-  androidx.browser (Custom Tabs), core-ktx, junit4 for JVM tests,
+  androidx.browser (Custom Tabs), androidx.biometric 1.1.0, core-ktx, junit4 for JVM tests,
   kotlinx-coroutines-test. Ask before adding anything else (write the reason in
   NOTES.md instead of adding it).
 - HTTP with `HttpURLConnection` on `Dispatchers.IO`.
@@ -60,23 +60,34 @@ first, in safe mode).
 
 ```
 Config {
-  schemaVersion: Int = 1
+  schemaVersion: Int = 2
   vpn: VpnConfig
   groups: List<Group>          // ordered, e.g. "Media", "Monitoring"
   services: List<Service>      // ordered within group
   checks: List<HealthCheck>    // 0..10
   appearance: Appearance
   automation: Automation
+  security: AppLock { enabled, afterMinutes: 0|1|5|15 }
+  launcher: LauncherOptions { hideStatusBar, immersive, showWallpaper }
+  pinnedApps: ordered List<PinnedApp { packageName, className, profileSerial }>
+  privacy: UsagePreferences { includeExternal, blocked: Set<kind and ID> }
+  connectionQuality: QualitySettings { enabled, latency and loss thresholds }
 }
 VpnConfig { required: Boolean, provider: VpnProviderId, tunnelName: String?,
             customPackage: String? }
 Service { id, name, url, groupId?, iconUrl? (optional override),
           appPackage? (open this installed Android app instead of the URL when present),
           checkId? (which health check reflects this service),
-          needsVpn: Boolean = true (false for public services) }
+          needsVpn: Boolean = true, probeEnabled: Boolean = true }
 HealthCheck { id, name, url, timeoutMs = 4000, acceptStatus: "2xx-3xx" | "any" (default "2xx-3xx") }
-Appearance { theme: ThemeId, layout: Grid|List|Compact, columns: 2..5 (grid),
-             showGroups: Boolean, iconStyle: Favicon|Monogram }
+Appearance { selectedThemeId, customThemes: List<Theme>, showGroups,
+             layoutOverride?, columnsOverride?, iconStyleOverride? }
+Theme { id, name, isDark, colors, shape: { cornerRadiusDp: 0..20 },
+        density: Comfortable|Compact, fontFamily: Geist|System|GeistMono,
+        iconStyle: Favicon|Monogram|MonogramOutline|FaviconTinted,
+        iconShape: Square|Rounded|Circle|None, layout: Grid|List|Compact,
+        columns: 2..5, suggestions: { position: Off|Top|AboveDock,
+        count: 3..6, showTitle }, baseThemeId? }
 Automation {
   schedules: List<VpnSchedule>          // e.g. ON 22:00, OFF 14:00, days of week
   idleOff: IdleOff { enabled, minutes: 30|60|120|custom, mode: Hard|Safe,
@@ -143,7 +154,7 @@ States and banner (one at a time, priority order):
 - Some checks failing → "<n> service(s) down" (tap opens Health).
 - All ok → no banner.
 
-Per-service status dot: from its linked check (up/down/unknown).
+The independent service probe supplies the quality dot. A linked health check appears in service details and contributes to the dashboard banner.
 
 ## VPN control (the killer feature)
 
@@ -239,6 +250,84 @@ Notifications: one channel "VPN automation" (default importance), one channel
 "Service alerts" (reserved, unused for now). Request `POST_NOTIFICATIONS` on
 API 33+ only when automation is enabled.
 
+## Configuration backup
+
+Settings offers Export, Share and Import. Export and Share produce the same UTF-8 document named
+`badboud-config-YYYY-MM-DD.json`. The document contains all ordered lists and settings, including
+full custom themes, selected theme, VPN, schedules, checks, app lock, pin identities, probe thresholds,
+and suggestion exclusions. Share uses a read-only temporary grant on a cache FileProvider URI.
+
+Import validates the document and previews service, check and custom-theme counts. Replace all
+restores the entire config. Enabling app lock through restore requires local authentication.
+Merge preserves device settings and current order, appends unique service URLs, combines pins and
+schedules, and resolves incoming group/check references. Up to ten checks fit. Matching custom
+theme IDs retain their local definition and incoming name collisions receive a numeric suffix.
+Schema 1 migrates on read. Probes, usage events, VPN runtime state, OS roles and permission grants
+stay on the device. A malformed local config is archived as `config.corrupt-<time>.json` and starts empty.
+
+## Home screen role
+
+The optional HOME alias is disabled on install. Settings → Launcher enables it and opens the Android
+home-role chooser on API 29+, or home settings on API 26–28. The page shows the actual default. Regular
+launcher, share and tile entry points use the ordinary dashboard task. The home task is singleTask,
+excluded from Recents, and handles repeated Home by closing overlays and returning to the top.
+Back from its root keeps Home visible. Edge-to-edge, status-bar hiding, immersive mode with transient
+bars and wallpaper are available. App lock protects the directory, VPN controls and settings.
+The home host always offers Apps, phone and emergency access while locked.
+
+The app drawer uses LauncherApps and the profiles Android makes accessible to the current launcher.
+It searches labels and packages, launches the first match on Enter, and loads badged icons on demand.
+Package and profile callbacks update the inventory. App info and uninstall go through Android. The
+dock stores ordered component names and profile serials. No broad package-visibility permission is used.
+
+## Usage suggestions
+
+Each theme controls placement (off, top, above dock), a count of 3–6, and an optional heading.
+Graphite starts with four suggestions at the top. Each successful service or app open records its
+identity, local hour, weekday, timestamp, VPN state and network transport. The separate local history
+retains up to 5,000 events over 90 days. Privacy can clear history or request special access for
+external foreground app events. Android supplies timestamps for external events but no historical
+network route. Access can be denied or revoked at any time.
+
+Ranking uses seven-day half-life decay, circular hour distance, weekday/weekend match and network/VPN
+context. The first nine events use recency. Eligible items must still exist. A row above the dock excludes
+pinned apps. Long-pressing a suggestion offers “Don't suggest.” Rankings refresh on resume and every
+15 minutes while visible. Inventory changes, blocks and user edits update eligibility immediately.
+
+## Reordering
+
+Edit or hold empty space to enter edit mode. Holding an item and releasing opens its menu. Moving after
+the hold lifts the item. Home supports all three layouts, drops on group headers including empty groups,
+and moves within and across groups. Groups, pinned apps, checks and schedules also support reordering.
+Drag provides haptic feedback, slot animations and edge scrolling. Menu and TalkBack move actions
+provide precise alternatives. Cross-group moves and group reordering offer Undo. Each slot change is
+published immediately and saved with a short atomic-write debounce.
+
+## Connection quality
+
+From visible, screen-on Home, probe each enabled service on resume, pull to refresh, VPN change and
+every 60 seconds. Limit concurrency to four and total elapsed time to five seconds per probe. Use HEAD,
+retry unsupported HEAD with a one-byte ranged GET and follow at most three HTTP redirects. Any HTTP
+response, including 401 or 500, demonstrates reachability. Health checks keep their independent HTTP
+acceptance rules. Global and per-service switches control probing.
+
+| Level | Median response time | Loss in the last ten |
+| --- | --- | --- |
+| Very good | <150 ms | 0% |
+| Good | <300 ms | ≤10% |
+| Average | <600 ms | ≤20% |
+| Bad | <1200 ms | **or** ≤40% |
+| Very bad | All remaining reachable cases | |
+| Not reachable | Two consecutive failures | |
+| Unknown | Disabled or insufficient evidence | |
+
+Thresholds are editable. A service displays an 8 dp themed dot, a flat red cross after two failures,
+or a hollow ring for unknown. Its details sheet includes HTTP or transport error, latency and loss
+statistics, last level change, last check, a 50-sample sparkline, route, resolved IP, HTTPS certificate
+expiry, and any linked health check. Median, nearest-rank p95 and mean absolute successive latency
+change use successful samples in the last ten. Success rates cover the last ten and fifty attempts.
+Store at most fifty measurements per service in private memory and disk history.
+
 ## Flame import
 
 Input: base URL of a Flame instance. GET `<base>/api/apps` and
@@ -262,9 +351,9 @@ Internal-tool feel, no "AI slop":
 - No helper paragraphs, captions or marketing copy. Field labels only.
   Sentence case. No uppercase tracked eyebrows, no emoji, no pill chips
   everywhere, no gradient heroes.
-- Never use green or teal anywhere, including status. Up = cobalt `#2D5BE3`
-  (default accent), down = red `#D14343`, unknown = neutral grey, degraded =
-  amber `#C98A1B`.
+- Built-in themes reserve green and yellow-green for service connection quality.
+  Connected uses the theme accent, disconnected uses red, degraded uses amber
+  and unknown uses grey. Graphite’s accent is cobalt `#2D5BE3`.
 - Font: Geist (sans) and Geist Mono for URLs/latency/numbers, bundled in
   `res/font/` (the maintainer adds the TTFs: reference
   `R.font.geist_regular`, `geist_medium`, `geist_semibold`,
@@ -273,11 +362,24 @@ Internal-tool feel, no "AI slop":
 - 4 dp spacing grid, weights 400–600, line icons (Material Symbols outlined via
   `material-icons-core` only, or simple vector drawables; do not pull
   material-icons-extended), tabular figures for numbers.
-- Themes (`ThemeId`): Graphite (dark, default), Paper (light), Ink (pure black
-  OLED), Slate (dark blue-grey), Sand (warm light), System (follows the system
-  light/dark using Graphite/Paper). Each theme defines background, surface,
-  surfaceVariant, outline, text, textMuted, accent. Accent is user-selectable
-  from: Cobalt (default), Indigo, Amber, Rose, Graphite. No green options.
+- Settings → Appearance offers Graphite (default), Paper, Ink (OLED), Slate,
+  Sand, Fjord, Mono, Terminal, Dusk and Porcelain. The System choice follows
+  dark/light mode using Graphite/Paper. Terminal uses Geist Mono throughout.
+- One CompositionLocal supplies the active theme and its Material 3 mapping.
+  Opaque sRGB tokens cover background, surface, raised surface, outline, text,
+  muted text, accent, on-accent, five quality levels, unreachable, unknown and
+  warning. Wallpaper mode makes the background and surfaces translucent.
+- Customize copies the selected theme into an editable local definition.
+  The editor previews Home’s service entries as color, spacing, typography,
+  corners, icon treatment and layout change. Colors accept six hex digits or
+  palette swatches. A warning appears below WCAG AA’s 4.5:1 minimum for text
+  and muted text, warning and error labels on the three surfaces or button
+  labels on the accent.
+- Custom definitions have stable IDs. They can be renamed, duplicated and
+  deleted. Reset to built-in reselects the source theme and keeps the custom
+  copy. The selected ID and all custom definitions travel with the config.
+  Schema 1 theme names migrate to built-in IDs with the previous layout,
+  grouping, column count and icon treatment preserved.
 - Edge-to-edge, predictive back, large-screen friendly (grid columns adapt).
 
 ## Quality

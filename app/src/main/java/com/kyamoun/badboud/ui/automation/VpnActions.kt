@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.VpnProviderId
@@ -97,10 +98,10 @@ internal fun vpnActions(services: AppServices, report: (String) -> Unit): VpnAct
     if (pendingTimer != null) AlertDialog(onDismissRequest = { pendingTimer = null },
         title = { Text(stringResource(R.string.quick_timer)) },
         text = { Text(stringResource(R.string.notification_reason)) },
-        confirmButton = { TextButton(onClick = {
+        confirmButton = { TextAction(onClick = {
             if (Build.VERSION.SDK_INT >= 33) timerPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }) { Text(stringResource(R.string.allow_notifications)) } },
-        dismissButton = { TextButton(onClick = { pendingTimer?.let(::runTimer); pendingTimer = null }) {
+        dismissButton = { TextAction(onClick = { pendingTimer?.let(::runTimer); pendingTimer = null }) {
             Text(stringResource(R.string.start_timer))
         } })
     return VpnActions(busy || requestedVpn != null, ::vpn, ::timer)

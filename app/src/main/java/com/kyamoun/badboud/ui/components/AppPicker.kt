@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,7 +44,7 @@ fun AppPickerDialog(vpnFirst: Boolean, onPick: (String?) -> Unit, onDismiss: () 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(search, { search = it }, label = { Text(stringResource(R.string.search)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = { onPick(null) }) { Text(stringResource(R.string.none)) }
+                TextAction(onClick = { onPick(null) }) { Text(stringResource(R.string.none)) }
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(apps.filter { it.label.contains(search,true) || it.packageName.contains(search,true) },
                         key = { it.packageName }) { app ->
@@ -55,5 +56,5 @@ fun AppPickerDialog(vpnFirst: Boolean, onPick: (String?) -> Unit, onDismiss: () 
                     }
                 }
             }
-        }, confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
+        }, confirmButton = { TextAction(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
 }

@@ -6,6 +6,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -13,10 +14,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 
 /** The exported document is also the on-disk format. Unknown fields remain forward compatible. */
 object ConfigCodec {
-    const val CURRENT_SCHEMA = 1
+    const val CURRENT_SCHEMA = 2
+    private val knownKeys = setOf("schemaVersion","vpn","groups","services","checks","appearance","automation",
+        "security","launcher","pinnedApps","privacy","connectionQuality")
     val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -26,24 +31,55 @@ object ConfigCodec {
 
     fun encode(config: Config): String = json.encodeToString(validate(config))
 
-    fun decode(text: String): Config {
-        val document = json.parseToJsonElement(text) as? JsonObject
-            ?: throw IllegalArgumentException("Configuration must be a JSON object")
-        val version = (document["schemaVersion"] as? JsonPrimitive)?.intOrNull ?: 1
-        require(version == CURRENT_SCHEMA) { "Unsupported configuration schema: $version" }
-        // Schema 1 documents from early builds lack accent, needsVpn and automation fields.
-        // Serializable defaults migrate these omissions without changing their stored links.
-        return validate(json.decodeFromJsonElement<Config>(document))
+    fun decode(text: String): Config = decodeDocument(json.parseToJsonElement(text))
+
+    @OptIn(ExperimentalSerializationApi::class)
+    fun decode(input: InputStream): Config = decodeDocument(json.decodeFromStream<JsonElement>(input))
+
+    private fun decodeDocument(element: JsonElement): Config {
+        val document = element as? JsonObject ?: throw IllegalArgumentException("Configuration must be an object")
+        // Pre-versioned files contain at least one original config field. A generic JSON response
+        // should never open a destructive "replace all" preview as an empty config.
+        require(document.isEmpty() || document.keys.any { it in knownKeys }) { "Unrecognized configuration" }
+        val version = document["schemaVersion"]?.let {
+            (it as? JsonPrimitive)?.takeUnless { value -> value.isString }?.intOrNull
+                ?: throw IllegalArgumentException("Invalid schema version")
+        } ?: 1
+        val current = when (version) {
+            CURRENT_SCHEMA -> document
+            1 -> migrateAppearance(document)
+            else -> throw IllegalArgumentException("Unsupported configuration schema: $version")
+        }
+        return validate(json.decodeFromJsonElement<Config>(current))
     }
 
-    /** SAF backups can be as large as the directory that produced them. */
-    @OptIn(ExperimentalSerializationApi::class)
-    fun decode(input: InputStream): Config = validate(json.decodeFromStream<Config>(input))
+    @Serializable
+    private data class LegacyAppearance(
+        val theme: String = "Graphite", val layout: Layout = Layout.Grid, val columns: Int = 3,
+        val showGroups: Boolean = true, val iconStyle: IconStyle = IconStyle.Favicon,
+    )
+
+    private fun migrateAppearance(document: JsonObject): JsonObject {
+        val old = document["appearance"]?.let { json.decodeFromJsonElement<LegacyAppearance>(it) } ?: LegacyAppearance()
+        val id = old.theme.lowercase(java.util.Locale.ROOT)
+        require(id in setOf("graphite", "paper", "ink", "slate", "sand", "system")) { "Unknown legacy theme" }
+        val base = BuiltInThemes.byId.getValue(if (id == "system") "paper" else id)
+        val appearance = Appearance(
+            selectedThemeId = id, showGroups = old.showGroups,
+            layoutOverride = old.layout.takeIf { it != base.layout },
+            columnsOverride = old.columns.takeIf { it != base.columns },
+            iconStyleOverride = old.iconStyle.takeIf { it != base.iconStyle },
+        )
+        return JsonObject(document + mapOf(
+            "schemaVersion" to JsonPrimitive(CURRENT_SCHEMA), "appearance" to json.encodeToJsonElement(appearance),
+        ))
+    }
 
     fun validate(config: Config): Config {
         require(config.schemaVersion == CURRENT_SCHEMA) { "Unsupported configuration schema" }
         require(config.checks.size <= 10) { "At most 10 health checks are allowed" }
-        require(config.appearance.columns in 2..5) { "Grid columns must be between 2 and 5" }
+        config.appearance.validate()
+        validateAdditionalSettings(config)
         require(config.automation.idleOff.minutes in 1..10_080) { "Idle minutes must be between 1 and 10080" }
         require(config.security.afterMinutes in setOf(0, 1, 5, 15)) { "Invalid app lock delay" }
         requireUnique(config.groups.map { it.id }, "group")

@@ -5,7 +5,12 @@ import com.kyamoun.badboud.domain.Config
 import com.kyamoun.badboud.domain.ConfigCodec
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +22,9 @@ import kotlinx.coroutines.withContext
 class ConfigStore(context: Context) {
     private val file = File(context.filesDir, "config.json")
     private val mutex = Mutex()
+    private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var scheduledWrite: Job? = null
+    private var pendingOrder = false
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
     private val _config = MutableStateFlow(read())
@@ -27,9 +35,14 @@ class ConfigStore(context: Context) {
         return try {
             ConfigCodec.decode(file.readText())
         } catch (failure: Exception) {
-            // Keep the original document available for recovery/export.
             _error.value = failure.message ?: "Invalid configuration"
-            runCatching { file.copyTo(File(file.parentFile, "config.recovery.json"), overwrite = false) }
+            val directory = file.parentFile
+            var time = System.currentTimeMillis()
+            var bad = File(directory, "config.corrupt-$time.json")
+            while (bad.exists()) bad = File(directory, "config.corrupt-${++time}.json")
+            if (!file.renameTo(bad)) {
+                runCatching { file.copyTo(bad); file.delete() }
+            }
             Config()
         }
     }
@@ -37,14 +50,40 @@ class ConfigStore(context: Context) {
     suspend fun update(transform: (Config) -> Config) = mutex.withLock {
         withContext(Dispatchers.IO) {
             val next = transform(_config.value)
-            if (next != _config.value || _error.value != null) persist(next)
+            if (next != _config.value || pendingOrder || _error.value != null) persist(next)
         }
     }
 
     suspend fun replace(config: Config) = update { config }
 
-    /** A connect action must see provider edits already queued by its text field. */
-    suspend fun awaitWrites() = mutex.withLock { }
+    /** Publish each slot change at once. Only the final snapshot in a burst needs a disk write. */
+    suspend fun reorder(move: (Config) -> Config) = mutex.withLock {
+        val next = move(_config.value)
+        if (next == _config.value) return@withLock
+        _config.value = next
+        pendingOrder = true
+        scheduledWrite?.cancel()
+        scheduledWrite = writer.launch {
+            delay(120)
+            flushOrder()
+        }
+    }
+
+    suspend fun awaitWrites() = mutex.withLock {
+        if (pendingOrder) withContext(Dispatchers.IO) { persist(_config.value) }
+    }
+
+    suspend fun flushOrder() {
+        try {
+            awaitWrites()
+        } catch (failure: java.io.IOException) {
+            _error.value = failure.message ?: "Could not save order"
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: IllegalStateException) {
+            _error.value = failure.message ?: "Could not save order"
+        }
+    }
 
     private fun persist(config: Config) {
         // encode validates the same model and references as import.
@@ -56,6 +95,7 @@ class ConfigStore(context: Context) {
                 stream.fd.sync()
             }
             check(temporary.renameTo(file)) { "Could not replace config.json" }
+            pendingOrder = false
             _config.value = config
             _error.value = null
         } finally {

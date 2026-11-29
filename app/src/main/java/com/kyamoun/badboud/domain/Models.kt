@@ -11,7 +11,7 @@ import kotlinx.serialization.encoding.Encoder
 
 @Serializable
 data class Config(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val vpn: VpnConfig = VpnConfig(),
     val groups: List<Group> = emptyList(),
     val services: List<Service> = emptyList(),
@@ -19,6 +19,10 @@ data class Config(
     val appearance: Appearance = Appearance(),
     val automation: Automation = Automation(),
     val security: AppLock = AppLock(),
+    val launcher: LauncherOptions = LauncherOptions(),
+    val pinnedApps: List<PinnedApp> = emptyList(),
+    val privacy: UsagePreferences = UsagePreferences(),
+    val connectionQuality: QualitySettings = QualitySettings(),
 )
 
 @Serializable
@@ -45,6 +49,7 @@ data class Service(
     val appPackage: String? = null,
     val checkId: String? = null,
     val needsVpn: Boolean = true,
+    val probeEnabled: Boolean = true,
 )
 
 @Serializable
@@ -55,21 +60,6 @@ data class HealthCheck(
     val timeoutMs: Int = 4_000,
     val acceptStatus: String = "2xx-3xx",
 )
-
-@Serializable
-data class Appearance(
-    val theme: ThemeId = ThemeId.Graphite,
-    val layout: Layout = Layout.Grid,
-    val columns: Int = 3,
-    val showGroups: Boolean = true,
-    val iconStyle: IconStyle = IconStyle.Favicon,
-    val accent: Accent = Accent.Cobalt,
-)
-
-@Serializable enum class ThemeId { Graphite, Paper, Ink, Slate, Sand, System }
-@Serializable enum class Layout { Grid, List, Compact }
-@Serializable enum class IconStyle { Favicon, Monogram }
-@Serializable enum class Accent { Cobalt, Indigo, Amber, Rose, Graphite }
 
 @Serializable
 data class Automation(

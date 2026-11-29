@@ -8,7 +8,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.kyamoun.badboud.ui.theme.TextAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +38,7 @@ fun LocalNetworkAccess(onGranted: () -> Unit = {}) {
         allowed = granted()
         onPauseOrDispose {}
     }
-    if (!allowed) TextButton(onClick = {
+    if (!allowed) TextAction(onClick = {
         if (denied) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             "package:${context.packageName}".toUri()))
         else request.launch(permission)

@@ -6,7 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.kyamoun.badboud.MainActivity
+import com.kyamoun.badboud.DashboardActivity
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.awaitAppServices
 import com.kyamoun.badboud.domain.VpnProviderId
@@ -68,7 +68,7 @@ class VpnTileService : TileService() {
             else services.automation.quickTimer(30, foreground = true)
             val intent = when (result) {
                 is VpnResult.NeedsUser -> result.intent
-                is VpnResult.Failed -> Intent(this@VpnTileService, MainActivity::class.java)
+                is VpnResult.Failed -> Intent(this@VpnTileService, DashboardActivity::class.java)
                     .putExtra("open_automation", true)
                 VpnResult.Sent -> return@launch
             }

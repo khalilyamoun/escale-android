@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
@@ -45,11 +46,11 @@ fun FlameScreen(services: AppServices, vpnAvailable: Boolean, onVpn: () -> Unit,
         if (draft.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (draft.error) {
             Text(stringResource(R.string.flame_unreachable),color = MaterialTheme.colorScheme.error)
-            if (vpnAvailable) TextButton(onClick = onVpn) { Text(stringResource(R.string.turn_on_vpn)) }
+            if (vpnAvailable) TextAction(onClick = onVpn) { Text(stringResource(R.string.turn_on_vpn)) }
         }
         draft.preview?.let { data ->
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { draft.selected = data.services.map(Service::id).toSet() }) { Text(stringResource(R.string.select_all)) }
+                TextAction(onClick = { draft.selected = data.services.map(Service::id).toSet() }) { Text(stringResource(R.string.select_all)) }
                 Button(enabled = selected.isNotEmpty(), shape = MaterialTheme.shapes.small, onClick = {
                     val chosen = data.services.filter { it.id in selected }
                     onImport(chosen,data.groups.filter { group -> chosen.any { it.groupId == group.id } })

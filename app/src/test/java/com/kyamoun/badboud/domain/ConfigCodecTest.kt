@@ -13,7 +13,7 @@ class ConfigCodecTest {
             groups = listOf(Group("media", "Media")),
             services = listOf(Service("jellyfin", "Jellyfin", "https://media.example.test", "media", appPackage = "org.jellyfin.mobile", checkId = "server", needsVpn = false)),
             checks = listOf(HealthCheck("server", "Server", "http://10.0.0.1:3000/health", 2_500, "any")),
-            appearance = Appearance(ThemeId.Sand, Layout.Compact, 5, false, IconStyle.Monogram, Accent.Rose),
+            appearance = Appearance(selectedThemeId = "sand", layoutOverride = Layout.Compact, columnsOverride = 5, showGroups = false),
             automation = Automation(
                 listOf(VpnSchedule("night", VpnAction.On, "22:30", setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))),
                 IdleOff(true, 42, IdleMode.Hard, true), false,
@@ -27,8 +27,10 @@ class ConfigCodecTest {
 
     @Test fun schemaOneMissingOptionalFieldsMigratesUsingDefaults() {
         val migrated = ConfigCodec.decode("""{"schemaVersion":1,"services":[{"id":"a","name":"Server","url":"https://example.test"}],"appearance":{"theme":"Paper","layout":"List","columns":2,"showGroups":true,"iconStyle":"Favicon"}}""")
-        assertEquals(1, migrated.schemaVersion)
-        assertEquals(Accent.Cobalt, migrated.appearance.accent)
+        assertEquals(2, migrated.schemaVersion)
+        assertEquals("paper", migrated.appearance.selectedThemeId)
+        assertEquals(Layout.List, migrated.appearance.layout)
+        assertEquals(2, migrated.appearance.columns)
         assertTrue(migrated.services.single().needsVpn)
         assertFalse(migrated.automation.idleOff.enabled)
         assertEquals(AppLock(), migrated.security)
@@ -37,7 +39,8 @@ class ConfigCodecTest {
 
     @Test fun unknownFieldsAreIgnoredButUnknownSchemaIsRejected() {
         assertEquals(Config(), ConfigCodec.decode("""{"schemaVersion":1,"futureFeature":true}"""))
-        expectInvalid { ConfigCodec.decode("""{"schemaVersion":2}""") }
+        expectInvalid { ConfigCodec.decode("""{"schemaVersion":3}""") }
+        expectInvalid { ConfigCodec.decode("""{"success":true,"data":[]}""") }
     }
 
     @Test fun badUrlsDuplicateIdsDanglingReferencesAndElevenChecksAreRejected() {

@@ -8,7 +8,6 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -17,9 +16,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 class HealthChecker {
+    private val workers = HttpWorkers(10)
     private val mutex = Mutex()
     private val latestRequest = AtomicLong()
     private var previousChecks = emptyMap<String, HealthCheck>()
@@ -49,7 +48,7 @@ class HealthChecker {
         }
     }
 
-    private suspend fun runCheck(check: HealthCheck, previous: HealthResult?) = withContext(Dispatchers.IO) {
+    private suspend fun runCheck(check: HealthCheck, previous: HealthResult?) = workers.run { active ->
         val started = android.os.SystemClock.elapsedRealtime()
         var connection: HttpURLConnection? = null
         var status: Int? = null
@@ -65,6 +64,8 @@ class HealthChecker {
                 useCaches = false
             }
             connection = opened
+            active.set(opened)
+            if (Thread.currentThread().isInterrupted) throw CancellationException()
             val responseCode = opened.responseCode
             status = responseCode
             HealthStatus.accepts(responseCode, check.acceptStatus)
@@ -74,6 +75,7 @@ class HealthChecker {
             error = failure.message ?: failure.javaClass.simpleName
             false
         } finally {
+            active.set(null)
             connection?.disconnect()
         }
         val now = System.currentTimeMillis()

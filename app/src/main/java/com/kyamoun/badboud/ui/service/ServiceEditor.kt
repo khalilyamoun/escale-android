@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
@@ -33,6 +34,7 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
     var groupId by rememberSaveable { mutableStateOf(original?.groupId) }
     var newGroup by rememberSaveable { mutableStateOf("") }
     var needsVpn by rememberSaveable { mutableStateOf(original?.needsVpn ?: true) }
+    var probeEnabled by rememberSaveable { mutableStateOf(original?.probeEnabled ?: true) }
     var checkId by rememberSaveable { mutableStateOf(original?.checkId) }
     var appPackage by rememberSaveable { mutableStateOf(original?.appPackage.orEmpty()) }
     var iconUrl by rememberSaveable { mutableStateOf(original?.iconUrl.orEmpty()) }
@@ -87,6 +89,7 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
             if (groupId == newGroupId) OutlinedTextField(newGroup, { newGroup = it },
                 label = { Text(stringResource(R.string.new_group)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             ToggleRow(stringResource(R.string.needs_vpn), needsVpn, { needsVpn = it })
+            ToggleRow(stringResource(R.string.q_measure), probeEnabled, { probeEnabled = it })
             ChoiceField(stringResource(R.string.health_check), listOf<String?>(null) + config.checks.map { it.id },
                 checkId, { id -> config.checks.find { it.id == id }?.name ?: stringResource(R.string.none) },
                 { checkId = it })
@@ -94,13 +97,13 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(appPackage, { appPackage = it }, label = { Text(stringResource(R.string.android_package)) },
                 singleLine = true, modifier = Modifier.weight(1f))
-            TextButton(onClick = { picker = true }) { Text(stringResource(R.string.choose)) }
+            TextAction(onClick = { picker = true }) { Text(stringResource(R.string.choose)) }
         }
         OutlinedTextField(iconUrl, { iconUrl = it }, label = { Text(stringResource(R.string.icon_url)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true,
             isError = iconUrl.isNotBlank() && !validWebUrl(iconUrl), modifier = Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (onDelete != null) TextButton(onClick = onDelete) {
+            if (onDelete != null) TextAction(onClick = onDelete) {
                 Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.weight(1f))
@@ -110,7 +113,7 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                     val group = if (groupId == newGroupId) config.groups.firstOrNull { it.name.equals(newGroup.trim(), true) }
                         ?: Group(newGroupId, newGroup.trim()) else null
                     onSave(Service(draftId, name.trim(), url.trim(), group?.id ?: groupId,
-                        iconUrl.trim().ifBlank { null }, appPackage.trim().ifBlank { null }, checkId, needsVpn), group)
+                        iconUrl.trim().ifBlank { null }, appPackage.trim().ifBlank { null }, checkId, needsVpn, probeEnabled), group)
                 }) { Text(stringResource(R.string.save)) }
         }
     }
