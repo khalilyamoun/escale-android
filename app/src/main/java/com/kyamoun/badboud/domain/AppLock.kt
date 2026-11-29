@@ -12,3 +12,15 @@ fun requiresUnlock(lock: AppLock, authenticated: Boolean, backgroundAt: Long?, n
     if (backgroundAt == null) return false
     return now < backgroundAt || now - backgroundAt >= lock.afterMinutes * 60_000L
 }
+
+/** The platform prompt belongs to the resumed, focused window requesting protected content. */
+fun shouldAutoPromptNow(
+    locked: Boolean,
+    resumed: Boolean,
+    hasFocus: Boolean,
+    promptInFlight: Boolean,
+    userCancelledThisLockEvent: Boolean,
+    launcherMode: Boolean,
+    protectedAreaRequested: Boolean,
+): Boolean = locked && resumed && hasFocus && !promptInFlight && !userCancelledThisLockEvent &&
+    (!launcherMode || protectedAreaRequested)

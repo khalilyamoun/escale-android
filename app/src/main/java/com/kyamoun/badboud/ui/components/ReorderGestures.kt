@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -85,39 +84,52 @@ internal fun Modifier.orderGestures(
         coroutineScope {
             val jobScope = this
             awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val slot = visible().firstOrNull { it.bounds.contains(down.position) }
                 if (slot != null && !emptySlot(slot.key) && !movable(slot.key)) return@awaitEachGesture
-                val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                // Let taps and ordinary scrolling proceed normally. Listening on the parent’s Initial
+                // pass keeps child click handlers from cancelling the hold by consuming the down.
+                var heldAt = down.position
+                val endedEarly = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.singleOrNull() ?: break
+                        if (change.id != down.id || !change.pressed || change.isConsumed ||
+                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                        heldAt = change.position
+                    }
+                    true
+                }
+                if (endedEarly == true) return@awaitEachGesture
                 if (slot == null || emptySlot(slot.key)) {
                     empty()
                     return@awaitEachGesture
                 }
-                drag.grab = held.position - slot.bounds.topLeft
-                var previous: OrderSlot? = null
+                drag.grab = heldAt - slot.bounds.topLeft
+                // The same physical slot can receive a different key after a move. Wait until the
+                // pointer leaves its bounds before accepting another slot, also during auto-scroll.
+                var accepted: Rect? = null
                 fun updateTarget() {
+                    if (accepted?.contains(drag.pointer) == true) return
+                    accepted = null
                     val target = visible().firstOrNull { it.bounds.contains(drag.pointer) } ?: return
-                    if (target.key == slot.key) {
-                        previous = null
-                        return
-                    }
-                    if (target == previous) return
-                    if (move(slot.key, target.key)) {
-                        previous = target
+                    if (target.key != slot.key && move(slot.key, target.key)) {
+                        accepted = target.bounds
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                 }
                 var autoScroll: kotlinx.coroutines.Job? = null
                 try {
                     while (true) {
-                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+                        if (change.id != down.id || change.isConsumed) break
                         change.consume()
                         if (!change.pressed) {
                             if (drag.source == null) menu(slot.key)
                             break
                         }
                         drag.pointer = change.position
-                        if (drag.source == null && (drag.pointer - held.position).getDistance() >= viewConfiguration.touchSlop) {
+                        if (drag.source == null && (drag.pointer - heldAt).getDistance() >= viewConfiguration.touchSlop) {
                             drag.source = slot.key
                             lift(slot.key)
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -130,7 +142,15 @@ internal fun Modifier.orderGestures(
                                         position > extent - edge -> step
                                         else -> 0f
                                     }
-                                    if (delta != 0f && scroll.scrollBy(if (horizontal && rtl) -delta else delta) != 0f) updateTarget()
+                                    if (delta != 0f) {
+                                        val consumed = scroll.scrollBy(if (horizontal && rtl) -delta else delta)
+                                        if (consumed != 0f) {
+                                            val shift = if (horizontal) Offset(if (rtl) consumed else -consumed, 0f)
+                                                else Offset(0f, -consumed)
+                                            accepted = accepted?.translate(shift)
+                                            updateTarget()
+                                        }
+                                    }
                                     delay(20)
                                 }
                             }

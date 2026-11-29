@@ -48,5 +48,5 @@
     <string name="theme_suggestion_count">Count</string>
     <string name="theme_suggestion_title">Show section title</string>
     <string name="theme_share_config">Share</string>
-    <string name="theme_history_local">Usage history stays on this device.</string>
+    <string name="theme_history_local">Exports settings and services. Usage history stays on this device.</string>
 </resources>

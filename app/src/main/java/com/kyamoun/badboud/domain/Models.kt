@@ -23,6 +23,7 @@ data class Config(
     val pinnedApps: List<PinnedApp> = emptyList(),
     val privacy: UsagePreferences = UsagePreferences(),
     val connectionQuality: QualitySettings = QualitySettings(),
+    val dockOrder: List<String> = emptyList(),
 )
 
 @Serializable
@@ -31,6 +32,7 @@ data class VpnConfig(
     val provider: VpnProviderId = VpnProviderId.None,
     val tunnelName: String? = null,
     val customPackage: String? = null,
+    val connectBeforeOpen: Boolean = false,
 )
 
 @Serializable
@@ -50,6 +52,8 @@ data class Service(
     val checkId: String? = null,
     val needsVpn: Boolean = true,
     val probeEnabled: Boolean = true,
+    val probeCertificate: ProbeCertificate? = null,
+    val notes: String = "",
 )
 
 @Serializable

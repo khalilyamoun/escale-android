@@ -22,9 +22,12 @@ fun QualitySettingsScreen(settings: QualitySettings, onSave: (QualitySettings) -
     val draft = settings.copy(veryGoodMs=v[0],veryGoodLoss=v[1],goodMs=v[2],goodLoss=v[3],
         averageMs=v[4],averageLoss=v[5],badMs=v[6],badLoss=v[7])
     FormColumn {
-        ToggleRow(stringResource(R.string.q_measure),settings.enabled,{ onSave(settings.copy(enabled=it)) })
+        ToggleRow(stringResource(R.string.q_measure),settings.enabled,{ onSave(settings.copy(enabled=it)) },
+            detail = stringResource(R.string.help_quality_probes))
+        SettingDescription(stringResource(R.string.help_quality_limits))
         listOf(R.string.q_very_good,R.string.q_good,R.string.q_average,R.string.q_bad).forEachIndexed { i,label ->
             Section(stringResource(label)) {
+                if (label == R.string.q_bad) SettingDescription(stringResource(R.string.help_quality_bad))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (offset in 0..1) {
                         val index = 2*i+offset

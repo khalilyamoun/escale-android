@@ -40,6 +40,10 @@ internal fun HomeGrid(
     val selectedGroup = config.groups.firstOrNull { it.id == groupMenu }
     val destinationService = config.services.firstOrNull { it.id == moveDestination }
     BackHandler(editing && selectedGroup == null && destinationService == null) { onEditOrder(false) }
+    var original by remember { mutableStateOf<Config?>(null) }
+    var preview by remember { mutableStateOf<Config?>(null) }
+    val targets = remember { mutableListOf<String>() }
+    val display = preview ?: config
     var undoMove by remember { mutableStateOf<(() -> Unit)?>(null) }
     var originalGroup by remember { mutableStateOf<String?>(null) }
     var originalIndex by remember { mutableIntStateOf(-1) }
@@ -49,20 +53,34 @@ internal fun HomeGrid(
             else config.services.find { it.id == key.removePrefix("service:") }?.let(onMenu)
         }, { key ->
             onDragging(true)
-            val before = services.configStore.config.value
+            val before = config
+            original = before
+            preview = before
+            targets.clear()
             undoMove = moves.capture(key)
             originalGroup = before.services.find { it.id == key.removePrefix("service:") }?.groupId
             originalIndex = before.groups.indexOfFirst { it.id == key.removePrefix("group:") }
             onEditOrder(true)
         }, { source, target ->
-            val current = services.configStore.config.value
-            if (current == moveHomeSlot(current, source, target)) false else {
+            val before = preview ?: config
+            val next = moveHomeSlot(before, source, target)
+            if (next == before) false else {
                 state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
-                moves.change { moveHomeSlot(it, source, target) }
+                preview = next
+                targets.add(target)
                 true
             }
         }, { key ->
             onDragging(false)
+            val path = targets.toList()
+            val before = original
+            val finalOrder = preview
+            preview = null
+            original = null
+            if (path.isNotEmpty()) moves.change { current ->
+                if (current === before && finalOrder != null) finalOrder
+                else path.fold(current) { order, target -> moveHomeSlot(order, key, target) }
+            }
             val restore = undoMove
             val fromIndex = originalIndex
             val fromGroup = originalGroup
@@ -81,45 +99,46 @@ internal fun HomeGrid(
     val up = stringResource(R.string.order_up)
     val down = stringResource(R.string.order_down)
     val groupAction = stringResource(R.string.order_group)
-    val grouped = config.appearance.showGroups
-    val namedGroups = config.groups.map { it.id to it.name } + (null to stringResource(R.string.ungrouped))
+    val grouped = display.appearance.showGroups
+    val namedGroups = display.groups.map { it.id to it.name } + (null to stringResource(R.string.ungrouped))
     val groups = when {
         grouped -> namedGroups
-        editing && config.groups.isNotEmpty() -> listOf(null to "") + namedGroups
+        editing && display.groups.isNotEmpty() -> listOf(null to "") + namedGroups
         else -> listOf(null to "")
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        val grid = config.appearance.layout == Layout.Grid
-        val columns = if (grid) max(config.appearance.columns, (maxWidth.value / 216).toInt()).coerceIn(2, 5) else 1
+        val grid = display.appearance.layout == Layout.Grid
+        val columns = if (grid) max(display.appearance.columns, (maxWidth.value / 216).toInt()).coerceIn(2, 5) else 1
         LazyVerticalGrid(GridCells.Fixed(columns), state = state, modifier = Modifier.fillMaxSize().then(gestures),
             contentPadding = PaddingValues(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "suggestions-top", span = { GridItemSpan(maxLineSpan) }) { suggestionsTop() }
-            if (config.services.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+            if (display.services.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 Text(stringResource(R.string.no_services), Modifier.padding(vertical = 16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             groups.forEach { (groupId, label) ->
                 val members = when {
-                    grouped -> config.services.filter { it.groupId == groupId }
-                    label.isEmpty() -> config.services
+                    grouped -> display.services.filter { it.groupId == groupId }
+                    label.isEmpty() -> display.services
                     else -> emptyList()
                 }
                 if (label.isNotEmpty() && (members.isNotEmpty() || editing)) {
                     val key = groupKey(groupId)
                     item(key = key, span = { GridItemSpan(maxLineSpan) }) {
                         val base = if (drag.source == key) Modifier else Modifier.animateItem()
-                        val index = config.groups.indexOfFirst { it.id == groupId }
+                        val index = display.groups.indexOfFirst { it.id == groupId }
                         val actions = if (groupId == null) Modifier else Modifier
                             .moveSemantics({ menuGroup(groupId) }, up, down,
                                 if (index > 0) ({ moves.nudgeGroup(groupId, -1, onUndo) }) else null,
-                                if (index < config.groups.lastIndex) ({ moves.nudgeGroup(groupId, 1, onUndo) }) else null)
+                                if (index < display.groups.lastIndex) ({ moves.nudgeGroup(groupId, 1, onUndo) }) else null)
                             .then(if (editing) Modifier.clickable { menuGroup(groupId) } else Modifier)
                         Row(base.fillMaxWidth().lifted(drag, key, slots).then(actions)
                             .heightIn(min = if (editing) 48.dp else 40.dp).padding(top = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                            Text((if (grouped) members.size else config.services.count { it.groupId == groupId }).toString(), style = MaterialTheme.typography.bodySmall,
+                            if (editing && groupId != null) LineIcon(LineGlyph.Drag)
+                            Text((if (grouped) members.size else display.services.count { it.groupId == groupId }).toString(), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -131,17 +150,17 @@ internal fun HomeGrid(
                         .moveSemantics({ onMenu(service) }, up, down,
                             if (index > 0) ({ moves.nudgeService(service.id, -1) }) else null,
                             if (index < members.lastIndex) ({ moves.nudgeService(service.id, 1) }) else null,
-                            if (config.groups.isNotEmpty()) groupAction to { moveDestination = service.id } else null)
+                            if (display.groups.isNotEmpty()) groupAction to { moveDestination = service.id } else null)
                         .clickable { if (editing) onMoveMenu(service) else onOpen(service) }) {
-                        ServiceEntry(services, service, config.appearance, results[service.checkId]?.up, editing,
+                        ServiceEntry(services, service, display.appearance, results[service.checkId]?.up, editing,
                             lanRevision, qualityIndicator)
                         HorizontalDivider()
                     }
                 }
             }
             item(key = "suggestions-dock", span = { GridItemSpan(maxLineSpan) }) { suggestionsAboveDock() }
-            if (config.pinnedApps.isNotEmpty()) item(key = "dock", span = { GridItemSpan(maxLineSpan) }) {
-                PinnedDock(services, config.pinnedApps, moves, editing, onEditOrder, onDragging)
+            if (config.dockKeys().isNotEmpty()) item(key = "dock", span = { GridItemSpan(maxLineSpan) }) {
+                PinnedDock(services, config, moves, editing, onEditOrder, onDragging, onOpen, onMenu, qualityIndicator)
             }
         }
     }

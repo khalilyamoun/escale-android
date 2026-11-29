@@ -20,12 +20,13 @@ fun mergeBackup(local: Config, incoming: Config): Config {
     val services = local.services.toMutableList()
     val block = local.privacy.blocked.toMutableSet()
     incoming.privacy.blocked.filterTo(block) { it.startsWith("App:") }
-    incoming.services.forEach { service ->
+    val serviceIds = incoming.services.associate { service ->
         val match = services.firstOrNull { WebUrl.dedupeKey(it.url) == WebUrl.dedupeKey(service.url) }
         val id = match?.id ?: uniqueId(service.id, services.map(Service::id)).also {
             services.add(service.copy(id = it, groupId = groupIds[service.groupId], checkId = checkIds[service.checkId]))
         }
         if (usageKey(ItemKind.Service,service.id) in incoming.privacy.blocked) block += usageKey(ItemKind.Service,id)
+        service.id to id
     }
     val themes = local.appearance.customThemes.toMutableList()
     for (theme in incoming.appearance.customThemes) {
@@ -43,7 +44,11 @@ fun mergeBackup(local: Config, incoming: Config): Config {
             schedules += schedule.copy(id = uniqueId(schedule.id, schedules.map(VpnSchedule::id)))
         }
     }
+    val remappedDock = incoming.dockKeys().map { key ->
+        if (key.startsWith("Service:")) usageKey(ItemKind.Service, serviceIds.getValue(key.substringAfter(':'))) else key
+    }
     return local.copy(services = services, checks = checks, groups = groups,
+        dockOrder = (local.dockKeys() + remappedDock).distinct(),
         appearance = local.appearance.copy(customThemes = themes),
         pinnedApps = (local.pinnedApps + incoming.pinnedApps).distinctBy { it.id },
         automation = local.automation.copy(schedules = schedules), privacy = local.privacy.copy(blocked = block))
@@ -56,4 +61,9 @@ fun validateAdditionalSettings(config: Config) {
     require(config.connectionQuality.valid()) { "Invalid quality thresholds" }
     require(config.pinnedApps.all { it.packageName.isNotBlank() && it.className.isNotBlank() && it.profileSerial >= 0 })
     require(config.pinnedApps.distinctBy { it.id }.size == config.pinnedApps.size)
+    val possiblePins = config.services.mapTo(mutableSetOf()) { usageKey(ItemKind.Service, it.id) }
+    config.pinnedApps.mapTo(possiblePins) { usageKey(ItemKind.App, it.id) }
+    require(config.dockOrder.distinct().size == config.dockOrder.size && config.dockOrder.all { it in possiblePins }) {
+        "Invalid dock entry"
+    }
 }

@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
+data class InstalledAppDetails(val version: String?, val installed: Long?, val updated: Long?, val apkBytes: Long?)
+
 class AppCatalog(private val context: Context, scope: CoroutineScope) {
     private val launcher = context.getSystemService(LauncherApps::class.java)
     private val users = context.getSystemService(UserManager::class.java)
@@ -125,6 +127,21 @@ class AppCatalog(private val context: Context, scope: CoroutineScope) {
         }.getOrNull()
         if (bitmap != null) icons.put(key, bitmap)
         bitmap
+    }
+
+    suspend fun details(app: DrawerApp): InstalledAppDetails? = withContext(Dispatchers.IO) {
+        val info = activities[app.id] ?: return@withContext null
+        val pm = context.packageManager
+        val application = runCatching { info.applicationInfo }.getOrNull() ?: return@withContext null
+        // PackageManager is scoped to the calling user. Use the accessible APK for another profile's version.
+        val local = if (info.user==Process.myUserHandle())
+            runCatching { pm.getPackageInfo(app.pin.packageName,0) }.getOrNull() else null
+        val version = local?.versionName ?: runCatching { pm.getPackageArchiveInfo(application.sourceDir,0)?.versionName }.getOrNull()
+        val files = (listOfNotNull(application.sourceDir)+application.splitSourceDirs.orEmpty()).distinct().map { java.io.File(it) }
+        val bytes = runCatching { files.takeIf { it.isNotEmpty() && it.all { file -> file.isFile && file.canRead() } }
+            ?.sumOf { it.length() } }.getOrNull()
+        InstalledAppDetails(version,runCatching { info.firstInstallTime }.getOrNull()?.takeIf { it>0 },
+            local?.lastUpdateTime?.takeIf { it>0 },bytes)
     }
 
     fun clearIcons() = icons.evictAll()

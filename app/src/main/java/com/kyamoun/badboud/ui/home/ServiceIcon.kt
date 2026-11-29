@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
@@ -59,6 +60,21 @@ internal fun ServiceIcon(services: AppServices, service: Service, style: IconSty
             Text(initial, style = MaterialTheme.typography.titleSmall, maxLines = 1,
                 color = if (style == IconStyle.MonogramOutline) ui.colors.textMuted else ui.colors.text)
         }
+    }
+}
+
+@Composable
+internal fun SmallServiceTile(
+    services: AppServices, service: Service, style: IconStyle, modifier: Modifier,
+    quality: @Composable () -> Unit,
+) {
+    Column(modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(width = 48.dp, height = 40.dp), contentAlignment = Alignment.Center) {
+            ServiceIcon(services, service, style)
+            Box(Modifier.align(Alignment.TopEnd)) { quality() }
+        }
+        Text(service.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
     }
 }
 

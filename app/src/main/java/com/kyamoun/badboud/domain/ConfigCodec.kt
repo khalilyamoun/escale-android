@@ -21,7 +21,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 object ConfigCodec {
     const val CURRENT_SCHEMA = 2
     private val knownKeys = setOf("schemaVersion","vpn","groups","services","checks","appearance","automation",
-        "security","launcher","pinnedApps","privacy","connectionQuality")
+        "security","launcher","pinnedApps","privacy","connectionQuality","dockOrder")
     val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -90,6 +90,7 @@ object ConfigCodec {
         config.services.forEach {
             require(it.name.isNotBlank()) { "Service name is required" }
             require(WebUrl.isValid(it.url)) { "Invalid service URL: ${it.url}" }
+            require(it.probeCertificate?.matches(it.url) != false) { "Invalid probe certificate pin" }
             require(it.iconUrl.isNullOrBlank() || WebUrl.isValid(it.iconUrl)) { "Invalid icon URL" }
             require(it.groupId == null || config.groups.any { group -> group.id == it.groupId }) { "Unknown service group" }
             require(it.checkId == null || config.checks.any { check -> check.id == it.checkId }) { "Unknown linked health check" }

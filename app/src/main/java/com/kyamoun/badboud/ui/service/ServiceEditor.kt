@@ -35,6 +35,7 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
     var newGroup by rememberSaveable { mutableStateOf("") }
     var needsVpn by rememberSaveable { mutableStateOf(original?.needsVpn ?: true) }
     var probeEnabled by rememberSaveable { mutableStateOf(original?.probeEnabled ?: true) }
+    var notes by rememberSaveable { mutableStateOf(original?.notes.orEmpty()) }
     var checkId by rememberSaveable { mutableStateOf(original?.checkId) }
     var appPackage by rememberSaveable { mutableStateOf(original?.appPackage.orEmpty()) }
     var iconUrl by rememberSaveable { mutableStateOf(original?.iconUrl.orEmpty()) }
@@ -88,20 +89,27 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                     else config.groups.find { it.id == id }?.name ?: stringResource(R.string.none) }, { groupId = it })
             if (groupId == newGroupId) OutlinedTextField(newGroup, { newGroup = it },
                 label = { Text(stringResource(R.string.new_group)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            ToggleRow(stringResource(R.string.needs_vpn), needsVpn, { needsVpn = it })
-            ToggleRow(stringResource(R.string.q_measure), probeEnabled, { probeEnabled = it })
+            ToggleRow(stringResource(R.string.needs_vpn), needsVpn, { needsVpn = it },
+                detail = stringResource(R.string.help_service_vpn))
+            ToggleRow(stringResource(R.string.q_measure), probeEnabled, { probeEnabled = it },
+                detail = stringResource(R.string.help_service_probe))
             ChoiceField(stringResource(R.string.health_check), listOf<String?>(null) + config.checks.map { it.id },
                 checkId, { id -> config.checks.find { it.id == id }?.name ?: stringResource(R.string.none) },
-                { checkId = it })
+                { checkId = it }, detail = stringResource(R.string.help_linked_check))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(appPackage, { appPackage = it }, label = { Text(stringResource(R.string.android_package)) },
+                supportingText = { SettingDescription(stringResource(R.string.help_service_package)) },
                 singleLine = true, modifier = Modifier.weight(1f))
             TextAction(onClick = { picker = true }) { Text(stringResource(R.string.choose)) }
         }
         OutlinedTextField(iconUrl, { iconUrl = it }, label = { Text(stringResource(R.string.icon_url)) },
+            supportingText = { SettingDescription(stringResource(R.string.help_service_icon)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true,
             isError = iconUrl.isNotBlank() && !validWebUrl(iconUrl), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.service_notes)) },
+            supportingText = { SettingDescription(stringResource(R.string.notes_hint)) }, minLines = 2, maxLines = 4,
+            modifier = Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (onDelete != null) TextAction(onClick = onDelete) {
                 Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
@@ -113,7 +121,8 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                     val group = if (groupId == newGroupId) config.groups.firstOrNull { it.name.equals(newGroup.trim(), true) }
                         ?: Group(newGroupId, newGroup.trim()) else null
                     onSave(Service(draftId, name.trim(), url.trim(), group?.id ?: groupId,
-                        iconUrl.trim().ifBlank { null }, appPackage.trim().ifBlank { null }, checkId, needsVpn, probeEnabled), group)
+                        iconUrl.trim().ifBlank { null }, appPackage.trim().ifBlank { null }, checkId, needsVpn, probeEnabled,
+                        notes = notes.trim(), probeCertificate = original?.probeCertificate?.takeIf { it.matches(url.trim()) }), group)
                 }) { Text(stringResource(R.string.save)) }
         }
     }

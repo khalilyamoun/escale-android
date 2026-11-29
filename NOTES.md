@@ -19,17 +19,19 @@ Biometric is the sole new direct dependency. A Gradle constraint keeps its trans
 
 Android 11 and later use strong biometrics or the device credential. The Android 8–10 path uses Biometric 1.1.0’s non-crypto weak biometric default and its legacy credential fallback. A credential must be configured to enable the lock. If it is removed after enrollment, set a device credential again to unlock Badboud.
 
+Rotate during a backup restore that would enable the lock. The system prompt survives rotation. If rotation replaced the import preview, Badboud asks you to choose Replace all again so the approval applies to the current preview.
+
 ## Unslop pass
 
 | Screen | Changes |
 | --- | --- |
-| Setup | The first step uses the launcher mark and a provider test. Import choices share one alignment. The appearance preview uses Home’s service rows. A single footer carries navigation. |
+| Setup | Each step opens with one sentence. The automation step shows a sample overnight schedule. The first step uses the launcher mark and a provider test. The appearance preview uses Home’s service rows. |
 | Home | Names, endpoints and group totals align on ruled rows. Geist Mono carries hosts and counts. A single provider control changes with VPN state, with the timer next to it. Pull to refresh and the overflow menu share the same refresh action. |
 | Add or edit service | URL and name lead, with an icon preview. A new-group field appears on selection. Manual names survive late metadata responses. |
 | Health | Status, endpoint, latency and change time use consistent positions. Short labels and restrained status colors keep failed checks easy to find. |
 | VPN and automation | Provider tests, timers and schedules have distinct controls. Weekdays follow the active locale. Log entries show trigger, result, time and latency. |
-| Settings and Flame | Field/value rows replace outlined choice buttons. Security holds the lock controls. Backup actions share one column. Flame uses a selectable service list and clears results when the source changes. |
-| Lock | A centered cobalt mark and one Unlock button sit on a plain background. The dashboard leaves the composition while locked. |
+| Settings and Flame | Settings that need explanation have up to two lines of muted text below the label. Field/value rows keep the control and its description together. Backup actions share one column. Flame uses a selectable service list. |
+| Lock | A focused lock screen presents the system prompt once. Its mark and manual Unlock button remain after dismissal. The public launcher offers Services, Apps and phone access. |
 
 Graphite retains the original cobalt accent. The screen work follows *Unslop* by Damir Sokolovsky (CC BY 4.0).
 
@@ -51,9 +53,9 @@ Register, concept A, stacks two mirrored `bd` pairs on a 16-unit grid. The foreg
 - Merge preserves current single-value settings and order. A colliding group/check/service ID receives a fresh ID and its imported references follow. Checks beyond the ten-check limit are skipped and affected imported services have no linked check. Backup does not transfer launcher role, usage access or biometric enrollment. Profile serials refer to the originating device, so a restored pin can be unavailable on another device.
 - The event and probe journals live in Android’s private no-backup directory. Clearing usage history also advances the external-event cursor, so previous events stay cleared.
 - The probe route uses Android’s default network for this UID. Split-tunnel policy can route individual destinations differently. The resolved address is a DNS answer for the probed hostname. Android’s HTTP API does not expose the selected peer address. Android usage events also do not provide past route context. Badboud leaves those event fields unknown.
-- The quality thresholds deliberately use an OR for the Bad tier. A slow endpoint with little packet loss can stay Bad. The two-failure override takes priority. An HTTP 503 can be reachable while its linked health check is down.
+- The quality thresholds deliberately use an OR for the Bad tier. A slow endpoint with little packet loss can stay Bad. A failed latest probe immediately takes priority. An HTTP 503 can be reachable while its linked health check is down.
 
-## Offline checks for this pass
+## Offline checks for the theme and launcher pass
 
 The standalone Kotlin 2.4.21 compiler and JUnit 4.13.2 ran all 66 domain tests. These include
 schema migration, a full-field backup round trip, repeated merges, theme contrast, search and
@@ -82,5 +84,43 @@ in the API 33 adaptive-icon resources. Gradle and release shrinking await the ma
 - On a disposable debug install, corrupt the private config and cold-start the HOME alias. Verify the empty directory, usable drawer and archived original file.
 - Verify badged work apps, live installs/removals, cross-profile launch/app-info policies, system uninstall confirmation, transient system bars and wallpaper on a real launcher. Compare restored dock entries on a second device with different profile serials.
 - Open services from Home and suggestions and apps from the drawer, search and dock. Verify MRU cold start, above-dock exclusions, a block, usage-access denial/revocation and clear history. Export and inspect the JSON for preferences and the absence of events/probes. Try SAF and Share import, local lock enrollment, malformed backups, duplicate URLs/IDs and colliding theme names.
-- Drag across group headers in grid, list and compact layouts, including an empty group. Let a health refresh finish during a drag. Try edge scrolling, orientation change, Undo and TalkBack move actions. Repeat on the dock, checks and schedules. Reopen the process and verify order.
-- Probe a 200, 401, 503, HEAD-405, redirect chain, TLS failure, DNS failure and timeout. Test two consecutive misses, a successful recovery, expired/soon-expiring certificates and optional LAN permission. Cross-check threshold edits, VPN changes and the work performed while locked, screen-off or outside Home.
+- Drag across group headers in grid, list and compact layouts, including an empty group. Let a health refresh finish during a drag. Try edge scrolling, orientation change, Undo and TalkBack move actions. Try a tap, a short swipe, a still long press and a hold followed by movement on the same tile. Repeat on the mixed service/app dock, checks and schedules. Reopen the process and verify order. Import an older app-only dock, pin a service between two profile apps, then export and restore it.
+- Probe a 200, 401, 503, HEAD-405, redirect chain, TLS failure, DNS failure and timeout. Test a first failure, a successful recovery, expired/soon-expiring certificates and optional LAN permission. Compare the fingerprint of a private certificate before pinning, rotate the certificate, then verify the pin rejects the replacement. Test a hostname mismatch and redirects across ports. Watch the debug event log for probe failures. Cross-check threshold edits, VPN changes and the work performed while locked, screen-off or outside Home.
+
+## Extra features
+
+| Addition | Why it fits |
+| --- | --- |
+| Home service search | Finds a service by name, hostname or group when its tile is off-screen. |
+| Keyboard shortcuts | Ctrl+K, Ctrl+N and Ctrl+R keep search, creation and refresh accessible from a tablet keyboard. Enter opens the first search match. |
+| Connect before opening | An optional VPN setting waits for Android to observe the connection before opening a VPN-only service. A pending open can be cancelled. |
+| Service notes | Keeps a rack location or maintenance hint with its service. Notes travel in the regular JSON backup, so credentials belong in a password manager. |
+| Share status | Sends a brief network, VPN and check-count summary through the system chooser without including endpoints or notes. |
+| Duplicate service | Starts a draft from an existing entry. A new ID and an empty certificate pin let the copy acquire its own trust and history. |
+
+## Phone feedback checks
+
+- Cold-start the locked dashboard, cover it with the notification shade, then return focus. Expect one prompt. Try Back, the negative button, manual Unlock, temporary and permanent lockout, and rotation in both the biometric and credential prompts. Repeat after screen-off across each timeout. Home, Apps, dialer and emergency access should stay usable from the public launcher.
+- Add a LAN HTTP service with no health check. Compare its first successful probe, first failed probe and subsequent recovery. For a private HTTPS endpoint verify the certificate fingerprint independently, confirm it, then test renewal and a hostname mismatch. On Android 17+, exercise both local-network permission outcomes.
+- Hold, release and drag in grid, list and compact views with grouping on and off. Drop into an empty group, across adjacent headers and at the end of the list. Finish a drag during probe refresh, rotate mid-drag, then compare the saved order after reopening. Repeat with the Move menu and TalkBack.
+- Exercise the service sheet with large text, long URLs, a disabled probe and a linked failing check. Confirm pinning, removal and Undo retain the service’s position and dock pin. Try the real provider’s permission and guided connection screens before an open, and cancel an open before the VPN connects.
+- Compare drawer details for personal and work-profile apps. Size covers the readable base and split APK files. Android can withhold another profile’s update date or APK metadata. Check locked drawer privacy, search from a hardware keyboard and the text passed to the status sharesheet.
+
+For VPN-before-open, rotate during WireGuard’s tunnel-permission dialog and during a provider
+response. Try a guided provider with notifications denied, then return to the unlocked dashboard.
+One connection request and one service launch should be enough.
+
+## Phone feedback verification
+
+AAPT2 linked the application resources for SDK 37.2. The standalone Kotlin 2.4.21 compiler
+compiled the application against all 58 resolved release artifacts. All 82 JVM tests passed,
+including lock gating, quality after the first failure, certificate pin scope, mixed dock
+backup and undo, search, open counts and VPN-before-open selection. Ten in-memory HTTP/HTTPS
+cases covered redirects, HEAD fallback, error responses and TLS pin isolation. These checks
+ran offline. The maintainer’s Gradle/R8 build and the device checks above cover packaging
+and Android runtime behavior.
+
+Standalone release lint with the AndroidX rules reported **0 errors and 15 warnings**. Two
+warnings flag the requested LAN cleartext policy and the probe-only X.509 trust manager.
+The pin tests check rejection during fingerprint inspection, exact certificate and origin
+matching, and replacement detection. Device checks still cover Android’s hostname verifier.

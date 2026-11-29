@@ -20,6 +20,7 @@ import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.VpnAction
 import com.kyamoun.badboud.domain.VpnSchedule
 import com.kyamoun.badboud.ui.components.ActionRow
+import com.kyamoun.badboud.ui.components.SettingDescription
 import com.kyamoun.badboud.ui.components.OrderedRows
 import com.kyamoun.badboud.ui.components.ChoiceField
 import java.time.DayOfWeek
@@ -28,7 +29,8 @@ import java.time.format.TextStyle
 import java.util.UUID
 
 @Composable
-internal fun ScheduleList(schedules: List<VpnSchedule>, onReorder: (String, Int) -> Unit, onChange: ((List<VpnSchedule>) -> List<VpnSchedule>) -> Unit) {
+internal fun ScheduleList(schedules: List<VpnSchedule>, showExample: Boolean, onReorder: (String, Int) -> Unit,
+                          onChange: ((List<VpnSchedule>) -> List<VpnSchedule>) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = schedules.firstOrNull { it.id == editingId }
@@ -40,6 +42,8 @@ internal fun ScheduleList(schedules: List<VpnSchedule>, onReorder: (String, Int)
             Text(stringResource(if (ordering) R.string.done else R.string.edit))
         }
     }
+    SettingDescription(stringResource(R.string.help_schedule))
+    if (showExample) SettingDescription(stringResource(R.string.help_schedule_example))
     OrderedRows(schedules, VpnSchedule::id, VpnSchedule::time, ordering, { ordering = it },
         { editingId = it.id }, onReorder, Modifier.fillMaxWidth().heightIn(max = 360.dp)) { schedule ->
         Row(Modifier.fillMaxWidth(),verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

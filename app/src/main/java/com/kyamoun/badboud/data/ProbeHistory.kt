@@ -1,6 +1,7 @@
 package com.kyamoun.badboud.data
 
 import android.content.Context
+import com.kyamoun.badboud.BuildConfig
 import com.kyamoun.badboud.domain.*
 import java.io.File
 import kotlinx.coroutines.*
@@ -14,9 +15,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 
-@Serializable data class ProbeSeries(val url: String, val samples: List<Probe>, val changedAt: Long, val level: QualityLevel? = null)
+@Serializable data class ProbeSeries(
+    val url: String, val samples: List<Probe>, val changedAt: Long, val level: QualityLevel? = null,
+    val configuredPin: ProbeCertificate? = null,
+)
 
-class ProbeHistory(context: Context, private val configStore: ConfigStore) {
+class ProbeHistory(context: Context, private val configStore: ConfigStore, private val stateStore: StateStore) {
     private val disk = HistoryFile(File(context.noBackupFilesDir, "probes.json"), MapSerializer(String.serializer(), ProbeSeries.serializer()))
     private var loaded = false
     private val samples = MutableStateFlow(emptyMap<String,ProbeSeries>())
@@ -25,37 +29,51 @@ class ProbeHistory(context: Context, private val configStore: ConfigStore) {
     private val parallel = Semaphore(4)
     private val batchLock = Mutex()
     private val guard = Mutex()
-    private val pending = mutableSetOf<String>()
+    private val slots = Array(64) { Mutex() }
 
     suspend fun refresh(ids: Set<String>? = null) = withContext(Dispatchers.IO) {
         val config = configStore.config.value
         if (!config.connectionQuality.enabled) return@withContext
-        guard.withLock {
+        val initial = guard.withLock {
             if (!loaded) {
                 samples.value = disk.read(emptyMap())
                 loaded = true
             }
+            samples.value
         }
         val entries = config.services.filter { it.probeEnabled && (ids == null || it.id in ids) }
+        val debugEvents = if (BuildConfig.DEBUG) ArrayDeque<AutomationEvent>() else null
         try {
             coroutineScope {
-                entries.forEach { service -> launch {
-                    if (!guard.withLock { pending.add(service.id) }) return@launch
-                    try {
-                        val probe = parallel.withPermit { prober.probe(service.url) }
-                        guard.withLock {
+                for (service in entries) launch {
+                    // A new Home waits for the previous attempt. If it was cancelled on stop,
+                    // probe immediately; only an actual result can satisfy a duplicate refresh.
+                    val slot = slots[(service.id.hashCode() and Int.MAX_VALUE) % slots.size]
+                    slot.withLock {
+                        val prior = samples.value[service.id]
+                        if (prior !== initial[service.id] && prior?.url == service.url &&
+                            prior.configuredPin == service.probeCertificate) return@withLock
+                        val probe = parallel.withPermit { prober.probe(service.url,service.probeCertificate) }
+                        guard.withLock publish@{
                             val latest = configStore.config.value
-                            if (latest.connectionQuality.enabled && latest.services.any { it.id == service.id && it.url == service.url && it.probeEnabled }) {
-                                val old = samples.value[service.id]?.takeIf { it.url == service.url }
-                                val updated = (old?.samples.orEmpty() + probe).takeLast(50)
-                                val level = qualitySummary(updated,latest.connectionQuality).level
-                                val previous = old?.level ?: old?.let { qualitySummary(it.samples,latest.connectionQuality).level }
-                                val changed = if (old != null && previous == level) old.changedAt else probe.time
-                                samples.value += service.id to ProbeSeries(service.url, updated, changed, level)
+                            if (!latest.connectionQuality.enabled || latest.services.none {
+                                    it.id == service.id && it.url == service.url && it.probeEnabled &&
+                                        it.probeCertificate == service.probeCertificate
+                                }) return@publish
+                            val old = samples.value[service.id]?.takeIf { it.url == service.url }
+                            val updated = (old?.samples.orEmpty() + probe).takeLast(50)
+                            val level = qualitySummary(updated,latest.connectionQuality).level
+                            val previous = old?.level ?: old?.let { qualitySummary(it.samples,latest.connectionQuality).level }
+                            val changed = if (old != null && previous == level) old.changedAt else probe.time
+                            samples.value += service.id to ProbeSeries(service.url,updated,changed,level,service.probeCertificate)
+                            if (debugEvents != null && probe.error != null) {
+                                if (debugEvents.size == 50) debugEvents.removeFirst()
+                                debugEvents.addLast(AutomationEvent(probe.time,"Service probe",
+                                    probeOrigin(service.url).orEmpty(),probe.error.name))
                             }
                         }
-                    } finally { withContext(NonCancellable) { guard.withLock { pending.remove(service.id) } } }
-                } }
+                    }
+                }
             }
         } finally {
             withContext(NonCancellable) {
@@ -67,6 +85,13 @@ class ProbeHistory(context: Context, private val configStore: ConfigStore) {
                         samples.value
                     }
                     try { disk.write(snapshot) } catch (_: java.io.IOException) { /* Memory samples remain available. */ }
+                    if (!debugEvents.isNullOrEmpty()) {
+                        // One debug log write per batch, away from the probe worker slots.
+                        try {
+                            stateStore.update { state -> state.copy(logs =
+                                (debugEvents + state.logs).sortedByDescending { it.time }.take(50)) }
+                        } catch (_: IllegalStateException) { /* Storage unavailable. */ }
+                    }
                 }
             }
         }

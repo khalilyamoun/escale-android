@@ -25,4 +25,23 @@ class AppLockTest {
             assertTrue(requiresUnlock(lock, true, 17, 0))
         }
     }
+
+    @Test fun promptWaitsForAResumedFocusedLockedActivity() {
+        assertTrue(shouldAutoPromptNow(true,true,true,false,false,false,false))
+        assertFalse(shouldAutoPromptNow(false,true,true,false,false,false,false))
+        assertFalse(shouldAutoPromptNow(true,false,true,false,false,false,false))
+        assertFalse(shouldAutoPromptNow(true,true,false,false,false,false,false))
+    }
+
+    @Test fun cancelledAndOutstandingPromptsCannotStartAnAutomaticRetry() {
+        assertFalse(shouldAutoPromptNow(true,true,true,true,false,false,true))
+        assertFalse(shouldAutoPromptNow(true,true,true,false,true,false,true))
+    }
+
+    @Test fun launcherPromptsOnlyForAProtectedDestination() {
+        assertFalse(shouldAutoPromptNow(true,true,true,false,false,true,false))
+        assertTrue(shouldAutoPromptNow(true,true,true,false,false,true,true))
+        assertFalse(shouldAutoPromptNow(false,true,true,false,false,true,true))
+        assertFalse(shouldAutoPromptNow(true,true,true,false,true,true,true))
+    }
 }

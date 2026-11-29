@@ -7,8 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Text
-import com.kyamoun.badboud.ui.theme.TextAction
+import com.kyamoun.badboud.ui.components.ActionRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,9 +37,9 @@ fun LocalNetworkAccess(onGranted: () -> Unit = {}) {
         allowed = granted()
         onPauseOrDispose {}
     }
-    if (!allowed) TextAction(onClick = {
+    if (!allowed) ActionRow(stringResource(R.string.allow_local_network), stringResource(R.string.help_lan_access)) {
         if (denied) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             "package:${context.packageName}".toUri()))
         else request.launch(permission)
-    }) { Text(stringResource(R.string.allow_local_network)) }
+    }
 }

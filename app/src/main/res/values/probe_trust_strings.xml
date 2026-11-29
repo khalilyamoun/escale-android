@@ -1,0 +1,13 @@
+<resources>
+    <string name="q_certificate_untrusted">TLS: certificate not trusted</string>
+    <string name="q_certificate_changed">TLS: pinned certificate changed</string>
+    <string name="q_certificate_dates">TLS: certificate outside its validity dates</string>
+    <string name="q_certificate_hostname">TLS: certificate does not match the host</string>
+    <string name="q_trust_leaf">Trust this certificate</string>
+    <string name="q_replace_leaf">Trust replacement certificate</string>
+    <string name="q_forget_leaf">Remove certificate pin</string>
+    <string name="q_trust_leaf_question">Trust this certificate for probes?</string>
+    <string name="q_previous_fingerprint">Previous SHA-256</string>
+    <string name="q_new_fingerprint">Presented SHA-256</string>
+    <string name="q_pin_scope">Compare this fingerprint with the one on your server. Trust applies to this service’s probes on this host and port.</string>
+</resources>

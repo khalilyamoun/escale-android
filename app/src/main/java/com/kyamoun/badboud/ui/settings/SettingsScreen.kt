@@ -27,17 +27,20 @@ fun SettingsScreen(config: Config, version: String, onAppearance: ((Appearance) 
         Section(stringResource(R.string.appearance)) {
             ActionRow(stringResource(R.string.theme), onAppearanceEditor)
             ToggleRow(stringResource(R.string.show_groups), config.appearance.showGroups,
-                { show -> onAppearance { it.copy(showGroups = show) } })
+                { show -> onAppearance { it.copy(showGroups = show) } }, stringResource(R.string.help_show_groups))
         }
         HorizontalDivider()
-        Section(stringResource(R.string.groups)) { GroupManager(config.groups, onGroups, onGroupReorder, onGroupUndo) }
+        Section(stringResource(R.string.groups)) {
+            SettingDescription(stringResource(R.string.help_manage_groups))
+            GroupManager(config.groups, onGroups, onGroupReorder, onGroupUndo)
+        }
         HorizontalDivider()
         Section(stringResource(R.string.security_section)) {
             ToggleRow(stringResource(R.string.app_lock_label), lockEnabled, onLockChange,
-                detail = if (deviceSecure) null else stringResource(R.string.secure_screen_required), enabled = deviceSecure)
+                detail = stringResource(if (deviceSecure) R.string.help_lock else R.string.secure_screen_required), enabled = deviceSecure)
             if (lockEnabled) ChoiceField(stringResource(R.string.lock_after_label), listOf(0,1,5,15), lockAfterMinutes,
                 { if (it == 0) stringResource(R.string.lock_immediately) else stringResource(R.string.timer_minutes, it) },
-                onLockDelayChange)
+                onLockDelayChange, detail = stringResource(R.string.help_lock_delay))
             LocalNetworkAccess()
         }
         HorizontalDivider()
@@ -47,10 +50,9 @@ fun SettingsScreen(config: Config, version: String, onAppearance: ((Appearance) 
                 Box(Modifier.weight(1f)) { ActionRow(stringResource(R.string.export_json), onExport) }
                 TextAction(onClick = onShare) { Text(stringResource(R.string.theme_share_config)) }
             }
-            Text(stringResource(R.string.theme_history_local), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ActionRow(stringResource(R.string.import_json), onImport)
-            ActionRow(stringResource(R.string.import_flame), onFlame)
+            SettingDescription(stringResource(R.string.theme_history_local))
+            ActionRow(stringResource(R.string.import_json), stringResource(R.string.help_import_config), onImport)
+            ActionRow(stringResource(R.string.import_flame), stringResource(R.string.help_import_flame), onFlame)
         }
         HorizontalDivider()
         Section(stringResource(R.string.about)) {

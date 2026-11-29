@@ -2,7 +2,10 @@ package com.kyamoun.badboud.ui.automation
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,80 +16,87 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
-import com.kyamoun.badboud.domain.VpnProviderId
+import com.kyamoun.badboud.ProcessAuthentication
 import com.kyamoun.badboud.vpn.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 internal class VpnActions(val busy: Boolean, val toggle: (Boolean) -> Unit, val timer: (Int) -> Unit)
 
 @Composable
-internal fun vpnActions(services: AppServices, report: (String) -> Unit): VpnActions {
-    val scope = rememberCoroutineScope()
+internal fun vpnActions(services: AppServices, report: (String) -> Unit, onFailure: ()->Unit = {}): VpnActions {
     val resources = LocalResources.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var busy by remember { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    val requests: ForegroundVpnRequests = viewModel()
+    val step = requests.step
     var pendingTimer by rememberSaveable { mutableStateOf<Int?>(null) }
-    fun showVpnResult(result: VpnResult) {
-        when(result) {
-            VpnResult.Sent -> report(resources.getString(R.string.vpn_action_complete))
-            is VpnResult.Failed -> report(result.reason)
-            is VpnResult.NeedsUser -> {
-                if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                    services.notifications.guided(result)
-                    return
+    val registry = checkNotNull(LocalActivityResultRegistryOwner.current).activityResultRegistry
+    var permission by remember(registry) { mutableStateOf<ActivityResultLauncher<String>?>(null) }
+    DisposableEffect(registry, lifecycleOwner, requests) {
+        // A fixed registry key survives both rotation and the dashboard leaving composition for the lock screen.
+        val launcher = registry.register("badboud.vpn.control_tunnels", ActivityResultContracts.RequestPermission()) {
+            requests.permissionReturned(services)
+        }
+        permission = launcher
+        val lifecycle = lifecycleOwner.lifecycle
+        fun background() = requests.allowBackgroundNotification(
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && activity?.isChangingConfigurations != true)
+        val observer = LifecycleEventObserver { _, _ -> background() }
+        lifecycle.addObserver(observer)
+        background()
+        onDispose {
+            lifecycle.removeObserver(observer)
+            launcher.unregister()
+            permission = null
+            requests.allowBackgroundNotification(activity?.isChangingConfigurations != true)
+        }
+    }
+    val latestReport by rememberUpdatedState(report)
+    val failed by rememberUpdatedState(onFailure)
+    val config by services.configStore.config.collectAsStateWithLifecycle()
+    val allowed = !config.security.enabled || ProcessAuthentication.authenticated
+    LaunchedEffect(step, permission, lifecycleOwner, allowed) {
+        if (!allowed) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (services.configStore.config.value.security.enabled && !ProcessAuthentication.authenticated) return@repeatOnLifecycle
+            when (step) {
+                is ForegroundVpnRequests.Step.TunnelPermission -> {
+                    val launcher = permission
+                    if (launcher != null && requests.markPermissionLaunched(step)) {
+                        try { launcher.launch(CONTROL_TUNNELS) }
+                        catch (_: RuntimeException) { requests.permissionReturned(services) }
+                    }
                 }
-                report(result.message)
-                runCatching { context.startActivity(result.intent) }.onFailure {
-                    runCatching { context.startActivity(guidedIntent(context,services.vpnRegistry.selected().packageName)) }
-                        .onFailure { failure -> report(failure.message ?: resources.getString(R.string.cannot_open_app)) }
+                is ForegroundVpnRequests.Step.Finished -> if (requests.consume(step)) {
+                    when (val result = step.result) {
+                        VpnResult.Sent -> latestReport(resources.getString(R.string.vpn_action_complete))
+                        is VpnResult.Failed -> { failed(); latestReport(result.reason) }
+                        is VpnResult.NeedsUser -> {
+                            latestReport(result.message)
+                            runCatching { context.startActivity(result.intent) }.onFailure {
+                                runCatching { context.startActivity(guidedIntent(context,services.vpnRegistry.selected().packageName)) }
+                                    .onFailure { failure ->
+                                        failed()
+                                        latestReport(failure.message ?: resources.getString(R.string.cannot_open_app))
+                                    }
+                            }
+                        }
+                    }
                 }
+                else -> Unit
             }
         }
     }
-    var requestedVpn by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    var requestedMinutes by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    fun sendVpn(on: Boolean, minutes: Int?) {
-        busy = true
-        scope.launch {
-            try {
-                val result = if (minutes == null) services.automation.setVpn(on, "Manual", foreground = true)
-                    else services.automation.quickTimer(minutes, foreground = true)
-                showVpnResult(result)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                report(failure.message ?: resources.getString(R.string.vpn_action_failed))
-            } finally {
-                busy = false
-            }
-        }
-    }
-    val tunnelPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        requestedVpn?.let { sendVpn(it, requestedMinutes) }
-        requestedVpn = null
-        requestedMinutes = null
-    }
-    fun requestVpn(on: Boolean, minutes: Int? = null) {
-        if (busy || requestedVpn != null) return
-        busy = true
-        scope.launch {
-            services.configStore.awaitWrites()
-            if (services.configStore.config.value.vpn.provider == VpnProviderId.WireGuard && needsTunnelPermission(context)) {
-                requestedVpn = on
-                requestedMinutes = minutes
-                busy = false
-                tunnelPermission.launch(CONTROL_TUNNELS)
-            } else sendVpn(on, minutes)
-        }
-    }
-    fun vpn(on: Boolean) = requestVpn(on)
-    fun runTimer(minutes: Int) = requestVpn(true, minutes)
+    fun vpn(on: Boolean) = requests.request(services, ForegroundVpnRequests.Command(on, null))
+    fun runTimer(minutes: Int) = requests.request(services, ForegroundVpnRequests.Command(true, minutes))
     val timerPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         pendingTimer?.let(::runTimer); pendingTimer = null
     }
@@ -104,5 +114,5 @@ internal fun vpnActions(services: AppServices, report: (String) -> Unit): VpnAct
         dismissButton = { TextAction(onClick = { pendingTimer?.let(::runTimer); pendingTimer = null }) {
             Text(stringResource(R.string.start_timer))
         } })
-    return VpnActions(busy || requestedVpn != null, ::vpn, ::timer)
+    return VpnActions(step != ForegroundVpnRequests.Step.Idle, ::vpn, ::timer)
 }

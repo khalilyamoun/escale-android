@@ -29,7 +29,7 @@
     <string name="delete">Delete</string>
     <string name="delete_service">Delete %1$s?</string>
     <string name="device_traffic">Count device traffic</string>
-    <string name="device_traffic_detail">Android reports device totals only</string>
+    <string name="device_traffic_detail">Android counts traffic from all apps together when checking for idle time.</string>
     <string name="disconnect">Disconnect</string>
     <string name="done">Done</string>
     <string name="down">Down</string>

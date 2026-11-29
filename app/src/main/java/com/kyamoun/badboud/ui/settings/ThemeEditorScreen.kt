@@ -69,8 +69,11 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
                         if (!stickyPreview) HomePreview(services, preview, directory)
                         ThemeChoice(appearance, onAppearance)
                         if (!custom) {
-                            Button(onClick = ::duplicate, shape = MaterialTheme.shapes.small) {
-                                Text(stringResource(R.string.theme_customize))
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Button(onClick = ::duplicate, shape = MaterialTheme.shapes.small) {
+                                    Text(stringResource(R.string.theme_customize))
+                                }
+                                SettingDescription(stringResource(R.string.help_custom_theme))
                             }
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -79,7 +82,8 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
                             }
                             HorizontalDivider()
                             Section(stringResource(R.string.theme_palette)) {
-                                ToggleRow(stringResource(R.string.theme_dark), theme.isDark, { value -> edit { it.copy(isDark = value) } })
+                                ToggleRow(stringResource(R.string.theme_dark), theme.isDark, { value -> edit { it.copy(isDark = value) } },
+                                    detail = stringResource(R.string.help_theme_dark))
                                 ThemeColorEditor(theme) { role, hex -> edit { it.copy(colors = role.set(it.colors, hex)) } }
                             }
                             HorizontalDivider()
@@ -104,7 +108,7 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
                                 edit { it.copy(suggestions = transform(it.suggestions)) }
                             }
                             HorizontalDivider()
-                            ActionRow(stringResource(R.string.theme_reset)) {
+                            ActionRow(stringResource(R.string.theme_reset), stringResource(R.string.help_theme_reset)) {
                                 onAppearance { it.select(theme.baseThemeId ?: "graphite") }
                             }
                             ActionRow(stringResource(R.string.delete)) { deleting = true }
@@ -134,7 +138,7 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
 private fun ThemeTypeFields(theme: Theme, edit: ((Theme) -> Theme) -> Unit) {
     ChoiceField(stringResource(R.string.theme_density), ThemeDensity.entries, theme.density, {
         stringResource(if (it == ThemeDensity.Compact) R.string.compact else R.string.theme_comfortable)
-    }, { value -> edit { it.copy(density = value) } })
+    }, { value -> edit { it.copy(density = value) } }, detail = stringResource(R.string.help_density))
     IconStyleField(theme.iconStyle) { value -> edit { it.copy(iconStyle = value) } }
     ChoiceField(stringResource(R.string.theme_shape), IconShape.entries, theme.iconShape, { stringResource(when (it) {
         IconShape.Square -> R.string.theme_square
@@ -156,7 +160,8 @@ private fun SuggestionsEditor(settings: SuggestionLayout, edit: ((SuggestionLayo
             SuggestionPosition.Off -> R.string.theme_suggest_off
             SuggestionPosition.Top -> R.string.theme_suggest_top
             SuggestionPosition.AboveDock -> R.string.theme_suggest_dock
-        }) }, { value -> edit { it.copy(position = value) } })
+        }) }, { value -> edit { it.copy(position = value) } }, detail = stringResource(
+            if (settings.position == SuggestionPosition.AboveDock) R.string.help_suggestions_dock else R.string.help_suggestions))
         if (settings.position != SuggestionPosition.Off) {
             ChoiceField(stringResource(R.string.theme_suggestion_count), (3..6).toList(), settings.count,
                 { it.toString() }, { value -> edit { it.copy(count = value) } })

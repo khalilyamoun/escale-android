@@ -12,19 +12,20 @@ class WholeBackupTest {
         suggestions=SuggestionLayout(SuggestionPosition.AboveDock,6,false))
     private val pin = PinnedApp("a.b","a.b.Main",12)
     private val config = Config(
-        vpn=VpnConfig(true,VpnProviderId.WireGuard,"wg0","net.example"),
+        vpn=VpnConfig(true,VpnProviderId.WireGuard,"wg0","net.example",connectBeforeOpen=true),
         groups=listOf(Group("g","Storage")), services=listOf(Service("s","Files","https://lab/files","g",
-            "https://lab/icon","net.files","c",false,false)),checks=listOf(HealthCheck("c","NAS","https://lab",800,"any")),
+            "https://lab/icon","net.files","c",false,false,
+            probeCertificate=ProbeCertificate("https://lab","AB".repeat(32)),notes="Rack 2")),checks=listOf(HealthCheck("c","NAS","https://lab",800,"any")),
         appearance=Appearance(theme.id,listOf(theme),false,Layout.Compact,5,IconStyle.MonogramOutline),
         automation=Automation(listOf(VpnSchedule("cron",VpnAction.Off,"04:22",setOf(DayOfWeek.SUNDAY),false)),
             IdleOff(true,43,IdleMode.Hard,true),false), security=AppLock(true,15),
-        launcher=LauncherOptions(true,true,true),pinnedApps=listOf(pin),privacy=UsagePreferences(true,setOf("Service:s","App:${pin.id}")),
+        launcher=LauncherOptions(true,true,true),pinnedApps=listOf(pin),dockOrder=listOf("Service:s","App:${pin.id}"),privacy=UsagePreferences(true,setOf("Service:s","App:${pin.id}")),
         connectionQuality=QualitySettings(false,100,200,350,900,2,11,25,45))
 
     @Test fun completePortableConfigurationRoundTripsThroughStream() {
         val json = ConfigCodec.encode(config)
         assertEquals(config, ConfigCodec.decode(json.byteInputStream()))
-        for (field in listOf("selectedThemeId","customThemes","blocked","connectionQuality","pinnedApps","security"))
+        for (field in listOf("selectedThemeId","customThemes","blocked","connectionQuality","pinnedApps","security","notes","connectBeforeOpen","probeCertificate","dockOrder"))
             assertTrue(field in json)
         for (privateField in listOf("externalSince","certificateExpires","samples","events")) assertFalse(privateField in json)
     }

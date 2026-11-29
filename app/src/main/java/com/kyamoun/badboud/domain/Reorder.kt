@@ -85,3 +85,15 @@ data class ServicePosition(val id: String, val groupId: String?, val index: Int,
         }
     }
 }
+
+
+/** Rebase the position shown during a drag onto the latest list, preserving other items. */
+fun dropIndex(id: String, shown: List<String>, current: List<String>): Int? {
+    val index = shown.indexOf(id)
+    if (index < 0 || id !in current) return null
+    val rest = current.filterNot { it == id }
+    val after = shown.asSequence().drop(index + 1).firstOrNull { it in rest }
+    if (after != null) return rest.indexOf(after)
+    val before = shown.take(index).lastOrNull { it in rest }
+    return if (before == null) index.coerceAtMost(rest.size) else rest.indexOf(before) + 1
+}

@@ -1,8 +1,12 @@
 package com.kyamoun.badboud
 
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -20,10 +24,13 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -31,6 +38,7 @@ import com.kyamoun.badboud.domain.Appearance
 import com.kyamoun.badboud.domain.LauncherNavigation
 import com.kyamoun.badboud.domain.LauncherOptions
 import com.kyamoun.badboud.domain.launcherNavigation
+import com.kyamoun.badboud.domain.shouldAutoPromptNow
 import com.kyamoun.badboud.domain.sharedLink
 import com.kyamoun.badboud.ui.BadboudRoot
 import com.kyamoun.badboud.ui.LockScreen
@@ -49,6 +57,22 @@ open class MainActivity : FragmentActivity() {
     private var openAutomation by mutableStateOf(false)
     private var drawerOpen by mutableStateOf(false)
     private var homeGeneration by mutableIntStateOf(0)
+    private var protectedAreaRequested by mutableStateOf(false)
+    private var fragmentsResumed by mutableStateOf(false)
+    private var focused by mutableStateOf(false)
+    private var interactive by mutableStateOf(false)
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    rememberProtectedDestination()
+                    interactive = false
+                    ProcessAuthentication.away(services?.configStore?.config?.value?.security)
+                }
+                Intent.ACTION_SCREEN_ON -> readScreenState()
+            }
+        }
+    }
     private var appliedOptions: LauncherOptions? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,6 +81,7 @@ open class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         drawerOpen = savedInstanceState?.getBoolean(DRAWER_OPEN) == true
         homeGeneration = savedInstanceState?.getInt(HOME_GENERATION) ?: 0
+        protectedAreaRequested = savedInstanceState?.getBoolean(PROTECTED_AREA) == true
         session = ViewModelProvider(this)[LockSession::class.java]
         authenticator = LocalAuthenticator(this, session) { setLockEnabled(true) }
         consumeIntent(intent)
@@ -73,7 +98,7 @@ open class MainActivity : FragmentActivity() {
                             verticalArrangement = Arrangement.Center) {
                             Image(painterResource(R.drawable.ic_badboud), stringResource(R.string.app_name),
                                 Modifier.size(64.dp), colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary))
-                            if (homeHost) PublicLauncherActions { drawerOpen = true }
+                            if (homeHost) PublicLauncherActions(::openDrawer)
                         }
                     }
                 }
@@ -86,14 +111,22 @@ open class MainActivity : FragmentActivity() {
                         when {
                             drawerOpen && (!locked || homeHost) -> AppDrawer(ready, config.pinnedApps,
                                 allowPin = !locked, onClose = { drawerOpen = false })
-                            locked -> LockScreen(launcherActions = if (homeHost) {
-                                { PublicLauncherActions { drawerOpen = true } }
-                            } else null) { authenticator.authenticate(LockSession.Purpose.Unlock) }
+                            locked -> {
+                                val publicHome = homeHost && !protectedAreaRequested
+                                LockScreen(publicHome = publicHome, errorMessage = ProcessAuthentication.errorMessage,
+                                    launcherActions = if (homeHost) {
+                                        { PublicLauncherActions(::openDrawer) }
+                                    } else null) {
+                                    if (publicHome) protectedAreaRequested = true
+                                    else authenticator.authenticate(LockSession.Purpose.Unlock)
+                                }
+                                AutomaticUnlock()
+                            }
                             else -> screens.SaveableStateProvider("dashboard") {
                                 BadboudRoot(
                                     services = ready, sharedUrl = sharedUrl, initialVpnScreen = openAutomation,
                                     deviceSecure = deviceSecure, launcherMode = homeHost,
-                                    onOpenDrawer = { drawerOpen = true },
+                                    onOpenDrawer = ::openDrawer,
                                     requestAuthentication = { action -> authenticator.authenticate(LockSession.Purpose.Restore, action) },
                                     onLockChange = { enabled ->
                                         if (enabled) authenticator.authenticate(LockSession.Purpose.Enable) else setLockEnabled(false)
@@ -117,7 +150,7 @@ open class MainActivity : FragmentActivity() {
         }
         lifecycleScope.launch {
             val ready = awaitAppServices()
-            ProcessAuthentication.loaded(ready.configStore.config.value.security)
+            ProcessAuthentication.foreground(ready.configStore.config.value.security, interactive)
             services = ready
             ready.configStore.config.collect {
                 // Recents can capture an unlocked frame before onStop, even with a delayed lock.
@@ -125,6 +158,50 @@ open class MainActivity : FragmentActivity() {
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 if (homeHost && it.launcher != appliedOptions) applyLauncherWindow(it.launcher)
             }
+        }
+    }
+
+    private fun openDrawer() {
+        protectedAreaRequested = false
+        drawerOpen = true
+    }
+
+    private fun rememberProtectedDestination() {
+        if (homeHost && !drawerOpen && ProcessAuthentication.authenticated) protectedAreaRequested = true
+    }
+
+    private fun readScreenState() {
+        interactive = getSystemService(PowerManager::class.java).isInteractive
+        ProcessAuthentication.foreground(services?.configStore?.config?.value?.security, interactive)
+    }
+
+    private fun canAutoPrompt(locked: Boolean, hasFocus: Boolean): Boolean {
+        val phase = ProcessAuthentication.phase
+        // A terminal hardware error also consumes the one automatic attempt for this event.
+        return phase != ProcessAuthentication.Phase.Prompted && shouldAutoPromptNow(
+            locked = locked, resumed = fragmentsResumed && interactive, hasFocus = hasFocus,
+            promptInFlight = ProcessAuthentication.promptInFlight,
+            userCancelledThisLockEvent = phase == ProcessAuthentication.Phase.Cancelled,
+            launcherMode = homeHost, protectedAreaRequested = protectedAreaRequested && !drawerOpen,
+        )
+    }
+
+    @Composable
+    private fun AutomaticUnlock() {
+        if (canAutoPrompt(locked = true, hasFocus = focused)) DisposableEffect(Unit) {
+            val view = window.decorView
+            val request = Runnable {
+                // Focus, the displayed destination or the lock can change between layout and posting.
+                val locked = services?.configStore?.config?.value?.security?.enabled == true &&
+                    !ProcessAuthentication.authenticated
+                if (canAutoPrompt(locked, view.hasWindowFocus()) && !supportFragmentManager.isStateSaved &&
+                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    authenticator.authenticate(LockSession.Purpose.Unlock)
+                }
+            }
+            val frame = view.doOnPreDraw { it.post(request) }
+            view.postInvalidateOnAnimation()
+            onDispose { frame.removeListener(); view.removeCallbacks(request) }
         }
     }
 
@@ -160,8 +237,12 @@ open class MainActivity : FragmentActivity() {
     }
 
     override fun onStart() {
-        ProcessAuthentication.onStart(services?.configStore?.config?.value?.security)
+        interactive = getSystemService(PowerManager::class.java).isInteractive
+        ProcessAuthentication.onStart(services?.configStore?.config?.value?.security, interactive)
         super.onStart()
+        ContextCompat.registerReceiver(this, screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
         (application as BadboudApp).setForeground(true)
     }
 
@@ -170,13 +251,32 @@ open class MainActivity : FragmentActivity() {
         deviceSecure = getSystemService(KeyguardManager::class.java).isDeviceSecure
     }
 
+    override fun onResumeFragments() {
+        super.onResumeFragments()
+        readScreenState()
+        fragmentsResumed = true
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        focused = hasFocus
+    }
+
+    override fun onPause() {
+        rememberProtectedDestination()
+        fragmentsResumed = false
+        super.onPause()
+    }
+
     override fun onStop() {
+        unregisterReceiver(screenReceiver)
         ProcessAuthentication.onStop(services?.configStore?.config?.value?.security, isChangingConfigurations)
         (application as BadboudApp).setForeground(false)
         super.onStop()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(PROTECTED_AREA, protectedAreaRequested)
         outState.putBoolean(DRAWER_OPEN, drawerOpen)
         outState.putInt(HOME_GENERATION, homeGeneration)
         super.onSaveInstanceState(outState)
@@ -187,6 +287,7 @@ open class MainActivity : FragmentActivity() {
         setIntent(intent)
         val homeIntent = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
         if (launcherNavigation(homeIntent, homeHost, drawerOpen) == LauncherNavigation.ResetHome) {
+            protectedAreaRequested = false
             if (session.prompt != null) authenticator.cancel()
             drawerOpen = false
             sharedUrl = null
@@ -201,11 +302,15 @@ open class MainActivity : FragmentActivity() {
             val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
             sharedUrl = sharedLink(text)
         }
-        if (openAutomation || sharedUrl != null) drawerOpen = false
+        if (openAutomation || sharedUrl != null) {
+            protectedAreaRequested = true
+            drawerOpen = false
+        }
     }
 
     private companion object {
         const val QS_PREFERENCES = "android.service.quicksettings.action.QS_TILE_PREFERENCES"
+        const val PROTECTED_AREA = "launcher_protected_area"
         const val DRAWER_OPEN = "launcher_drawer_open"
         const val HOME_GENERATION = "home_navigation_generation"
     }

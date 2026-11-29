@@ -33,6 +33,7 @@ import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.DrawerApp
 import com.kyamoun.badboud.domain.PinnedApp
+import com.kyamoun.badboud.domain.setAppPinned
 import com.kyamoun.badboud.domain.searchApps
 import com.kyamoun.badboud.launcher.openDrawerApp
 import com.kyamoun.badboud.ui.components.LineGlyph
@@ -40,7 +41,7 @@ import com.kyamoun.badboud.ui.components.LineIcon
 import kotlinx.coroutines.launch
 
 @Composable
-private fun AppImage(services: AppServices, app: DrawerApp) {
+internal fun AppImage(services: AppServices, app: DrawerApp) {
     val density = LocalConfiguration.current.densityDpi
     val size = with(LocalDensity.current) { 40.dp.roundToPx() }
     val icon by produceState<android.graphics.Bitmap?>(null, app.id, app.iconRevision, size, density) {
@@ -112,30 +113,17 @@ internal fun AppDrawer(services: AppServices, pinned: List<PinnedApp>, allowPin:
             }
         }
         apps.firstOrNull { it.id == selected }?.let { app ->
-            AlertDialog(onDismissRequest = { selected = null }, title = { Text(app.label) },
-                text = {
-                    Column {
-                        TextAction(onClick = { selected = null; outcome(services.launcherApps.appInfo(app)) }) {
-                            Text(stringResource(R.string.launcher_app_info))
-                        }
-                        TextAction(onClick = { selected = null; outcome(services.launcherApps.uninstall(context, app)) }) {
-                            Text(stringResource(R.string.launcher_uninstall))
-                        }
-                        if (allowPin) {
-                            val remove = app.pin in pinned
-                            TextAction(onClick = {
-                                selected = null
-                                services.scope.launch {
-                                    runCatching { services.configStore.update { current ->
-                                        current.copy(pinnedApps = if (remove) current.pinnedApps - app.pin
-                                            else (current.pinnedApps + app.pin).distinct())
-                                    } }.onFailure { outcome(false) }
-                                }
-                            }) { Text(stringResource(if (remove) R.string.unpin_from_home else R.string.pin_to_home)) }
-                        }
+            AppDetailsSheet(services,app,allowPin,app.pin in pinned,onDismiss={ selected=null },
+                onInfo={ selected=null; outcome(services.launcherApps.appInfo(app)) },
+                onUninstall={ selected=null; outcome(services.launcherApps.uninstall(context,app)) },
+                onPin={
+                    selected=null
+                    services.scope.launch {
+                        runCatching { services.configStore.update { current ->
+                            current.setAppPinned(app.pin,app.pin !in current.pinnedApps)
+                        } }.onFailure { outcome(false) }
                     }
-                },
-                confirmButton = { TextAction(onClick = { selected = null }) { Text(stringResource(R.string.close)) } })
+                })
         }
     }
 }

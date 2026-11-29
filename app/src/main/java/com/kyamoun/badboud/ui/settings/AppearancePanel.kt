@@ -36,7 +36,8 @@ fun AppearancePanel(appearance: Appearance, onChange: ((Appearance) -> Appearanc
     ThemeChoice(appearance, onChange)
     LayoutFields(theme, { layout -> onChange { it.copy(layoutOverride = layout) } },
         { columns -> onChange { it.copy(columnsOverride = columns) } })
-    ToggleRow(stringResource(R.string.show_groups), appearance.showGroups, { show -> onChange { it.copy(showGroups = show) } })
+    ToggleRow(stringResource(R.string.show_groups), appearance.showGroups, { show -> onChange { it.copy(showGroups = show) } },
+        detail = stringResource(R.string.help_show_groups))
     IconStyleField(theme.iconStyle) { style -> onChange { it.copy(iconStyleOverride = style) } }
 }
 
@@ -48,7 +49,7 @@ internal fun LayoutFields(theme: Theme, onLayout: (Layout) -> Unit, onColumns: (
         Layout.Compact -> R.string.compact
     }) }, onLayout)
     if (theme.layout == Layout.Grid) ChoiceField(stringResource(R.string.columns), (2..5).toList(), theme.columns,
-        { it.toString() }, onColumns)
+        { it.toString() }, onColumns, detail = stringResource(R.string.help_grid_columns))
 }
 
 @Composable
@@ -58,7 +59,7 @@ internal fun IconStyleField(style: IconStyle, onChange: (IconStyle) -> Unit) {
         IconStyle.Monogram -> R.string.monogram
         IconStyle.MonogramOutline -> R.string.theme_monogram_outline
         IconStyle.FaviconTinted -> R.string.theme_favicon_tinted
-    }) }, onChange)
+    }) }, onChange, detail = stringResource(R.string.help_tile_style))
 }
 
 @Composable

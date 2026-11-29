@@ -37,9 +37,9 @@ fun PrivacySettings(services: AppServices, prefs: UsagePreferences, onExternal: 
         ToggleRow(stringResource(R.string.usage_external), prefs.includeExternal, {
             onExternal(it)
             if (it && !granted) requestAccess()
-        })
+        }, detail = stringResource(R.string.help_usage_access))
         if (prefs.includeExternal && !granted) ActionRow(stringResource(R.string.usage_grant),::requestAccess)
-        ActionRow(stringResource(R.string.usage_clear)) { confirm = true }
+        ActionRow(stringResource(R.string.usage_clear), stringResource(R.string.help_clear_history)) { confirm = true }
     }
     if (confirm) AlertDialog(onDismissRequest={ confirm=false },title={ Text(stringResource(R.string.usage_clear_question)) },
         confirmButton={ TextAction(onClick={

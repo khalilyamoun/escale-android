@@ -69,16 +69,18 @@ Config {
   automation: Automation
   security: AppLock { enabled, afterMinutes: 0|1|5|15 }
   launcher: LauncherOptions { hideStatusBar, immersive, showWallpaper }
-  pinnedApps: ordered List<PinnedApp { packageName, className, profileSerial }>
+  pinnedApps: List<PinnedApp { packageName, className, profileSerial }>
+  dockOrder: ordered list of typed app and service IDs
   privacy: UsagePreferences { includeExternal, blocked: Set<kind and ID> }
   connectionQuality: QualitySettings { enabled, latency and loss thresholds }
 }
 VpnConfig { required: Boolean, provider: VpnProviderId, tunnelName: String?,
-            customPackage: String? }
+            customPackage: String?, connectBeforeOpen: Boolean = false }
 Service { id, name, url, groupId?, iconUrl? (optional override),
           appPackage? (open this installed Android app instead of the URL when present),
           checkId? (which health check reflects this service),
-          needsVpn: Boolean = true, probeEnabled: Boolean = true }
+          needsVpn: Boolean = true, probeEnabled: Boolean = true,
+          probeCertificate?: { origin, sha256, serviceOrigin }, notes: String = "" }
 HealthCheck { id, name, url, timeoutMs = 4000, acceptStatus: "2xx-3xx" | "any" (default "2xx-3xx") }
 Appearance { selectedThemeId, customThemes: List<Theme>, showGroups,
              layoutOverride?, columnsOverride?, iconStyleOverride? }
@@ -117,11 +119,14 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
    VPN control (state + toggle + "on for 30 min" quick action). Pull to refresh
    runs the checks. Tap a service → open it (installed app if `appPackage`,
    else Custom Tab; long-press for open in browser / edit / copy URL / delete).
-   Reorder by drag in edit mode. FAB or top-bar "+" to add.
+   Search matches service names, hosts and groups. Ctrl+K opens search, Ctrl+N adds a service,
+   and Ctrl+R refreshes. Enter opens the first search result. Share status copies the
+   network, VPN and check counts into the Android sharesheet. Reorder by drag in edit mode. FAB or top-bar "+" to add.
    The banner logic (see Reachability) shows at most one banner with one action.
 3. **Add/Edit service**: name, URL, group, needs VPN, health check link, Android
    app package (picker from installed apps), icon URL override. Fetch the
-   page title/favicon to prefill the name when the URL is entered.
+   page title/favicon to prefill the name when the URL is entered. Notes hold ordinary
+   operational hints. Duplicate opens an editable draft with a new ID. Saving creates the entry.
 4. **Health checks**: list with last result, latency, last change time;
    add/edit/delete (max 10, disable "+" at 10).
 5. **VPN & automation**: provider, test buttons ("Connect", "Disconnect" with a
@@ -155,6 +160,22 @@ States and banner (one at a time, priority order):
 - All ok → no banner.
 
 The independent service probe supplies the quality dot. A linked health check appears in service details and contributes to the dashboard banner.
+
+## Service details
+
+Holding a service opens its icon, copyable URL, quality status and measurement history. The sheet
+includes its group, linked check, VPN requirement, current VPN, recorded opens in the retained
+90-day window and most recent open. Actions include browser or native launches, sharing, pinning
+to the dock, moving, blocking suggestions and deletion with Undo. A failed VPN-only service
+offers a single action to connect and open. The optional provider setting applies the same
+behavior to ordinary opens. Badboud waits for Android to report an active VPN before launching.
+
+## Local authentication
+
+Once per lock event the focused dashboard presents system authentication after drawing a frame
+with the activity resumed. Cancellation leaves a manual Unlock action. Rotation retains the
+authentication request. Biometric lockout offers the system credential when available. The
+launcher keeps Apps, phone and emergency access public and prompts when a protected area opens.
 
 ## VPN control (the killer feature)
 
@@ -255,7 +276,7 @@ API 33+ only when automation is enabled.
 Settings offers Export, Share and Import. Export and Share produce the same UTF-8 document named
 `badboud-config-YYYY-MM-DD.json`. The document contains all ordered lists and settings, including
 full custom themes, selected theme, VPN, schedules, checks, app lock, pin identities, probe thresholds,
-and suggestion exclusions. Share uses a read-only temporary grant on a cache FileProvider URI.
+certificate pins, service notes and suggestion exclusions. Share uses a read-only temporary grant on a cache FileProvider URI.
 
 Import validates the document and previews service, check and custom-theme counts. Replace all
 restores the entire config. Enabling app lock through restore requires local authentication.
@@ -277,8 +298,10 @@ The home host always offers Apps, phone and emergency access while locked.
 
 The app drawer uses LauncherApps and the profiles Android makes accessible to the current launcher.
 It searches labels and packages, launches the first match on Enter, and loads badged icons on demand.
+Holding an app shows its version, install and update dates, readable APK size and last recorded use
+where Android exposes them. The public locked drawer hides usage and pin controls.
 Package and profile callbacks update the inventory. App info and uninstall go through Android. The
-dock stores ordered component names and profile serials. No broad package-visibility permission is used.
+dock mixes service IDs with app components and profile serials in one saved order. No broad package-visibility permission is used.
 
 ## Usage suggestions
 
@@ -291,17 +314,16 @@ network route. Access can be denied or revoked at any time.
 
 Ranking uses seven-day half-life decay, circular hour distance, weekday/weekend match and network/VPN
 context. The first nine events use recency. Eligible items must still exist. A row above the dock excludes
-pinned apps. Long-pressing a suggestion offers “Don't suggest.” Rankings refresh on resume and every
+pinned services and apps. Long-pressing a suggestion offers “Don't suggest.” Rankings refresh on resume and every
 15 minutes while visible. Inventory changes, blocks and user edits update eligibility immediately.
 
 ## Reordering
 
 Edit or hold empty space to enter edit mode. Holding an item and releasing opens its menu. Moving after
 the hold lifts the item. Home supports all three layouts, drops on group headers including empty groups,
-and moves within and across groups. Groups, pinned apps, checks and schedules also support reordering.
+and moves within and across groups. Groups, dock items, checks and schedules also support reordering.
 Drag provides haptic feedback, slot animations and edge scrolling. Menu and TalkBack move actions
-provide precise alternatives. Cross-group moves and group reordering offer Undo. Each slot change is
-published immediately and saved with a short atomic-write debounce.
+provide precise alternatives. Cross-group moves and group reordering offer Undo. Each slot change updates the layout immediately. The completed drag is saved in a single atomic write.
 
 ## Connection quality
 
@@ -318,15 +340,20 @@ acceptance rules. Global and per-service switches control probing.
 | Average | <600 ms | ≤20% |
 | Bad | <1200 ms | **or** ≤40% |
 | Very bad | All remaining reachable cases | |
-| Not reachable | Two consecutive failures | |
-| Unknown | Disabled or insufficient evidence | |
+| Not reachable | The latest probe failed | |
+| Unknown | Disabled or awaiting a first result | |
 
-Thresholds are editable. A service displays an 8 dp themed dot, a flat red cross after two failures,
+Thresholds are editable. A service displays an 8 dp themed dot, a flat red cross immediately after a failed probe,
 or a hollow ring for unknown. Its details sheet includes HTTP or transport error, latency and loss
 statistics, last level change, last check, a 50-sample sparkline, route, resolved IP, HTTPS certificate
 expiry, and any linked health check. Median, nearest-rank p95 and mean absolute successive latency
 change use successful samples in the last ten. Success rates cover the last ten and fifty attempts.
-Store at most fifty measurements per service in private memory and disk history.
+Store at most fifty measurements per service in private memory and disk history. New and migrated
+services enable probing by default. For a self-signed HTTPS endpoint, the details sheet can show
+the leaf certificate’s SHA-256 fingerprint. Explicit trust binds that exact certificate to the
+service and HTTPS host/port, including a redirected endpoint. Probes still check hostname and
+validity. TLS policy for browsers, metadata, favicons and health checks stays under platform control.
+Debug builds log probe errors with their origin and omit URL paths, credentials and query strings.
 
 ## Flame import
 
@@ -348,7 +375,8 @@ retry a failed fetch more than once per day.
 ## Design
 
 Internal-tool feel, no "AI slop":
-- No helper paragraphs, captions or marketing copy. Field labels only.
+- Give each setup step one sentence. Add a short muted description under settings whose effect
+  needs explaining. Keep obvious field labels on their own.
   Sentence case. No uppercase tracked eyebrows, no emoji, no pill chips
   everywhere, no gradient heroes.
 - Built-in themes reserve green and yellow-green for service connection quality.

@@ -4,9 +4,9 @@ Badboud keeps a self-hosted service directory on your Android phone. Links stay 
 
 - Organize services into groups, switch between grid, list and compact views, and drag to reorder. Graphite is the default among ten built-in themes.
 - Share a URL from a browser, add it by hand, or select entries from a Flame import. Services open in their configured Android app or a Custom Tab.
-- Run up to ten banner health checks. Each service has its own quality indicator. Hold a service for probe history, HTTP, TLS, latency and route details.
+- Run up to ten banner health checks. Each service has its own quality indicator. Hold a service for probe history, HTTP, TLS, latency, group and usage details. A failed probe shows a red cross immediately.
 - Connect on a schedule or for 30, 60 or 120 minutes. Idle-off can ask first or disconnect automatically. The event log keeps the last 50 automation events.
-- Enable **Settings → Security → App lock** to require local authentication on launch. Choose immediate locking or a background grace period of 1, 5 or 15 minutes. While enabled, app lock protects the dashboard in Recents and blocks screenshots. VPN notification actions remain available.
+- Enable **Settings → Security → App lock** to require local authentication on launch. Badboud opens the system prompt automatically once the dashboard has focus. Cancelling leaves an Unlock button. Choose immediate locking or a background grace period of 1, 5 or 15 minutes. While enabled, app lock protects the dashboard in Recents and blocks screenshots. VPN notification actions remain available.
 
 Android 8.0 (API 26) or newer. No account or companion server is required.
 
@@ -32,6 +32,19 @@ Hold and release an item for its menu, or hold and drag to reposition it. Group 
 services, including empty groups in edit mode. Move actions are also available through TalkBack.
 Configure suggestions in a theme’s layout. **Settings → Privacy** controls external app usage
 access and clears local opening history.
+
+## Working with services
+
+Use the search button or **Ctrl+K** to find a service by name, hostname or group. **Enter** opens
+the first match, **Ctrl+N** adds a service and **Ctrl+R** refreshes Home. Hold a service to copy or
+share the URL, pin it next to your apps, or duplicate it as an editable draft. Service notes are
+included in backups and are intended for operational hints. **Share status** in the Home menu
+shares connectivity, VPN state and health-check counts.
+
+Under **VPN & automation**, enable **Connect before opening** to wait for the VPN when opening
+a service marked **Needs VPN**. You can also connect and open an unreachable service directly
+from its details. For self-signed HTTPS, inspect the presented fingerprint in the service sheet
+and choose **Trust this certificate**. This grants trust to that service’s probes only.
 
 ## VPN providers
 
@@ -68,6 +81,8 @@ Release builds use R8 and resource shrinking. Set all four Gradle properties or 
 The four bundled Geist fonts are in `app/src/main/res/font/`. [Geist license](third_party/geist/LICENSE.txt)
 
 ## Privacy and storage
+
+Badboud allows cleartext HTTP so you can open and probe LAN services that have no HTTPS endpoint.
 
 Badboud has no telemetry, ads or remote account. The app makes HTTP requests to the service, health, Flame and icon addresses you configure, including redirects and favicon links returned by those sites. On Android 17 and later, grant local network access for LAN endpoints.
 

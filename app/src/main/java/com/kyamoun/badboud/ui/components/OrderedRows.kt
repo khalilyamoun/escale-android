@@ -14,6 +14,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.R
+import com.kyamoun.badboud.domain.moveItem
+import com.kyamoun.badboud.domain.dropIndex
 
 @Composable
 internal fun <T> OrderedRows(
@@ -29,8 +31,8 @@ internal fun <T> OrderedRows(
     var choosingMove by rememberSaveable { mutableStateOf(false) }
     val select: (String) -> Unit = { selected = it; choosingMove = false }
     val slots = { state.orderSlots() }
-    var from by remember { mutableIntStateOf(-1) }
-    var to by remember { mutableIntStateOf(-1) }
+    var order by remember { mutableStateOf<List<String>?>(null) }
+    val shown = order?.let { ids -> items.associateBy(key).let { available -> ids.mapNotNull(available::get) } } ?: items
     fun nudge(id: String, index: Int, final: Int) {
         onMove(id, final)
         onMoved?.invoke(id, index)
@@ -38,27 +40,31 @@ internal fun <T> OrderedRows(
     val selectedItem = items.firstOrNull { key(it) == selected }
     BackHandler(editing && selectedItem == null) { onEditing(false) }
     val gestures = Modifier.orderGestures(drag, state, slots, { true }, { onEditing(true) }, select,
-        { source ->
+        { _ ->
             onDragging(true)
-            from = items.indexOfFirst { key(it) == source }
-            to = from
+            order = items.map(key)
             onEditing(true)
         }, { source, target ->
-            val index = items.indexOfFirst { key(it) == target }
-            if (index >= 0 && index != to) {
-                to = index
+            val before = order.orEmpty()
+            val index = before.indexOf(target)
+            val next = if (index >= 0) moveItem(before, source, index) { it } else before
+            if (next != before) {
                 state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
-                onMove(source, index)
+                order = next
                 true
             } else false
         }, { id ->
+            val current = items.map(key)
+            val from = current.indexOf(id)
+            val to = dropIndex(id, order.orEmpty(), current)
+            order = null
             onDragging(false)
-            if (from >= 0 && from != to) onMoved?.invoke(id, from)
+            if (to != null && from != to) nudge(id, from, to)
         })
     val earlier = stringResource(R.string.order_up)
     val later = stringResource(R.string.order_down)
     LazyColumn(modifier.then(gestures), state = state) {
-        itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
+        itemsIndexed(shown, key = { _, item -> key(item) }) { index, item ->
             val id = key(item)
             Column(Modifier.fillMaxWidth().then(if (drag.source == id) Modifier else Modifier.animateItem())
                 .lifted(drag, id, slots)

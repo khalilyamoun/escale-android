@@ -28,6 +28,16 @@ fun SetupScreen(services: AppServices, config: Config, step: Int, onStep: (Int) 
                 onSaveCheck: (HealthCheck) -> Unit, onDeleteCheck: (String) -> Unit,
                 busy: Boolean, onTestConnect: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
+        val stepHelp = when (step) {
+            0 -> R.string.help_setup_vpn
+            1 -> R.string.help_setup_services
+            2 -> R.string.help_setup_health
+            else -> R.string.help_setup_automation
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            SettingDescription(stringResource(stepHelp), Modifier.widthIn(max = 720.dp).fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp))
+        }
         Box(Modifier.weight(1f)) {
             when(step) {
                 0 -> FormColumn {
@@ -59,7 +69,9 @@ fun SetupScreen(services: AppServices, config: Config, step: Int, onStep: (Int) 
                 else -> FormColumn {
                     Section(stringResource(R.string.automation)) {
                         if (config.vpn.required && config.vpn.provider != VpnProviderId.None)
-                            AutomationPanel(services,config.automation) { change -> onConfig { it.copy(automation = change(it.automation)) } }
+                            AutomationPanel(services, config.automation, showScheduleExample = true) { change ->
+                                onConfig { it.copy(automation = change(it.automation)) }
+                            }
                         else Text(stringResource(R.string.vpn_not_configured),color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

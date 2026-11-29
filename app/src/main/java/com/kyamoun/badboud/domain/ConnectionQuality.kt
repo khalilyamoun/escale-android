@@ -27,7 +27,7 @@ data class QualitySettings(
 @Serializable enum class QualityLevel { VeryGood, Good, Average, Bad, VeryBad, Unreachable, Unknown }
 @Serializable enum class LinkNetwork { Wifi, Cellular, None, Other }
 @Serializable data class LinkRoute(val vpn: Boolean, val network: LinkNetwork)
-@Serializable enum class ProbeError { Dns, Refused, Tls, Timeout, Route, Io }
+@Serializable enum class ProbeError { Dns, Refused, Tls, CertificateUntrusted, CertificateChanged, CertificateValidity, HostnameMismatch, Timeout, Route, Io }
 @Serializable data class Probe(
     val time: Long,
     val route: LinkRoute,
@@ -36,6 +36,7 @@ data class QualitySettings(
     val error: ProbeError? = null,
     val ip: String? = null,
     val certificateExpires: Long? = null,
+    val certificateCandidate: ProbeCertificate? = null,
 )
 data class QualitySummary(
     val level: QualityLevel, val median: Double?, val p95: Long?, val jitter: Double?,
@@ -51,8 +52,7 @@ fun qualitySummary(history: List<Probe>, settings: QualitySettings, enabled: Boo
     val loss = if (last.isEmpty()) 100.0 else 100.0 * (last.size - n) / last.size
     val level = when {
         !enabled || !settings.enabled || last.isEmpty() -> QualityLevel.Unknown
-        last.size >= 2 && last.takeLast(2).all { it.latencyMs == null } -> QualityLevel.Unreachable
-        median == null -> QualityLevel.Unknown
+        last.last().latencyMs == null || median == null -> QualityLevel.Unreachable
         median < settings.veryGoodMs && loss <= settings.veryGoodLoss -> QualityLevel.VeryGood
         median < settings.goodMs && loss <= settings.goodLoss -> QualityLevel.Good
         median < settings.averageMs && loss <= settings.averageLoss -> QualityLevel.Average

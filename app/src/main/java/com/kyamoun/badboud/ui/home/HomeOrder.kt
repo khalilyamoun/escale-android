@@ -54,9 +54,12 @@ internal class HomeMoves(private val services: AppServices) {
     fun capture(key: String): (() -> Unit)? {
         if (key.startsWith("group:")) {
             val id = key.removePrefix("group:")
-            val index = config.groups.indexOfFirst { it.id == id }
-            if (index < 0) return null
-            return { change { it.copy(groups = moveItem(it.groups, id, index, Group::id)) } }
+            val before = config.groups.map(Group::id)
+            if (id !in before) return null
+            return { change { current ->
+                val index = dropIndex(id, before, current.groups.map(Group::id))
+                if (index == null) current else current.copy(groups = moveItem(current.groups, id, index, Group::id))
+            } }
         }
         val position = ServicePosition.capture(config, key.removePrefix("service:")) ?: return null
         return { change(position::restore) }

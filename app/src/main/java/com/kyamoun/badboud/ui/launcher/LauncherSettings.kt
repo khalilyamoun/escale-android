@@ -50,16 +50,17 @@ fun LauncherSettings(options: LauncherOptions, onChange: ((LauncherOptions) -> L
     }
 
     ToggleRow(stringResource(R.string.use_as_home), role?.enabled == true, ::choose,
-        enabled = role != null && !changing)
+        detail = stringResource(R.string.help_use_home), enabled = role != null && !changing)
     role?.let { state ->
         Text(stringResource(if (state.defaultHome) R.string.default_home_yes else R.string.default_home_no),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (state.enabled && !state.defaultHome) ActionRow(stringResource(R.string.choose_default_home)) { choose(true) }
     }
     ToggleRow(stringResource(R.string.hide_status_bar), options.hideStatusBar,
-        { value -> onChange { it.copy(hideStatusBar = value) } }, enabled = !options.immersive)
+        { value -> onChange { it.copy(hideStatusBar = value) } },
+        detail = stringResource(R.string.help_hide_status), enabled = !options.immersive)
     ToggleRow(stringResource(R.string.immersive), options.immersive,
-        { value -> onChange { it.copy(immersive = value) } })
+        { value -> onChange { it.copy(immersive = value) } }, detail = stringResource(R.string.help_immersive))
     ToggleRow(stringResource(R.string.show_wallpaper), options.showWallpaper,
-        { value -> onChange { it.copy(showWallpaper = value) } })
+        { value -> onChange { it.copy(showWallpaper = value) } }, detail = stringResource(R.string.help_wallpaper))
 }

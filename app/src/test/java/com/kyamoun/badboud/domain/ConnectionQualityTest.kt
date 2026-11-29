@@ -20,7 +20,8 @@ class ConnectionQualityTest {
 
     @Test fun failuresAndDisabledAreDistinct() {
         assertEquals(QualityLevel.Unknown,level())
-        assertEquals(QualityLevel.Unknown,level(null))
+        assertEquals(QualityLevel.Unreachable,level(null))
+        assertEquals(QualityLevel.Unreachable,level(40,null))
         assertEquals(QualityLevel.Unreachable,level(40,null,null))
         assertEquals(QualityLevel.Bad,level(null,null,50))
         assertEquals(QualityLevel.Unknown,qualitySummary(samples(10),QualitySettings(enabled=false)).level)
@@ -37,6 +38,13 @@ class ConnectionQualityTest {
         assertEquals(18.0,stats.success50!!,0.001)
         assertEquals(QualityLevel.Good,stats.level)
         assertEquals(15.0,qualitySummary(samples(10,20),QualitySettings()).median!!,0.001)
+    }
+
+    @Test fun unlinkedLegacyServicesAreProbedByDefault() {
+        val config = ConfigCodec.decode("""{"schemaVersion":1,"services":[{"id":"s","name":"NAS","url":"http://box.local"}]}""")
+        assertTrue(config.connectionQuality.enabled)
+        assertTrue(config.services.single().probeEnabled)
+        assertNull(config.services.single().checkId)
     }
 
     @Test fun customThresholdsAreValidatedAndUsed() {

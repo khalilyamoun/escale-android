@@ -2,4 +2,6 @@
     <string name="unlock_app">Unlock</string>
     <string name="lock_prompt_title">Unlock Badboud</string>
     <string name="enable_lock_title">Enable app lock</string>
+    <string name="biometric_locked_out">Biometric authentication is locked.</string>
+    <string name="auth_retry_restore">Choose Replace all again to confirm this import.</string>
 </resources>

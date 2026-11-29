@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.R
 
 @Composable
-fun LockScreen(launcherActions: (@Composable () -> Unit)? = null, onUnlock: () -> Unit) {
+fun LockScreen(publicHome: Boolean = false, errorMessage: Int? = null, launcherActions: (@Composable () -> Unit)? = null, onUnlock: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()),
@@ -25,7 +25,13 @@ fun LockScreen(launcherActions: (@Composable () -> Unit)? = null, onUnlock: () -
             Image(painterResource(R.drawable.ic_badboud), stringResource(R.string.app_name), Modifier.size(64.dp),
                 colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary))
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onUnlock, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.unlock_app)) }
+            Button(onClick = onUnlock, shape = MaterialTheme.shapes.small) {
+                Text(stringResource(if (publicHome) R.string.services else R.string.unlock_app))
+            }
+            if (errorMessage != null && !publicHome) {
+                Text(stringResource(errorMessage), Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (launcherActions != null) {
                 Spacer(Modifier.height(16.dp))
                 launcherActions()

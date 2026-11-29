@@ -37,6 +37,11 @@ class UsageHistory(private val context: Context) {
         mutex.withLock { save(journal.copy(events = journal.events + event),now) }
     }
 
+    suspend fun counts(kind: ItemKind, id: String, external: Boolean): OpenCounts = withContext(Dispatchers.IO) {
+        val allowed = external && hasUsageAccess()
+        mutex.withLock { openCounts(journal.events,kind,id,System.currentTimeMillis(),allowed) }
+    }
+
     fun hasUsageAccess(): Boolean = context.getSystemService(AppOpsManager::class.java)
         .checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
 

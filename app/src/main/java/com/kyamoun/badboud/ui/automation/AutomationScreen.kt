@@ -44,8 +44,10 @@ fun ProviderPanel(services: AppServices, vpn: VpnConfig, onChange: ((VpnConfig) 
     ToggleRow(stringResource(R.string.vpn_required),vpn.required,{ required ->
         onChange { current -> current.copy(required = required, provider = if (!required) VpnProviderId.None else
             current.provider.takeUnless { it == VpnProviderId.None } ?: VpnProviderId.Tailscale) }
-    })
+    }, detail = stringResource(R.string.help_vpn_required))
     if (vpn.required) {
+        ToggleRow(stringResource(R.string.connect_before_open), vpn.connectBeforeOpen,
+            { enabled -> onChange { it.copy(connectBeforeOpen = enabled) } }, detail = stringResource(R.string.connect_before_help))
         val providers by produceState(VpnProviderId.entries.filter { it != VpnProviderId.None }, services) {
             value = withContext(Dispatchers.IO) {
                 services.vpnRegistry.all(services.context).map { it.id }.filter { it != VpnProviderId.None }
@@ -53,7 +55,7 @@ fun ProviderPanel(services: AppServices, vpn: VpnConfig, onChange: ((VpnConfig) 
         }
         ChoiceField(stringResource(R.string.provider),providers,vpn.provider,
             { id -> services.vpnRegistry.get(id).displayName },
-            { id -> onChange { it.copy(provider = id) } })
+            { id -> onChange { it.copy(provider = id) } }, detail = stringResource(R.string.help_vpn_provider))
         if (vpn.provider == VpnProviderId.WireGuard || vpn.provider == VpnProviderId.OpenVpnAndroid) {
             var tunnel by rememberSaveable(vpn.provider) { mutableStateOf(vpn.tunnelName.orEmpty()) }
             var focused by remember { mutableStateOf(false) }
@@ -64,18 +66,20 @@ fun ProviderPanel(services: AppServices, vpn: VpnConfig, onChange: ((VpnConfig) 
                 onChange { current -> current.copy(tunnelName = name) }
             },
                 label = { Text(stringResource(if (vpn.provider == VpnProviderId.WireGuard) R.string.tunnel_name else R.string.profile_name)) },
+                supportingText = { SettingDescription(stringResource(R.string.help_vpn_profile)) },
                 singleLine = true,modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused })
         }
         if (vpn.provider == VpnProviderId.WireGuard) WireGuardPermission()
         if (vpn.provider == VpnProviderId.Other) {
-            ActionRow(vpn.customPackage ?: stringResource(R.string.choose_vpn_app)) { picker = true }
+            ActionRow(vpn.customPackage ?: stringResource(R.string.choose_vpn_app), stringResource(R.string.help_vpn_other)) { picker = true }
         }
     }
     if (picker) AppPickerDialog(true,{ selected -> onChange { it.copy(customPackage = selected) }; picker = false },{ picker = false })
 }
 
 @Composable
-fun AutomationPanel(services: AppServices, automation: Automation, onChange: ((Automation) -> Automation) -> Unit) {
+fun AutomationPanel(services: AppServices, automation: Automation, showScheduleExample: Boolean = false,
+                    onChange: ((Automation) -> Automation) -> Unit) {
     val idle = automation.idleOff
     var custom by rememberSaveable { mutableStateOf(idle.enabled && idle.minutes !in listOf(30,60,120)) }
     var customMinutes by rememberSaveable { mutableStateOf(idle.minutes.toString()) }
@@ -90,7 +94,7 @@ fun AutomationPanel(services: AppServices, automation: Automation, onChange: ((A
             if (custom) customMinutes = idle.minutes.toString()
             onChange { current -> current.copy(idleOff = current.idleOff.copy(
                 enabled = value != 0, minutes = if (value > 0) value else current.idleOff.minutes)) }
-        })
+        }, detail = stringResource(R.string.help_idle_off))
     if (idle.enabled) {
         if (selected == -1) OutlinedTextField(customMinutes,{ text ->
             customMinutes = text.filter(Char::isDigit)
@@ -103,14 +107,15 @@ fun AutomationPanel(services: AppServices, automation: Automation, onChange: ((A
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),modifier = Modifier.fillMaxWidth())
         ChoiceField(stringResource(R.string.idle_mode),IdleMode.entries.toList(),idle.mode,
             { if (it == IdleMode.Hard) stringResource(R.string.hard) else stringResource(R.string.safe) },
-            { mode -> onChange { it.copy(idleOff = it.idleOff.copy(mode = mode)) } })
+            { mode -> onChange { it.copy(idleOff = it.idleOff.copy(mode = mode)) } }, detail = stringResource(R.string.help_idle_mode))
         ToggleRow(stringResource(R.string.device_traffic),idle.countDeviceTraffic,
             { count -> onChange { it.copy(idleOff = it.idleOff.copy(countDeviceTraffic = count)) } },
             stringResource(R.string.device_traffic_detail))
     }
-    ToggleRow(stringResource(R.string.suggest_vpn),automation.suggestVpn,{ suggest -> onChange { it.copy(suggestVpn = suggest) } })
+    ToggleRow(stringResource(R.string.suggest_vpn),automation.suggestVpn,{ suggest -> onChange { it.copy(suggestVpn = suggest) } },
+        detail = stringResource(R.string.help_suggest_vpn))
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
-    ScheduleList(automation.schedules, { id, index ->
+    ScheduleList(automation.schedules, showScheduleExample, { id, index ->
         services.scope.launch {
             services.configStore.reorder { current ->
                 current.copy(automation = current.automation.copy(
@@ -139,8 +144,7 @@ fun AutomationPermissions(services: AppServices) {
         manager.getNotificationChannel(NotificationHelper.AUTOMATION_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
     }
     if (!appNotifications || channelBlocked) {
-        Text(stringResource(R.string.notification_reason), style = MaterialTheme.typography.labelMedium)
-        ActionRow(stringResource(R.string.allow_notifications)) {
+        ActionRow(stringResource(R.string.allow_notifications), stringResource(R.string.notification_reason)) {
             if (Build.VERSION.SDK_INT >= 33 && !requested &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requested = true
@@ -155,8 +159,7 @@ fun AutomationPermissions(services: AppServices) {
         }
     }
     if (Build.VERSION.SDK_INT >= 31 && !services.scheduler.canScheduleExact()) {
-        Text(stringResource(R.string.inexact_notice),style = MaterialTheme.typography.labelMedium)
-        ActionRow(stringResource(R.string.allow_exact_alarms)) {
+        ActionRow(stringResource(R.string.allow_exact_alarms), stringResource(R.string.inexact_notice)) {
             runCatching { exactRequest.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                 "package:${context.packageName}".toUri())) }
         }
@@ -184,6 +187,7 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
         if (config.vpn.required && config.vpn.provider != VpnProviderId.None) {
             HorizontalDivider()
             Section(stringResource(R.string.quick_timer)) {
+                SettingDescription(stringResource(R.string.help_quick_timer))
                 runtime.quickOffAt?.let { deadline ->
                     Text(stringResource(R.string.until_time, DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(deadline))),
                         style = MaterialTheme.typography.bodySmall)
@@ -201,7 +205,7 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
                 }
             }
             HorizontalDivider()
-            Section(stringResource(R.string.automation)) { AutomationPanel(services,config.automation,onAutomation) }
+            Section(stringResource(R.string.automation)) { AutomationPanel(services, config.automation, onChange = onAutomation) }
         }
         HorizontalDivider()
         Section(stringResource(R.string.event_log)) {
@@ -232,7 +236,7 @@ private fun WireGuardPermission() {
     val needed by produceState(false, context, revision) {
         value = needsTunnelPermission(context)
     }
-    if (needed) TextAction(onClick = { request.launch(CONTROL_TUNNELS) }) {
-        Text(stringResource(R.string.allow_tunnel_control))
+    if (needed) ActionRow(stringResource(R.string.allow_tunnel_control), stringResource(R.string.help_tunnel_permission)) {
+        request.launch(CONTROL_TUNNELS)
     }
 }

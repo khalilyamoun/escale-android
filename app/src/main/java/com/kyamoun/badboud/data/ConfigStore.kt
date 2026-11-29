@@ -5,12 +5,7 @@ import com.kyamoun.badboud.domain.Config
 import com.kyamoun.badboud.domain.ConfigCodec
 import java.io.File
 import java.io.FileOutputStream
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,8 +17,6 @@ import kotlinx.coroutines.withContext
 class ConfigStore(context: Context) {
     private val file = File(context.filesDir, "config.json")
     private val mutex = Mutex()
-    private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var scheduledWrite: Job? = null
     private var pendingOrder = false
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -56,26 +49,26 @@ class ConfigStore(context: Context) {
 
     suspend fun replace(config: Config) = update { config }
 
-    /** Publish each slot change at once. Only the final snapshot in a burst needs a disk write. */
+    /** The UI previews slot changes locally and submits one atomic write on release. */
     suspend fun reorder(move: (Config) -> Config) = mutex.withLock {
         val next = move(_config.value)
         if (next == _config.value) return@withLock
         _config.value = next
         pendingOrder = true
-        scheduledWrite?.cancel()
-        scheduledWrite = writer.launch {
-            delay(120)
-            flushOrder()
-        }
+        trySavingOrder()
     }
 
-    suspend fun awaitWrites() = mutex.withLock {
+    suspend fun awaitWrites() = mutex.withLock { savePendingOrder() }
+
+    suspend fun flushOrder() = mutex.withLock { trySavingOrder() }
+
+    private suspend fun savePendingOrder() {
         if (pendingOrder) withContext(Dispatchers.IO) { persist(_config.value) }
     }
 
-    suspend fun flushOrder() {
+    private suspend fun trySavingOrder() {
         try {
-            awaitWrites()
+            savePendingOrder()
         } catch (failure: java.io.IOException) {
             _error.value = failure.message ?: "Could not save order"
         } catch (cancelled: kotlinx.coroutines.CancellationException) {

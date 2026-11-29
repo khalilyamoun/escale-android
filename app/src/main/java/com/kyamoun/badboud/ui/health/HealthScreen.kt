@@ -108,10 +108,11 @@ private fun HealthEditor(original: HealthCheck?, suggestedUrl: String?, onDismis
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 OutlinedTextField(timeout,{ timeout = it.filter(Char::isDigit) },
                     label = { Text(stringResource(R.string.timeout_ms)) },singleLine = true,
+                    supportingText = { SettingDescription(stringResource(R.string.help_check_timeout)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 ChoiceField(stringResource(R.string.accept_status),listOf("2xx-3xx","any"),accept,
                     { if (it == "any") stringResource(R.string.any_status) else stringResource(R.string.success_status) },
-                    { accept = it })
+                    { accept = it }, detail = stringResource(R.string.help_accepted_status))
                 if (onDelete != null) TextAction(onClick = onDelete) { Text(stringResource(R.string.delete),
                     color = MaterialTheme.colorScheme.error) }
             }

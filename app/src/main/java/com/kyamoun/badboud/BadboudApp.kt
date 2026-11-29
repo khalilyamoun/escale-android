@@ -69,7 +69,7 @@ class AppServices(val context: Context) {
     val stateStore = StateStore(context)
     val launcherApps = AppCatalog(context, scope)
     val usage = UsageHistory(context)
-    val probes = ProbeHistory(context, configStore)
+    val probes = ProbeHistory(context, configStore, stateStore)
 
     init {
         scope.launch(Dispatchers.IO) {

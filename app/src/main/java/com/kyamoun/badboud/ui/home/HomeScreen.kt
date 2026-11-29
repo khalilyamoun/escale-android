@@ -128,9 +128,12 @@ internal fun ServiceEntry(services: AppServices, service: Service, appearance: A
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val status = stringResource(when(up) { true -> R.string.up; false -> R.string.down; null -> R.string.unknown })
     val indicator: @Composable () -> Unit = {
-        if (qualityIndicator != null) qualityIndicator(service)
-        else if (editing) LineIcon(LineGlyph.Drag) else Dot(when(up) { true -> UpColor; false -> DownColor; null -> UnknownColor },
-            Modifier.semantics { contentDescription = status })
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (qualityIndicator != null) qualityIndicator(service)
+            else Dot(when (up) { true -> UpColor; false -> DownColor; null -> UnknownColor },
+                Modifier.semantics { contentDescription = status })
+            if (editing) LineIcon(LineGlyph.Drag)
+        }
     }
     if (appearance.layout == Layout.Grid) {
         Column(Modifier.fillMaxWidth().padding(vertical = if (dense) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

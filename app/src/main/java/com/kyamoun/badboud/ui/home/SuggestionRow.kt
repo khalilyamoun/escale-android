@@ -6,10 +6,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -23,6 +21,7 @@ import com.kyamoun.badboud.data.currentRoute
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.launcher.openDrawerApp
 import com.kyamoun.badboud.ui.launcher.LauncherAppTile
+import com.kyamoun.badboud.ui.quality.QualityIndicator
 import com.kyamoun.badboud.ui.theme.LocalTheme
 import java.time.ZonedDateTime
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +31,7 @@ import kotlinx.coroutines.withContext
 /** Keep the ranking outside the scrolling item so recycling a row cannot resample its context. */
 @Composable
 internal fun homeSuggestions(services: AppServices, config: Config, history: Map<String,ProbeSeries>,
-                             unreachable: Boolean, onOpen: (Service)->Unit, onBlock: (String)->Unit,
+                             unreachable: Boolean, onOpen: (Service)->Unit, onDetails: (Service)->Unit, onBlock: (String)->Unit,
                              onAppFailure: ()->Unit): @Composable ()->Unit {
     val options = LocalTheme.current.theme.suggestions
     if (options.position == SuggestionPosition.Off) return {}
@@ -48,7 +47,7 @@ internal fun homeSuggestions(services: AppServices, config: Config, history: Map
     val eligibleApps = remember(appsById) { appsById.keys }
     val eligibleServices = remember(config.services) { config.services.map { it.id to it.needsVpn }.toSet() }
     val excluded = config.privacy.blocked + if (options.position == SuggestionPosition.AboveDock)
-        config.pinnedApps.map { usageKey(ItemKind.App,it.id) } else emptyList()
+        config.dockKeys() else emptyList()
     var ranked by remember(cleared) { mutableStateOf(emptyList<Suggestible>()) }
     LaunchedEffect(lifecycle,options,eligibleApps,eligibleServices,excluded,cleared,config.privacy.includeExternal) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -63,7 +62,7 @@ internal fun homeSuggestions(services: AppServices, config: Config, history: Map
                     val candidates = current.services.map { service ->
                         val series = probes[service.id]?.takeIf { it.url == service.url }
                         val lost = service.probeEnabled && current.connectionQuality.enabled && series != null &&
-                            series.samples.takeLast(2).let { it.size == 2 && it.all { p -> p.error != null } }
+                            series.samples.lastOrNull()?.error != null
                         Suggestible(service.id,ItemKind.Service,service.needsVpn,lost)
                     } + inventory.map { Suggestible(it.id,ItemKind.App) }
                     rankSuggestions(candidates,events,RankingContext(now.toInstant().toEpochMilli(),now.hour,
@@ -93,15 +92,14 @@ internal fun homeSuggestions(services: AppServices, config: Config, history: Map
                     val tile = Modifier.width(80.dp).combinedClickable(onClick={
                         if (item.kind==ItemKind.Service) servicesById[item.id]?.let(onOpen)
                         else appsById[item.id]?.let { if (!openDrawerApp(services,it)) onAppFailure() }
-                    },onLongClick={ menu=item })
+                    }, onLongClick={
+                        if (item.kind == ItemKind.Service) servicesById[item.id]?.let(onDetails)
+                        else menu = item
+                    })
                     if (item.kind==ItemKind.App) appsById[item.id]?.let { LauncherAppTile(services,it,tile) }
                     else servicesById[item.id]?.let { service ->
-                        Column(tile.padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,
-                            verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Box(Modifier.height(40.dp),contentAlignment=Alignment.Center) {
-                                ServiceIcon(services,service,LocalTheme.current.theme.iconStyle)
-                            }
-                            Text(service.name,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium)
+                        SmallServiceTile(services, service, config.appearance.iconStyle, tile) {
+                            QualityIndicator(service, config.connectionQuality, history[service.id])
                         }
                     }
                 }
