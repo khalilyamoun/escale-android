@@ -33,7 +33,7 @@ first, in safe mode).
   `org.jetbrains.kotlin.plugin.compose` and
   `org.jetbrains.kotlin.plugin.serialization` at Kotlin 2.4.21), Gradle 9.9.3,
   version catalog `gradle/libs.versions.toml`, Compose BOM 2026.11.01, JDK 21
-  toolchain. compileSdk/targetSdk 36, minSdk 26.
+  toolchain. compileSdk/targetSdk 37, minSdk 26.
 - Allowed dependencies: compose BOM (ui, material3, foundation, ui-tooling-preview,
   debug ui-tooling), activity-compose, lifecycle-runtime-compose,
   lifecycle-viewmodel-compose, kotlinx-serialization-json, kotlinx-coroutines-android,

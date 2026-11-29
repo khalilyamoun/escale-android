@@ -13,12 +13,16 @@ val releaseCredentials = listOf(
 
 android {
     namespace = "com.kyamoun.badboud"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.kyamoun.badboud"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
     }

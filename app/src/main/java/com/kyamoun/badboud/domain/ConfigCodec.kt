@@ -58,7 +58,10 @@ object ConfigCodec {
         }
         config.automation.schedules.forEach {
             require(it.time.matches(Regex("\\d{2}:\\d{2}"))) { "Schedule time must be HH:mm" }
-            LocalTime.parse(it.time, DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT))
+            val parsed = runCatching {
+                LocalTime.parse(it.time, DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT))
+            }
+            require(parsed.isSuccess) { "Invalid schedule time: ${it.time}" }
             require(it.days.isNotEmpty()) { "Choose at least one schedule day" }
         }
         return config
