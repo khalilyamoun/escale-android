@@ -39,7 +39,6 @@ import com.kyamoun.escale.domain.LauncherNavigation
 import com.kyamoun.escale.domain.LauncherOptions
 import com.kyamoun.escale.domain.launcherNavigation
 import com.kyamoun.escale.domain.shouldAutoPromptNow
-import com.kyamoun.escale.domain.parseSharedText
 import com.kyamoun.escale.launcher.readHomeRole
 import com.kyamoun.escale.launcher.sharedSetupId
 import com.kyamoun.escale.ui.service.ShareCapture
@@ -186,7 +185,7 @@ open class MainActivity : FragmentActivity() {
                                 ShareCaptureScreen(ready, config, capture, incoming, ::cancelShare)
                             }
                             else -> screens.SaveableStateProvider(if (runtime.setupComplete) "dashboard" else "onboarding") {
-                                var setupStep by rememberSaveable { mutableIntStateOf(0) }
+                                var setupStep by rememberSaveable { mutableIntStateOf(-1) }
                                 DispatchPendingTile(ready)
                                 val widgetService = prepareWidgetLaunch(ready, widgetLaunches, config,
                                     runtime.setupComplete && fragmentsResumed && interactive)
@@ -392,21 +391,17 @@ open class MainActivity : FragmentActivity() {
             protectedAreaRequested = true
             return
         }
-        // DashboardActivity is exported. Only the private alias accepts a tile command.
+        // Only the private tile entry accepts a pending VPN command.
         if (intent?.component?.className == "${packageName}.TileDashboard" && intent.hasExtra(VpnTileService.TILE_CONNECT)) {
             pendingTileSetupId = intent.getStringExtra(AlarmScheduler.EXTRA_SETUP_ID)
             pendingTileConnect = intent.getBooleanExtra(VpnTileService.TILE_CONNECT, false)
         }
         openAutomation = intent?.getBooleanExtra("open_automation", false) == true || intent?.action == QS_PREFERENCES
-        if (acceptShare && intent?.component?.className == "${packageName}.WidgetDashboard") {
-            widgetLaunches.receive(this, intent, capture.request != null)
-            setIntent(Intent(this, DashboardActivity::class.java).setAction(Intent.ACTION_MAIN))
+        if (acceptShare && intent != null && widgetLaunches.receive(this, intent, capture.request != null)) {
+            setIntent(Intent(this, WidgetDashboard::class.java).setAction(Intent.ACTION_MAIN))
         }
         if (acceptShare && intent?.action == Intent.ACTION_SEND && intent.type?.substringBefore(';')?.trim() == "text/plain") {
-            val body = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotEmpty() }
-                ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
-            val draft = parseSharedText(body, intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT),
-                intent.getCharSequenceExtra(Intent.EXTRA_TITLE))
+            val draft = intent.serviceDraft()
             widgetLaunches.consumed(widgetLaunches.pending)
             widgetLaunches.showAboveShare(false)
             capture.receive(draft, sharedSetupId(intent), newTask)
@@ -419,7 +414,7 @@ open class MainActivity : FragmentActivity() {
     }
 
     private fun clearShareIntent() {
-        setIntent(Intent(this, DashboardActivity::class.java).setAction(Intent.ACTION_MAIN))
+        setIntent(Intent(this, WidgetDashboard::class.java).setAction(Intent.ACTION_MAIN))
     }
 
     private fun cancelShare() {

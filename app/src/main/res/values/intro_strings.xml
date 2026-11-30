@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intro_directory">Your self-hosted services</string>
+    <string name="intro_directory_body">Keep your links and apps in one place.\nSee them when your server or VPN is down.</string>
+    <string name="intro_vpn">VPN for the visit</string>
+    <string name="intro_vpn_body">Connect when you open a service that needs it.\nDisconnect after you leave or on a schedule.</string>
+    <string name="intro_privacy">Only your sites and VPN app</string>
+    <string name="intro_privacy_body">No account, analytics, ads or Escale servers.\nYour setup stays here until you export or share it.</string>
+    <string name="intro_network_details">What Escale connects to</string>
+    <string name="intro_privacy_details">Escale checks the addresses you enter and fetches page titles and icons there. A Flame import reads the server you select. Your browser or app opens your services. Escale sends VPN commands to your VPN app on this phone. Source code opens GitHub and Install opens an app store, both in another app.\n\nYour configuration leaves the phone only when you choose to export a JSON file or share it. Android backup and device transfer are disabled.</string>
+    <string name="intro_page_position">Page %1$d of %2$d</string>
+    <string name="intro_announcement">%1$s. %2$s</string>
+    <string name="intro_start">Start</string>
+</resources>

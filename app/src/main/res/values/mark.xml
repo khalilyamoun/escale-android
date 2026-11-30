@@ -1,0 +1,4 @@
+<resources>
+    <!-- Doorway is shared by the launcher, dashboard, system icons and widget previews. -->
+    <string name="mark_doorway_path" translatable="false">M10,53V28a22,22 0,0 1,44 0V52L37,60V29l6.5,-3.75A12,12 0,0 0,20 28V53Z</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_icon">App icon</string>
+    <string name="app_icon_doorway">Doorway</string>
+    <string name="app_icon_mooring">Mooring</string>
+    <string name="app_icon_waypoint">Waypoint</string>
+    <string name="app_icon_landing">Landing</string>
+    <string name="app_icon_pixel">Pixel</string>
+    <string name="app_icon_launcher_note">Your launcher may remove the old shortcut or take a few seconds to refresh.</string>
+    <string name="app_icon_failed">Your launcher could not apply this icon.</string>
+    <string name="app_icon_restore">Use the %1$s icon when replacing settings</string>
+</resources>

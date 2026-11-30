@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 72 72" role="img">
+  <title>Escale · Landing</title>
+  <rect id="background" x="-22" y="-22" width="108" height="108" fill="#17181A" />
+  <path id="foreground" fill="#FFFFFF" fill-rule="evenodd"
+        d="M53,9H33a23,23 0,0 0,0 46h20V45H33a13,13 0,0 1,-12.4 -9H44v-8H20.6A13,13 0,0 1,33 19h20Z" />
+</svg>

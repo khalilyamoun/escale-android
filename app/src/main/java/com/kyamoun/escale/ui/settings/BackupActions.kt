@@ -16,6 +16,7 @@ import androidx.core.content.FileProvider
 import com.kyamoun.escale.ui.theme.TextAction
 import com.kyamoun.escale.AppServices
 import com.kyamoun.escale.R
+import com.kyamoun.escale.ui.components.ToggleRow
 import com.kyamoun.escale.ui.components.LoadingLine
 import com.kyamoun.escale.domain.*
 import com.kyamoun.escale.ui.components.DetailGrid
@@ -86,6 +87,7 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
             confirmButton = { TextAction(onClick = document.clear) { Text(stringResource(R.string.cancel)) } })
     }
     document.config?.let { backup ->
+        var useBackupIcon by remember(backup, local.appearance.appIcon) { mutableStateOf(false) }
         var saving by remember(backup) { mutableStateOf(false) }
         var failure by remember(backup) { mutableStateOf<String?>(null) }
         fun save(transform: (Config) -> Config) {
@@ -101,7 +103,7 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
         }
         fun replace(authenticated: Boolean) = save { current ->
             check(authenticated || !backup.security.enabled || current.security.enabled)
-            backup
+            backup.forRestore(current, useBackupIcon)
         }
         FormDialog(onDismissRequest = { if (!saving) document.clear() },
             title = { Text(stringResource(R.string.restore_backup)) },
@@ -113,6 +115,10 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
                     DetailValue(R.string.settings_custom_themes, backup.appearance.customThemes.size.toString()),
                 ))
                 Text(stringResource(R.string.import_scope), style = MaterialTheme.typography.bodyMedium)
+                if (document.hasAppIcon && backup.appearance.appIcon != local.appearance.appIcon) {
+                    ToggleRow(stringResource(R.string.app_icon_restore, stringResource(backup.appearance.appIcon.label)),
+                        useBackupIcon, { useBackupIcon = it }, enabled = !saving)
+                }
                 if (failure == null && local.setups.size >= MAX_SETUPS && backup.setups.size == 1)
                     Text(stringResource(R.string.setup_limit), style = MaterialTheme.typography.bodyMedium)
                 failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }

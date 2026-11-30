@@ -1,4 +1,79 @@
-# Implementation notes
+# Development notes
+
+## Escale publication checks
+
+Doorway is the default icon. All five launcher choices are device-wide and travel in the JSON appearance
+settings. Replace all offers an initially off switch when the file explicitly names a different icon.
+Merge, Add as new setup and older files preserve the local icon. On Android 13+ the launcher change
+is atomic. Earlier versions enable the selected entry first. Startup and package replacement reconcile
+the saved selection. The HOME activity and its role component are independent of those changes.
+
+The privacy audit traced metadata, both HTTP clients used for checks, the Flame reader, DNS, VPN intents,
+Custom Tabs, Android shortcuts, widgets, document providers and share grants. Redirects and HTML icon
+links now stay on the original scheme, host and port. For a site that sends clients elsewhere for SSO
+or icons, enter the final URL or an explicit icon override. A cross-origin redirect still demonstrates
+reachability of the original site. Removing EmojiCompat's automatic initializer prevents its startup
+request to a downloadable-font provider. [Network and local data flows](../PRIVACY.md)
+
+### Verified offline
+
+- Kotlin 2.4.21 compiled the changed application sources and the domain layer in short standalone batches against SDK 37.2 and the pinned libraries. Cached application classes supplied unchanged references. All 204 JVM tests passed together, including all 160 selection/enabled-alias combinations, legacy backup handling and same-origin redirects.
+- AAPT2 compiled and linked the resources. The pinned manifest merger combined the app and 67 library manifests. The result has five launcher aliases, one enabled by default, a single HOME entry, stable share and widget targets, cloud-backup and device-transfer exclusions and no downloadable-font initializer.
+- The five vector masters were checked at 16, 24 and 48 px, in monochrome and with launcher masks. Every painted foreground stays within the centered 66 dp safe circle. The archived originals match the files from the previous revision.
+- A review of tracked paths, URLs, example addresses and common credential patterns found no tracked signing keys, local property files or environment files. The repository keeps its MIT license. Maven license findings and font credits are in the [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+### Before publishing
+
+1. Done: the Gradle wrapper was regenerated from Gradle 9.9.3 with the official `distributionSha256Sum` (4f2135b7…2b1e4b) and is committed; `gradlew` keeps its executable bit.
+2. Verify the GitHub repository address in `res/values/ui_strings.xml` (`source_url`) against the public destination. Enable private vulnerability reporting in GitHub settings and check the CI action pins against their labeled releases. Run `./gradlew testDebugUnitTest lintDebug assembleDebug` from a clean checkout with JDK 21 and SDK 37.2.
+3. On API 26–32 and 33+, pin a widget and a service shortcut, make Escale the default HOME, and try all five icons. Check Direct Share from a browser, plain sharing, Cancel from a cold and warm task, the QS tile and notification actions. Reinstall a higher-version build over the same signed application ID, then check the selected icon, widget tap, shortcuts and default HOME again. The system launcher controls refresh timing and home-screen shortcut retention.
+4. Swipe all intro slides and use Next, Skip, Start and Back. Rotate on each page, try landscape and 200% text size, and have TalkBack read the settled slide and controls. Confirm onboarding completes once. Check widget previews on an older and a current launcher and launch each installed VPN provider in the support table.
+5. Export and import a nondefault icon. Try Replace all with the icon switch off and on, a legacy file, Merge and Add as new setup. Confirm Android’s backup and device-transfer paths omit private data. Test same-origin redirects, an off-site login or favicon, and an explicit external icon URL using sample services.
+6. Capture Home, Appearance and VPN settings with sample data and add the images under `docs/screenshots/`. Build and verify the release APK with `./gradlew lintRelease assembleRelease`. Supply the four `ESCALE_*` signing values privately. The store listing and changelog use version code 13. For the first published build, use the intended version code and matching changelog.
+
+Android treats a previous application ID as a separate installation. To move an existing directory
+from that installation, export its JSON before removing it and import it into Escale. Widgets, the HOME
+role and VPN grants are assigned by Android per installation.
+
+
+### Changed files
+
+Kotlin package directories below use `com/kyamoun/escale/`. The working notes moved from `NOTES.md` and `SPEC.md` to `docs/development-notes.md` and `docs/spec.md`. The old design files moved into `design/logo/archive/`.
+
+| Directory | Files |
+| --- | --- |
+| Repository root | `.gitignore`, `AGENTS.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `PRIVACY.md`, `README.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md` |
+| `.github` | `PULL_REQUEST_TEMPLATE.md` |
+| `.github/ISSUE_TEMPLATE` | `bug.md`, `feature.md` |
+| `.github/workflows` | `ci.yml` |
+| `app` | `build.gradle.kts` |
+| `app/src/main` | `AndroidManifest.xml` |
+| `main Kotlin` | `DashboardActivity.kt`, `EscaleApp.kt`, `MainActivity.kt` |
+| `main Kotlin/automation` | `BootReceiver.kt`, `NotificationHelper.kt`, `VpnTileService.kt` |
+| `main Kotlin/data` | `FaviconCache.kt`, `HttpFetch.kt`, `ServiceProber.kt` |
+| `main Kotlin/domain` | `AppIcon.kt`, `ConfigCodec.kt`, `SiteRequests.kt`, `Theme.kt` |
+| `main Kotlin/launcher` | `LauncherIcons.kt`, `ShareShortcuts.kt` |
+| `main Kotlin/ui` | `EscaleRoot.kt` |
+| `main Kotlin/ui/settings` | `AppIconPicker.kt`, `BackupActions.kt`, `BackupDocument.kt`, `ThemeEditorScreen.kt` |
+| `main Kotlin/ui/setup` | `IntroSlides.kt`, `SetupScreen.kt` |
+| `main Kotlin/widget` | `WidgetAppearance.kt`, `WidgetIntents.kt`, `WidgetLaunches.kt`, `WidgetVpnCommand.kt`, `WidgetVpnControls.kt` |
+| `app/src/main/res/drawable` | `ic_escale.xml`, `ic_landing_foreground.xml`, `ic_launcher_foreground.xml`, `ic_mooring_foreground.xml`, `ic_notification.xml`, `ic_pixel_foreground.xml`, `ic_waypoint_foreground.xml`, `widget_preview_mark.xml`, `widget_preview_service.xml`, `widget_preview_services.xml`, `widget_preview_status.xml`, `widget_preview_timers.xml`, `widget_preview_vpn.xml` |
+| `app/src/main/res/layout` | `widget_status.xml`, `widget_timers.xml`, `widget_vpn_compact.xml` |
+| `app/src/main/res/mipmap-anydpi-v26` | `ic_launcher.xml`, `ic_launcher_landing.xml`, `ic_launcher_mooring.xml`, `ic_launcher_pixel.xml`, `ic_launcher_round.xml`, `ic_launcher_waypoint.xml` |
+| `app/src/main/res/mipmap-anydpi-v33` | `ic_launcher.xml`, `ic_launcher_landing.xml`, `ic_launcher_mooring.xml`, `ic_launcher_pixel.xml`, `ic_launcher_round.xml`, `ic_launcher_waypoint.xml` |
+| `app/src/main/res/values` | `app_icon_strings.xml`, `backup_usage_strings.xml`, `colors.xml`, `intro_strings.xml`, `mark.xml` |
+| `app/src/main/res/xml` | `data_extraction_rules.xml` |
+| `test Kotlin/data` | `ProbeRedirectTest.kt` |
+| `test Kotlin/domain` | `AppIconTest.kt`, `ProbeCertificateTest.kt`, `SharedLinkTest.kt`, `SiteRequestsTest.kt` |
+| `design/logo` | `README.md`, `doorway.svg`, `landing.svg`, `mooring.svg`, `pixel.svg`, `waypoint.svg` |
+| `design/logo/archive` | `README.md`, `concept-a.svg`, `concept-b.svg`, `concept-c.svg`, `concepts.png` |
+| `docs` | `development-notes.md`, `spec.md`, `vpn-providers.md` |
+| `docs/screenshots` | `README.md` |
+| `fastlane/metadata/android/en-US` | `full_description.txt`, `short_description.txt`, `title.txt` |
+| `fastlane/metadata/android/en-US/changelogs` | `13.txt` |
+| `third_party/apache-2.0` | `LICENSE.txt` |
+
+The ignore-rule change also exposes the existing `gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar`. The Gradle 9.9.3 properties file and MIT license were already present.
 
 ## Home screen widgets
 
@@ -37,7 +112,7 @@ Kotlin paths below start at `com/kyamoun/escale/`.
 | `res/xml/` | `widget_{service,services,status,timers,vpn}_info.xml` |
 | `res/values/` | `widget_config_strings.xml`, `widget_navigation.xml`, `widget_style.xml`, `widget_views.xml`, `widget_vpn.xml`, plus `res/values-v31/widget_dimensions.xml` |
 | Tests | `data/AutomationSessionTest.kt`, `data/SetupTimerDeadlinesTest.kt`, `domain/WidgetBindingTest.kt`, `domain/WidgetRefreshTest.kt`, `domain/WidgetStatusTest.kt`, `domain/WidgetVpnPolicyTest.kt` |
-| Documentation | `SPEC.md`, `NOTES.md` |
+| Documentation | `docs/spec.md`, `docs/development-notes.md` |
 
 ### Widget device checks
 
@@ -312,7 +387,7 @@ On a device, try the ten themes with small and large text. Check Terminal’s ty
 
 ## Icon
 
-Register, concept A, stacks two mirrored `bd` pairs on a 16-unit grid. The foreground fits inside the adaptive icon’s 66 dp safe circle. API 33 adds the monochrome layer. Setup, lock and the white small notification icon use the same paths. [Three concepts and rationales](design/logo/README.md)
+The five Escale marks share an adaptive safe area and a single-color silhouette. [Current designs and rationale](../design/logo/README.md)
 
 ## Storage and measurements
 
@@ -399,7 +474,7 @@ Standalone Kotlin 2.4.21 compiled the final application against the 58 cached re
 - SAF imports accept up to 1 MiB of UTF-8 JSON. If the private configuration cannot be read or an invalid file cannot be archived, Retry reloads the original. Public launcher actions stay available during recovery. On a low-storage test device, verify failed automation writes show the storage message and the drawer still launches apps.
 - Start a VPN-based ad blocker, then try the Tailscale Turn on action and a VPN-only service. Verify the installed receiver's primary and alternate actions. With idle-off disabled, start a guided quick timer, leave for the provider and kill the Escale process. Check the network wakeup and original hard-off deadline during inexact alarm delivery.
 - With the device unlocked and Escale locked, tap the tile, cancel, rotate and unlock. Confirm the original action executes once. Repeat with an expired background grace period and on both sides of API 34. From the launcher's manual Unlock page, Back should return to public Home.
-- Edit notes in one task while moving or deleting the service in the other. Try a second finger during a cross-group drag and edge scroll. Check that a redirect to an unreachable host reports the destination error and that disabling every probe leaves the history file's timestamp stable.
+- Edit notes in one task while moving or deleting the service in the other. Try a second finger during a cross-group drag and edge scroll. Check that a same-origin redirect to an unreachable endpoint reports the destination error and that disabling every probe leaves the history file's timestamp stable.
 
 ## Unslop verification
 

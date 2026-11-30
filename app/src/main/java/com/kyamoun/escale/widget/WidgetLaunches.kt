@@ -29,12 +29,13 @@ internal class WidgetLaunches(private val saved: SavedStateHandle) : ViewModel()
     var overShare by mutableStateOf(saved.get<Boolean>("widgetOverShare") == true)
         private set
 
-    fun receive(context: Context, intent: Intent, sharing: Boolean) {
+    fun receive(context: Context, intent: Intent, sharing: Boolean): Boolean {
         val launch = WidgetIntents.serviceTarget(context, intent)?.let { WidgetLaunch(service = it) }
-            ?: widgetVpnCommand(intent)?.let { WidgetLaunch(vpn = it) } ?: return
+            ?: widgetVpnCommand(intent)?.let { WidgetLaunch(vpn = it) } ?: return false
         saved["widgetLaunch"] = ConfigCodec.json.encodeToString(WidgetLaunch.serializer(), launch)
         pending = launch
         showAboveShare(sharing)
+        return true
     }
 
     fun consumed(launch: WidgetLaunch?) {

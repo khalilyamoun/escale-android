@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 72 72" role="img">
+  <title>Escale · Waypoint</title>
+  <rect id="background" x="-22" y="-22" width="108" height="108" fill="#F9F9FA" />
+  <path id="foreground" fill="#2D5BE3" fill-rule="evenodd"
+        d="M6,52V44h5c6,0 9,-4 11,-8a11,11 0,0 1,12 -15c5,-7 11,-9 18,-9h6v8h-5c-6,0 -9,4 -11,8a11,11 0,0 1,-12 15c-5,7 -11,9 -18,9Z M27,32a5,5 0,1 0,10 0a5,5 0,1 0,-10 0Z" />
+</svg>

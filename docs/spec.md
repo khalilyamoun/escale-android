@@ -2,7 +2,7 @@
 
 A small native Android app that replaces a web dashboard (Flame/Homer style) for
 people who self-host. It is generic: nothing about one homelab is hardcoded, and
-it may become a public GitHub project.
+the source is intended for public distribution under the MIT license.
 
 Package id: `com.kyamoun.escale`. Display name: `Escale`.
 
@@ -39,7 +39,7 @@ first, if “Ask before turning off” is enabled).
   lifecycle-viewmodel-compose, kotlinx-serialization-json, kotlinx-coroutines-android,
   androidx.browser (Custom Tabs), androidx.biometric 1.1.0, core-ktx, junit4 for JVM tests,
   kotlinx-coroutines-test. Ask before adding anything else (write the reason in
-  NOTES.md instead of adding it).
+  docs/development-notes.md instead of adding it).
 - HTTP with `HttpURLConnection` on `Dispatchers.IO`.
 - Persistence: one JSON document (`config.json` in `filesDir`), written
   atomically (temp file + rename), serialized with kotlinx.serialization, with a
@@ -47,7 +47,7 @@ first, if “Ask before turning off” is enabled).
   (last activity time, VPN session start, pending prompt) goes in a small
   separate `state.json` or SharedPreferences.
 - Release build: R8 minify + shrinkResources on. Target APK < 4 MB.
-- Do not add the Gradle wrapper jar or scripts. The maintainer generates them.
+- Maintainers generate and commit the Gradle 9.9.3 wrapper and pin the distribution checksum.
   Put `org.gradle.workers.max=2`, `org.gradle.jvmargs=-Xmx3g -XX:+UseParallelGC`,
   `org.gradle.caching=true`, `org.gradle.configuration-cache=true` and
   `android.useAndroidX=true` in `gradle.properties`.
@@ -90,7 +90,7 @@ Service { id, name, kind: Link | App = Link, url (required for Link, optional fo
           needsVpn: Boolean = true, probeEnabled: Boolean = true,
           probeCertificate?: { origin, sha256, serviceOrigin }, notes: String = "" }
 HealthCheck { id, name, url, timeoutMs = 4000, acceptStatus: "2xx-3xx" | "any" (default "2xx-3xx") }
-Appearance { selectedThemeId, customThemes: List<Theme>, showGroups,
+Appearance { appIcon: Doorway | Mooring | Waypoint | Landing | Pixel = Doorway, selectedThemeId, customThemes: List<Theme>, showGroups,
              layoutOverride?, columnsOverride?, iconStyleOverride? }
 Theme { id, name, isDark, colors, shape: { cornerRadiusDp: 0..20 },
         density: Comfortable|Compact, fontFamily: Geist|System|GeistMono,
@@ -111,8 +111,10 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
 
 ## Screens
 
-1. **First run (setup)**: Five short steps, each skippable, all editable later in
-   Settings:
+1. **First run.** Three swipeable slides introduce the offline directory, VPN on demand and privacy.
+   Skip and Start lead to the first setup step. Next, Back and page dots support navigation.
+   The slide text and controls scroll together at large type sizes or in a short window. The privacy slide
+   explains network operations and manual export. Five skippable setup steps follow. All are editable in Settings:
    1. Name the first setup (default “Home”). Explain that a setup keeps its own services and VPN.
       Give a home lab and a work example. Further setups are optional and available from the title on Home.
    2. Connection uses the same **VPN app** choice as Add setup and VPN & automation.
@@ -159,6 +161,18 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
 6. **Settings**: appearance (theme, layout, columns, groups, icons), backup
    (export/import JSON via SAF `CreateDocument`/`OpenDocument`, import from
    Flame), about (version, link to source).
+
+### App icon
+
+Settings → Appearance → App icon previews Doorway, Mooring, Waypoint, Landing and Pixel.
+Doorway is the install default and supplies the in-app, notification, Quick Settings and widget preview marks.
+Each launcher alias has an adaptive foreground inside the centered 66 dp circle on a 108 dp layer,
+a background and an Android 13 monochrome layer. A switch changes only the launcher aliases.
+Exactly one launcher entry is enabled after each selection and on restoration after a package update.
+The optional HOME role has its own stable component. Widget actions and share targets use permanent
+activity components. A launcher can take a few seconds to refresh or remove an existing home-screen shortcut.
+The icon belongs to the device appearance settings. Importing a JSON file previews the choice and
+requires confirmation to change it. A setup-only import preserves the current icon.
 
 ### Share a service
 
@@ -240,7 +254,7 @@ with the activity resumed. Cancellation leaves a manual Unlock action. Rotation 
 authentication request. Biometric lockout offers the system credential when available. The
 launcher keeps Apps, phone and emergency access public and prompts when a protected area opens.
 
-## VPN control (the killer feature)
+## VPN control
 
 Interface:
 
@@ -361,7 +375,9 @@ full custom themes, selected theme, VPN, schedules, checks, app lock, pin identi
 certificate pins, service notes and suggestion exclusions. Share uses a read-only temporary grant on a cache FileProvider URI.
 
 Import validates the document and previews setups, services, checks and custom themes. Replace all
-restores the entire config. Enabling app lock through restore requires local authentication.
+restores the config. The device keeps its app icon unless the user enables the icon switch in the
+restore preview and confirms Replace all. Older files without an explicit icon retain the local choice.
+Enabling app lock through restore requires local authentication.
 Merge matches setups by ID, then by case-insensitive name. It appends unmatched setups within
 the ten-setup limit. Within a match, it preserves the local VPN, timers, thresholds and order, appends links by unique URL and App
 services by package and profile serial, combines pins and
@@ -454,7 +470,8 @@ provide precise alternatives. Cross-group moves and group reordering offer Undo.
 
 From visible, screen-on Home, probe each enabled service with a URL on resume, pull to refresh, VPN change and
 every 60 seconds. Limit concurrency to four and total elapsed time to five seconds per probe. Use HEAD,
-retry unsupported HEAD with a one-byte ranged GET and follow at most three HTTP redirects. Any HTTP
+retry unsupported HEAD with a one-byte ranged GET and follow at most three same-origin HTTP redirects.
+A redirect outside the origin counts as an HTTP response from the configured site and ends the probe. Any HTTP
 response, including 401 or 500, demonstrates reachability. Health checks keep their independent HTTP
 acceptance rules. Setup and per-service switches control probing.
 
@@ -476,7 +493,7 @@ change use successful samples in the last ten. Success rates cover the last ten 
 Store at most fifty measurements per service in private memory and disk history. New and migrated
 services enable probing by default. For a self-signed HTTPS endpoint, the details sheet can show
 the leaf certificate’s SHA-256 fingerprint. Explicit trust binds that exact certificate to the
-service and HTTPS host/port, including a redirected endpoint. Probes still check hostname and
+service and HTTPS host/port, including a same-origin redirected endpoint. Probes still check hostname and
 validity. TLS policy for browsers, metadata, favicons and health checks stays under platform control.
 Debug builds log probe errors with their origin and omit URL paths, credentials and query strings.
 
@@ -493,9 +510,19 @@ unreachable, say so (likely VPN off) and offer [Turn on VPN].
 
 Fetch and cache favicons on disk (`cacheDir/icons/<sha1(host)>.png`): try
 `<origin>/apple-touch-icon.png`, then `<link rel=icon>` from the page HTML,
-then `<origin>/favicon.ico`; decode with `BitmapFactory` (skip SVG); max 64 KB,
+then `<origin>/favicon.ico`; resolve page-selected icons on the original scheme, host and port. Decode with `BitmapFactory` (skip SVG); max 64 KB,
 4 s timeout. Fall back to a monogram (first letter on a tinted square). Do not
 retry a failed fetch more than once per day.
+
+## Privacy
+
+Escale has no account, analytics, ads or servers of its own. The app resolves and contacts user-entered
+service, icon override, health and Flame addresses. Its HTTP clients never follow server-selected
+links outside the original scheme, host and port. VPN commands use local Android IPC. Opening a
+service hands it to the chosen app or browser. Export and sharing use Android's document picker
+or sharesheet, and only explicit export or sharing releases the configuration. Android backup and
+device transfer are excluded. See [the privacy statement](../PRIVACY.md) for local system surfaces,
+storage, the optional GitHub and store actions, and what those other apps receive.
 
 ## Design
 
@@ -508,7 +535,7 @@ Internal-tool feel, no "AI slop":
   Connected uses the theme accent, disconnected uses red, degraded uses amber
   and unknown uses grey. Graphite’s accent is cobalt `#2D5BE3`.
 - Font: Geist (sans) and Geist Mono for URLs/latency/numbers, bundled in
-  `res/font/` (the maintainer adds the TTFs: reference
+  `res/font/` (reference
   `R.font.geist_regular`, `geist_medium`, `geist_semibold`,
   `geist_mono_regular`; keep a fallback to `FontFamily.Default` behind one
   `Typography` definition so a missing font is a one-line change).
@@ -548,7 +575,7 @@ Internal-tool feel, no "AI slop":
 - README.md: what it does, screenshots placeholder, supported VPN providers
   table, build instructions, privacy statement (no telemetry, only calls the URLs
   you configure), license MIT.
-- Write `NOTES.md` with anything that could not be done, any assumptions, and
+- Update `docs/development-notes.md` with anything that could not be done, any assumptions, and
   anything the maintainer must verify on a real device.
 
 ## Package layout

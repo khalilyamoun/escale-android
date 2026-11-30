@@ -105,7 +105,7 @@ private fun SetupNavigation(step: Int, back: () -> Unit, skip: () -> Unit, enabl
     FlowRow(Modifier.widthIn(max = 720.dp).fillMaxWidth()
         .padding(horizontal = if (LocalTheme.current.compact) 16.dp else 20.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-        if (step > 0) TextAction(onClick = back) { Text(stringResource(R.string.back)) }
+        TextAction(onClick = back) { Text(stringResource(R.string.back)) }
         TextAction(onClick = skip) { Text(stringResource(R.string.skip)) }
         Button(onClick = next, enabled = enabled, shape = MaterialTheme.shapes.small) {
             Text(stringResource(if (step < 4) R.string.next else R.string.finish))

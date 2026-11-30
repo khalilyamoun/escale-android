@@ -13,7 +13,7 @@ import android.os.Build
 import android.text.format.DateFormat
 import java.util.Date
 import androidx.core.app.NotificationCompat
-import com.kyamoun.escale.DashboardActivity
+import com.kyamoun.escale.WidgetDashboard
 import com.kyamoun.escale.R
 import com.kyamoun.escale.quickVpnTimers
 import com.kyamoun.escale.vpn.VpnResult
@@ -85,7 +85,7 @@ class NotificationHelper(private val context: Context) {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentIntent(PendingIntent.getActivity(context, 901,
-                Intent(context, DashboardActivity::class.java).putExtra("open_automation", true),
+                Intent(context, WidgetDashboard::class.java).putExtra("open_automation", true),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
 

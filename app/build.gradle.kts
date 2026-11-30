@@ -23,8 +23,8 @@ android {
         applicationId = "com.kyamoun.escale"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.0.0-preview13"
+        versionCode = 14
+        versionName = "1.0.0-preview14"
     }
 
     if (releaseCredentials.values.all { it != null }) {
@@ -51,6 +51,11 @@ android {
         compose = true
         buildConfig = true
     }
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("third_party"))
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

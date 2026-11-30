@@ -1,0 +1,7 @@
+Keep your self-hosted services in a directory on your phone. You can still find a service when its server or your VPN is down.
+
+Add a web address or installed app, share a link from your browser, or import a Flame directory. Group services by setup and check which ones respond.
+
+Choose a VPN app for each setup. Escale can request a connection before you open a service, then turn it off after you leave, after an idle period or on a schedule. Some VPN apps need you to confirm changes yourself.
+
+Use widgets for services, status and VPN timers, or set Escale as your home screen. Export your setups as JSON when you want a copy. Escale has no account, ads or analytics.

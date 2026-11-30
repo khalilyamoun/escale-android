@@ -55,6 +55,7 @@ data class Appearance(
     val columnsOverride: Int? = null,
     val iconStyleOverride: IconStyle? = null,
     val showAddresses: Boolean = true,
+    val appIcon: AppIcon = AppIcon.Doorway,
 ) {
     fun resolve(systemDark: Boolean = false): Theme {
         val id = if (selectedThemeId == "system") {

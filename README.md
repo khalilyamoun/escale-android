@@ -1,110 +1,82 @@
 # Escale
 
-Escale keeps a self-hosted service directory on your Android phone. The directory holds links and installed apps, including personal and work-profile copies. The dashboard shows connectivity, check results and the current VPN state, and can connect on demand when a server is unreachable.
+Escale keeps a directory of your self-hosted services on your Android phone. You can see every link and app even when the server or VPN is down. Open a service and Escale can bring up its VPN for the visit, then disconnect after you leave or at a scheduled time.
 
-- Tap the name at the top left of Home to switch setups. Each setup keeps its own services, VPN, schedules and history. You can keep up to ten for different machines or uses.
-- Organize services into groups, switch between grid, list and compact views, and drag to reorder. Graphite is the default among ten built-in themes.
-- Share a URL from a browser, add it by hand, or select entries from a Flame import. Services open in their configured Android app or a Custom Tab.
-- Run up to ten health checks per setup. Services with a reachability URL or linked check show a quality indicator. Hold a service for probe history, HTTP, TLS, latency, group and usage details. A failed probe shows a red cross immediately.
-- Turn the VPN on for a schedule or a fixed timer. Escale can ask before turning it off after you leave or when a setup is idle. The event log keeps the last 50 automation events.
-- Enable **Settings → Security → App lock** to require local authentication on launch. Escale opens the system prompt automatically once the dashboard has focus. Cancelling leaves an Unlock button. Choose immediate locking or a background grace period of 1, 5 or 15 minutes. While enabled, app lock protects the dashboard in Recents and blocks screenshots. VPN notification actions remain available.
+## Features
 
-Android 8.0 (API 26) or newer. No account or companion server is required.
+- Keep up to ten setups, each with its own services, groups, VPN, schedules and health checks.
+- Add web links by hand, share them from a browser or import selected entries from Flame. Add installed apps from personal or work profiles.
+- Open links in a browser tab or their Android app. Check service reachability, latency, TLS details and recent measurements.
+- Control your VPN from the dashboard, a Quick Settings tile or a widget. Use a fixed timer, schedule, idle delay or leave delay.
+- Choose a grid, list or compact directory. Settings → Appearance includes themes and five launcher icons. The default theme uses Geist and cobalt on charcoal.
+- Use Escale as your Android Home app for a searchable app drawer and a dock. Protect the directory with Android biometrics or the device credential.
+- Export, share and restore a JSON configuration. A restore preview shows what the file contains. Merge and setup-only imports preserve device settings.
 
 ## Screenshots
 
-Device screenshots of Home, Health and VPN automation will follow device verification. The [icon concept sheet](design/logo/concepts.png) shows the selected launcher mark and two alternatives.
+Paths reserved for device captures. [Screenshot directory](docs/screenshots/)
 
-## Appearance
+| Screen | Planned file |
+| --- | --- |
+| Service directory | `docs/screenshots/home.png` |
+| Appearance and app icons | `docs/screenshots/appearance.png` |
+| VPN and automation | `docs/screenshots/vpn.png` |
 
-Open **Settings → Appearance → Theme** to select a theme. Graphite uses cobalt on charcoal, Ink has a black background, and Terminal uses amber and Geist Mono. System switches between Graphite and Paper with Android’s light or dark setting.
+## Requirements
 
-Choose **Customize** to make an editable copy. The home preview reflects your colors, corner radius, density, icons, font and layout. Colors accept hex values or swatches. The editor flags text contrast below 4.5:1. Rename and Duplicate manage copies. Reset to built-in selects the original and keeps the copy for later.
+Android 8.0 (API 26) or later. Install a supported VPN app if your services need one. Escale also works with services on your LAN or the public internet.
 
-## Using Escale as Home
+## VPN support
 
-Open **Settings → Launcher → Use as home screen**, then select Escale in Android’s chooser.
-**Apps** opens the searchable drawer. Press Enter to launch the first match, or hold an app for
-App info, uninstall, pinning or **Add to services**. The dock sits below services. The launcher settings also control
-wallpaper and system bars. Home returns to the directory. With app lock active, the drawer,
-dialer and emergency dialer remain accessible.
-
-Hold and release an item for its menu, or hold and drag to reposition it. Group headers accept
-services, including empty groups in edit mode. Move actions are also available through TalkBack.
-Configure suggestions in a theme’s layout. **Settings → Privacy** controls external app usage
-access and clears local opening history.
-
-## Working with services
-
-Choose **+ → App** to add Immich, Home Assistant, Jellyfin or another installed app.
-Pick the personal or work copy, choose a group and save. **Needs VPN** is on by default.
-To monitor its server, add a reachability URL or link a health check. Tapping the entry
-always launches the app. A long press shows its package, version, profile and VPN state.
-Edit a service to switch between App and Link while keeping its place and dock pin.
-
-Use the search button or **Ctrl+K** to find a service by name, hostname, group or app package. **Enter** opens
-the first match, **Ctrl+N** adds a service and **Ctrl+R** refreshes Home. Hold a service to copy or
-share the URL, pin it next to your apps, or duplicate it as an editable draft. Service notes are
-included in backups and are intended for operational hints. **Share status** in the Home menu
-shares connectivity, VPN state and health-check counts.
-
-An App marked **Needs VPN** connects through the selected provider before launch. If the
-connection fails, Escale opens the app and shows a short notice. Under **VPN & automation**,
-enable **Turn on before opening web services** for the same connection check when opening links marked
-**Needs VPN**. With **Suggest turning on VPN** enabled, an unreachable web service offers
-**Turn on VPN and open** in its details. For self-signed HTTPS, inspect the presented fingerprint in the service sheet
-and choose **Trust this certificate**. This grants trust to that service’s probes only.
-
-## VPN providers
-
-| Provider | Control | Setup |
+| Provider | What Escale can do | What you may need to do |
 | --- | --- | --- |
-| Tailscale | Broadcast with a guided fallback | Install Tailscale and sign in |
-| WireGuard | Broadcast with a guided fallback | Enter the tunnel name, allow remote control in WireGuard and grant tunnel control when requested |
-| OpenVPN for Android | Guided activity | Select or enter a profile |
-| OpenVPN Connect | Guided | Connect or disconnect in the provider app |
-| Other VPN app | Guided | Choose an installed app or use Android VPN settings |
-| No VPN | VPN controls hidden | Use public or local services directly |
+| Tailscale | Request connect or disconnect by broadcast, then check the VPN state | Sign in and select the tailnet in Tailscale. Escale cannot switch tailnets. If the receiver is unavailable, connect in the app. |
+| WireGuard | Request a named tunnel up or down | Enter its exact name, enable remote control in WireGuard and grant tunnel control. |
+| OpenVPN for Android | Open the provider’s connect or disconnect activity for a profile | Approve control or select a profile when asked. Background actions may need a notification tap. |
+| OpenVPN Connect and other VPN apps | Open the selected app or Android VPN settings | Connect and disconnect there. |
+| No VPN | Open local or public services directly | Select No VPN for that setup. |
 
-Escale observes the system VPN transport. Android can report a VPN established by another provider. Background requests that require user interaction open the provider through a notification. [Provider intents and behavior](docs/vpn-providers.md)
+Android can hide the VPN owner and tunnel name. Escale checks the observed connection and its own session records before it acts. Another app’s VPN, always-on policies, or delayed alarms can affect automation. [Provider details](docs/vpn-providers.md)
 
-## Automation
+## Permissions
 
-Schedules run for every setup. Switching Home leaves the current VPN connected. Only the setup that owns or uniquely identifies the live VPN can turn it off. An enabled schedule can protect a session overnight. For example, turn on at 22:00 and turn off at 14:00 the next day. **Keep on for 30 min**, **Keep on for 1 h** and **Keep on for 2 h** each set a fixed turn-off time. The Quick Settings tile starts the 30-minute timer when off and turns the VPN off when on. Long-press for the other durations and automation settings.
+| Permission | Use |
+| --- | --- |
+| `INTERNET` | Read titles, icons, Flame entries and reachability results from addresses you enter. |
+| `ACCESS_NETWORK_STATE` | Read Android’s connection and VPN state. |
+| `ACCESS_LOCAL_NETWORK` | Reach LAN services on Android versions that require local network consent. |
+| `USE_BIOMETRIC` | Unlock the directory with Android’s authentication prompt. |
+| `USE_FINGERPRINT` | AndroidX Biometric supports the fingerprint prompt on older Android releases. |
+| `PACKAGE_USAGE_STATS` | If you grant usage access, include other apps you open in local suggestions. |
+| `ACCESS_HIDDEN_PROFILES` | As the default Home app, list apps in profiles that Android makes accessible. |
+| `REQUEST_DELETE_PACKAGES` | Open Android’s uninstall confirmation from the app drawer. |
+| `RECEIVE_BOOT_COMPLETED` | Restore schedules and redraw widgets after a restart. |
+| `SCHEDULE_EXACT_ALARM` | Run VPN timers and schedules on time when you grant exact-alarm access. |
+| `POST_NOTIFICATIONS` | Show VPN status, confirmation prompts and guided actions. |
+| `com.wireguard.android.permission.CONTROL_TUNNELS` | Ask WireGuard to change the named tunnel. |
+| `com.kyamoun.escale.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX restricts internal broadcasts to apps signed with the same key. |
 
-In **Settings → VPN & automation → Turn off automatically**, **After leaving the app** counts time away from this setup. **When idle** counts time since you last used it or opened a service. **Ask before turning off** applies to both. Grant notifications for questions and guided actions. Exact-alarm access improves timing. With inexact alarms or Doze, Android can deliver an alarm late. Optional traffic activity uses whole-device counters.
+## Privacy
+
+Your configuration stays on your phone. Escale has no account, analytics, ads or servers of its own. It contacts the service, icon, health-check and Flame addresses you enter. It opens services in your browser or selected app and sends commands to your VPN app on the device. Your configuration leaves the phone only when you choose to export a JSON file or share it.
+
+Automatic requests stay on the scheme, host and port you supplied. Widgets normally read local results. Tapping refresh on a Status widget runs its setup’s checks. Android cloud backup and device transfer are excluded. The Source code and Install actions explicitly open GitHub or the app store in another app. [Full privacy statement](PRIVACY.md)
 
 ## Build
 
-Use JDK 21, Gradle 9.9.3 and Android SDK Platform 37.2. The app uses AGP 9.5.3 with built-in Kotlin, Kotlin Compose and serialization plugins 2.4.21, Compose BOM 2026.11.01 and AndroidX Biometric 1.1.0. It targets API 37 and supports API 26 and up.
-
-Generate the wrapper locally if needed, then build and verify.
+Use JDK 21 and Android SDK Platform 37.2. The Gradle wrapper pins 9.9.3. The project uses AGP 9.5.3, Kotlin 2.4.21 and Compose BOM 2026.11.01.
 
 ```sh
-gradle wrapper --gradle-version 9.9.3
-./gradlew testDebugUnitTest lintRelease assembleDebug assembleRelease
+./gradlew assembleDebug
+./gradlew testDebugUnitTest lintDebug
 ```
 
-Release builds use R8 and resource shrinking. Set all four Gradle properties or environment variables to sign a release APK — `ESCALE_KEYSTORE`, `ESCALE_KEYSTORE_PASSWORD`, `ESCALE_KEY_ALIAS` and `ESCALE_KEY_PASSWORD`. With incomplete credentials the release APK is unsigned. The APK size target is under 4 MB.
+The debug APK is written to `app/build/outputs/apk/debug/`. For a signed release, set `ESCALE_KEYSTORE` to a private keystore path and provide `ESCALE_KEYSTORE_PASSWORD`, `ESCALE_KEY_ALIAS` and `ESCALE_KEY_PASSWORD` in your environment. Run `./gradlew assembleRelease`. Keep the keystore and signing credentials outside version control. Without all four values, Gradle produces an unsigned release.
 
-The four bundled Geist fonts are in `app/src/main/res/font/`. [Geist license](third_party/geist/LICENSE.txt)
+## Contributing
 
-## Privacy and storage
+Build and test changes locally, then open a pull request. Report security issues privately. [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
-Escale allows cleartext HTTP so you can open and probe LAN services that have no HTTPS endpoint.
+## License and credits
 
-Escale has no telemetry, ads or remote account. The app makes HTTP requests to the service, health, Flame and icon addresses you configure, including redirects and favicon links returned by those sites. On Android 17 and later, grant local network access for LAN endpoints.
-
-Export or Share saves one dated JSON file with all setups, their services and VPN settings, app lock preferences, themes,
-pins, schedules, probe thresholds and suggestion block list. It may contain private URLs and credentials.
-Import previews the file and offers **Replace all**, **Merge** and, for single-setup backups,
-**Add as new setup**. Merge matches setups by ID or name, keeps local settings and combines
-links by URL and App services by package and profile. A personal copy and a work copy can
-share the same server URL and remain distinct. Replace all can restore app lock after device authentication.
-
-Usage history, probe samples and automation logs stay on the phone. Internal opens are retained for up
-to 90 days or 5,000 events per setup. External app history requires separate Android usage access. Service quality
-keeps the latest 50 probes per service. Disable probing for a setup in **Settings → Connection quality** or
-individually in the service editor.
-
-[Implementation notes and device checks](NOTES.md) · [MIT license](LICENSE)
+Escale is distributed under the MIT license. Geist and Geist Mono are by Vercel and basement.studio and are bundled under the SIL Open Font License 1.1. [MIT license](LICENSE) · [Geist license](third_party/geist/LICENSE.txt) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Icon designs](design/logo/README.md)

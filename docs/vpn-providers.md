@@ -55,4 +55,4 @@ No VPN controls or automation are shown. Changing the provider does not disconne
 - Simultaneous schedule events prefer OFF. Late delivery applies the latest due event, including overnight boundaries. A fixed timer temporarily takes priority over idle-off.
 - Runtime events persist in a separate private SharedPreferences JSON value as a fifty-entry ring buffer. Schedules and idle deadlines are restored on boot, package replacement, time/time-zone changes and config changes. After a wall-clock change the calendar uses the new local time. Fixed timers use elapsed-realtime alarms and keep their remaining duration across clock adjustments during the same boot.
 
-No provider behavior could be verified against installed third-party apps in the offline development sandbox. This document describes the implemented contract from `SPEC.md`.
+Provider behavior depends on the installed version and Android policy. The [specification](spec.md) describes the contract and the [development notes](development-notes.md) list the device checks.

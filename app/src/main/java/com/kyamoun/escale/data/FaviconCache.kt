@@ -9,6 +9,7 @@ import android.os.Build
 import android.util.LruCache
 import com.kyamoun.escale.domain.Service
 import com.kyamoun.escale.domain.WebUrl
+import com.kyamoun.escale.domain.resolveOnOrigin
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
@@ -43,8 +44,7 @@ class FaviconCache(context: Context) {
             val rel = attributes["rel"].orEmpty().lowercase(java.util.Locale.ROOT).split(Regex("\\s+"))
             attributes["href"]?.takeIf { "icon" in rel || "apple-touch-icon" in rel }
                 ?.takeUnless { attributes["type"].orEmpty().contains("svg", ignoreCase = true) }
-                ?.let { runCatching { URI(response.finalUrl).resolve(unescape(it)).toString() }.getOrNull() }
-                ?.takeIf(::isHttp)
+                ?.let { resolveOnOrigin(response.finalUrl, unescape(it)) }
         }
         PageMetadata(title, icon)
     }

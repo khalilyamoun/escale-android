@@ -74,9 +74,9 @@ internal class ProbeRequest(
                 if (code < 100) throw java.io.IOException("Invalid HTTP response")
                 if (code in listOf(301,302,303,307,308) && redirects < 3) {
                     val next = connection.getHeaderField("Location")?.let { location ->
-                        try { URL(url, location) } catch (_: MalformedURLException) { null }
+                        resolveOnOrigin(url.toString(), location)?.let(::URL)
                     }
-                    if (next != null && next.protocol in listOf("http","https")) {
+                    if (next != null) {
                         // Even a saved HEAD fallback belongs to the previous endpoint.
                         observed.set(null)
                         url = next

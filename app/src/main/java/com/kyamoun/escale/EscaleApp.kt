@@ -7,6 +7,7 @@ import android.os.Bundle
 import com.kyamoun.escale.automation.AlarmScheduler
 import com.kyamoun.escale.automation.AutomationEngine
 import com.kyamoun.escale.automation.NotificationHelper
+import com.kyamoun.escale.launcher.LauncherIcons
 import com.kyamoun.escale.launcher.AppCatalog
 import com.kyamoun.escale.launcher.ShareShortcuts
 import com.kyamoun.escale.data.UsageHistory
@@ -127,10 +128,11 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
     val launcherApps = AppCatalog(context, scope)
     val usage = UsageHistory(context, configStore)
     val probes = ProbeHistory(context, configStore, stateStore)
+    internal val launcherIcons = LauncherIcons(context, configStore, scope)
     internal val shareShortcuts = ShareShortcuts(context, scope)
 
     init {
-        shareShortcuts.observe(configStore)
+        shareShortcuts.observe(configStore, launcherIcons.active)
         scope.launch(Dispatchers.IO) {
             combine(configStore.config, configStore.recoveryRequired) { config, recovering ->
                 if (recovering) null else Triple(config.activeSetupId, config.setups.map { it.id }, config.privacy.includeExternal)

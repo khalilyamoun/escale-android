@@ -36,19 +36,21 @@ object ConfigCodec {
 
     fun decode(text: String): Config = decodeWithMigration(text).config
 
-    fun decode(input: InputStream): Config {
+    fun decode(input: InputStream): Config = readBackup(input).config
+
+    internal fun readBackup(input: InputStream): DecodedConfig {
         val bytes = ByteArrayOutputStream()
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         while (true) {
             val remaining = MAX_IMPORT_BYTES - bytes.size()
             val count = input.read(buffer, 0, minOf(buffer.size, remaining + 1))
-            if (count < 0) return decode(bytes.toString("UTF-8"))
+            if (count < 0) return decodeWithMigration(bytes.toString("UTF-8"))
             if (count > remaining) throw BackupTooLarge()
             bytes.write(buffer, 0, count)
         }
     }
 
-    internal data class DecodedConfig(val config: Config, val migrated: Boolean)
+    internal data class DecodedConfig(val config: Config, val migrated: Boolean, val hasAppIcon: Boolean)
 
     internal fun decodeWithMigration(text: String): DecodedConfig {
         val document = json.parseToJsonElement(text) as? JsonObject
@@ -73,7 +75,8 @@ object ConfigCodec {
             2 -> migrateToSetups(document)
             else -> throw IllegalArgumentException("Unsupported configuration schema: $version")
         }
-        return DecodedConfig(validate(config), migrated = version < CURRENT_SCHEMA)
+        return DecodedConfig(validate(config), migrated = version < CURRENT_SCHEMA,
+            hasAppIcon = (document["appearance"] as? JsonObject)?.containsKey("appIcon") == true)
     }
 
     private fun migrateToSetups(document: JsonObject): Config {

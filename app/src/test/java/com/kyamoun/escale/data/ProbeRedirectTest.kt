@@ -10,8 +10,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProbeRedirectTest {
-    private val proxy = "http://127.0.0.1/ui"
-    private val destination = "http://private.invalid/"
+    private val proxy = "http://192.168.1.20/ui"
+    private val destination = "http://192.168.1.20/login"
     private val route = LinkRoute(false, LinkNetwork.Wifi)
 
     // An IP literal keeps the optional DNS metadata lookup for the HEAD fallback offline.
@@ -31,6 +31,14 @@ class ProbeRedirectTest {
         assertEquals(ProbeError.Dns, sample.error)
         assertNull(sample.httpCode)
         assertNull(sample.latencyMs)
+    }
+
+    @Test fun redirectToAnotherHostNeverOpensTheDestination() {
+        val request = ProbeRequest(route, { 0L }) { url ->
+            assertEquals(proxy, url.toString())
+            response(url, 302, "https://other.example.test/login")
+        }
+        assertEquals(302, request.run(proxy, null, AtomicReference()).httpCode)
     }
 
     @Test fun redirectWithoutAFollowableLocationIsTheTerminalResponse() {

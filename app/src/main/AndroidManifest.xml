@@ -41,6 +41,7 @@
     <application
         android:name=".EscaleApp"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -62,16 +63,19 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity-alias>
+        <!-- EmojiCompat otherwise asks a downloadable-font provider for a font at startup. -->
+        <provider android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup" android:exported="false"
+            tools:node="merge" tools:ignore="MissingClass">
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove"/>
+        </provider>
         <provider android:name="androidx.core.content.FileProvider" android:exported="false"
             android:authorities="${applicationId}.files" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths"/>
         </provider>
-        <activity android:name=".DashboardActivity" android:exported="true" android:launchMode="singleTask">
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
+        <activity android:name=".DashboardActivity" android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" android:noHistory="true"
+            android:taskAffinity="" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -82,8 +86,53 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
-        <activity-alias android:name=".WidgetDashboard" android:targetActivity=".DashboardActivity"
-            android:exported="false"/>
+        <!-- Widgets hold pending intents for this private component across icon and app updates. -->
+        <activity android:name=".WidgetDashboard" android:exported="false" android:launchMode="singleTask"/>
+        <activity-alias android:name=".LauncherDoorway" android:targetActivity=".DashboardActivity"
+            android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
+            android:enabled="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+        </activity-alias>
+        <activity-alias android:name=".LauncherMooring" android:targetActivity=".DashboardActivity"
+            android:icon="@mipmap/ic_launcher_mooring" android:roundIcon="@mipmap/ic_launcher_mooring"
+            android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+        </activity-alias>
+        <activity-alias android:name=".LauncherWaypoint" android:targetActivity=".DashboardActivity"
+            android:icon="@mipmap/ic_launcher_waypoint" android:roundIcon="@mipmap/ic_launcher_waypoint"
+            android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+        </activity-alias>
+        <activity-alias android:name=".LauncherLanding" android:targetActivity=".DashboardActivity"
+            android:icon="@mipmap/ic_launcher_landing" android:roundIcon="@mipmap/ic_launcher_landing"
+            android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+        </activity-alias>
+        <activity-alias android:name=".LauncherPixel" android:targetActivity=".DashboardActivity"
+            android:icon="@mipmap/ic_launcher_pixel" android:roundIcon="@mipmap/ic_launcher_pixel"
+            android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+        </activity-alias>
         <activity android:name=".widget.WidgetConfigureActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
@@ -132,7 +181,7 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_timers_info"/>
         </receiver>
         <!-- Only the tile can deliver a deferred command to the dashboard through this entry. -->
-        <activity-alias android:name=".TileDashboard" android:targetActivity=".DashboardActivity"
+        <activity-alias android:name=".TileDashboard" android:targetActivity=".WidgetDashboard"
             android:exported="false"/>
         <receiver android:name=".automation.AutomationReceiver" android:exported="false"/>
         <receiver android:name=".automation.BootReceiver" android:exported="false">

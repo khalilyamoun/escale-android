@@ -58,6 +58,8 @@ internal fun widgetQualityName(level: QualityLevel) = when (level) {
 }
 
 internal fun RemoteViews.label(id: Int, value: String, color: Int) {
+    // The picker uses the layout's Doorway mark. Give the installed widget its full title space.
+    if (id == R.id.widget_title) setTextViewCompoundDrawablesRelative(id, 0, 0, 0, 0)
     setTextColor(id, color)
     setTextViewText(id, value)
 }

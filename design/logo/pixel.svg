@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 72 72" role="img">
+  <title>Escale · Pixel</title>
+  <rect id="background" x="-22" y="-22" width="108" height="108" fill="#2D5BE3" />
+  <path id="foreground" fill="#FFFFFF" fill-rule="evenodd"
+        d="M18,7.5H46V14.5H53V35.5H25V42.5H46V49.5H53V56.5H18V49.5H11V14.5H18Z M25,21.5V28.5H39V21.5Z" />
+</svg>

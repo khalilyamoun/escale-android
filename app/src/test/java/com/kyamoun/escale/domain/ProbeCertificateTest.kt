@@ -20,11 +20,11 @@ class ProbeCertificateTest {
     }
 
     @Test fun originValidationAndConfigRoundTrip() {
-        val url = "https://[::1]:443/test"
+        val url = "https://[2001:db8::20]:443/test"
         val pin = ProbeCertificate.presented(url,url,byteArrayOf(1,2,3))
-        assertEquals("https://[::1]",pin.origin)
+        assertEquals("https://[2001:db8::20]",pin.origin)
         assertFalse(pin.copy(sha256 = "12").matches(url))
-        assertFalse(pin.copy(origin = "https://[::1]/malformed").matches(url))
+        assertFalse(pin.copy(origin = "https://[2001:db8::20]/malformed").matches(url))
         val config = Config().editSetup { it.copy(services = listOf(Service("s","Dashboard",url,probeCertificate=pin))) }
         assertEquals(config,ConfigCodec.decode(ConfigCodec.encode(config)))
         assertThrows(IllegalArgumentException::class.java) {

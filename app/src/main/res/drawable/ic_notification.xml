@@ -1,8 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
-    android:viewportWidth="16" android:viewportHeight="16">
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M1,1H3V3H6V4H7V6H6V7H1Z M3,4H5V6H3Z M15,1H13V3H10V4H9V6H10V7H15Z M13,4H11V6H13Z M1,9H3V11H6V12H7V14H6V15H1Z M3,12H5V14H3Z M15,9H13V11H10V12H9V14H10V15H15Z M13,12H11V14H13Z"/>
+    android:viewportWidth="66" android:viewportHeight="66">
+    <group android:translateX="1" android:translateY="0">
+        <path
+            android:fillColor="@android:color/white"
+            android:fillType="evenOdd"
+            android:pathData="@string/mark_doorway_path" />
+    </group>
 </vector>

@@ -5,7 +5,7 @@ import org.junit.Test
 
 class SharedLinkTest {
     @Test fun preservesAUrlSharedOnItsOwn() {
-        assertEquals("https://[fd00::1]", sharedLink("https://[fd00::1]"))
+        assertEquals("https://[2001:db8::20]", sharedLink("https://[2001:db8::20]"))
         assertEquals("https://wiki.lan/page(a).", sharedLink("https://wiki.lan/page(a)."))
         assertEquals("http://192.168.1.20:3000", parseSharedText(" http://192.168.1.20:3000 ").url)
     }
@@ -21,8 +21,8 @@ class SharedLinkTest {
     }
 
     @Test fun normalizesLanNamesPortsAndIpsUsingTheExistingHttpsDefault() {
-        for (host in listOf("escale:8090", "192.168.1.20:3000", "photos.lan", "tailnet-name.ts.net",
-                "192.168.1.20", "localhost", "localhost:8443/status", "lab:65535", "[fd00::2]:8443/path?q=1")) {
+        for (host in listOf("photos:8090", "192.168.1.20:3000", "photos.lan", "example.ts.net",
+                "192.168.1.20", "localhost", "localhost:8443/status", "lab:65535", "[2001:db8::21]:8443/path?q=1")) {
             assertEquals(SharedDraft("https://$host"), parseSharedText(host))
         }
         assertNull(sharedLink("photos.lan:66000"))

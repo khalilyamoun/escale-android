@@ -3,6 +3,7 @@ package com.kyamoun.escale.widget
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import com.kyamoun.escale.WidgetDashboard
 import android.net.Uri
 import com.kyamoun.escale.AppServices
 import com.kyamoun.escale.R
@@ -56,7 +57,7 @@ internal fun widgetVpnControls(app: AppServices, widgetId: Int, setup: Setup): W
 }
 
 private fun vpnPendingIntent(context: Context, command: WidgetVpnCommand, activity: Boolean): PendingIntent {
-    val intent = if (activity) Intent().setClassName(context, "${context.packageName}.WidgetDashboard")
+    val intent = if (activity) Intent(context, WidgetDashboard::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Intent(context, WidgetVpnReceiver::class.java)
     intent.action = WIDGET_VPN_ACTION
     intent.data = Uri.Builder().scheme("escale-widget").authority("vpn").appendPath(command.widgetId.toString())

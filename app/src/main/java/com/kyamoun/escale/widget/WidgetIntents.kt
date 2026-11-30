@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import com.kyamoun.escale.WidgetDashboard
 import android.net.Uri
 import android.os.Build
 import com.kyamoun.escale.domain.Config
@@ -40,7 +41,7 @@ internal object WidgetIntents {
     fun service(context: Context, id: Int, binding: WidgetBinding, serviceId: String? = null): PendingIntent {
         val data = address(context, id, "open").appendPath(binding.setupId)
         if (serviceId != null) data.appendPath(serviceId)
-        val intent = Intent(OPEN).setClassName(context, "${context.packageName}.WidgetDashboard").setData(data.build())
+        val intent = Intent(context, WidgetDashboard::class.java).setAction(OPEN).setData(data.build())
         // Only a collection template accepts a row's fill-in service ID. The explicit recipient,
         // action and bound widget/setup are fixed before handing the token to the launcher.
         val flags = if (serviceId != null) PendingIntent.FLAG_IMMUTABLE
@@ -55,7 +56,7 @@ internal object WidgetIntents {
     }
 
     fun serviceTarget(context: Context, intent: Intent): WidgetServiceTarget? {
-        if (intent.component?.className != "${context.packageName}.WidgetDashboard" || intent.action != OPEN) return null
+        if (intent.component?.className != WidgetDashboard::class.java.name || intent.action != OPEN) return null
         val parts = parts(context, intent, "open") ?: return null
         if (parts.size !in 3..4) return null
         val id = parts[0].toIntOrNull() ?: return null

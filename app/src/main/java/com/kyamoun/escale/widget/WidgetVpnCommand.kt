@@ -2,7 +2,7 @@ package com.kyamoun.escale.widget
 
 import android.content.Context
 import android.content.Intent
-import com.kyamoun.escale.BuildConfig
+import com.kyamoun.escale.WidgetDashboard
 import com.kyamoun.escale.domain.Config
 import com.kyamoun.escale.domain.ConfigCodec
 import com.kyamoun.escale.domain.VpnConfig
@@ -33,7 +33,7 @@ internal const val WIDGET_VPN_ACTION = "com.kyamoun.escale.widget.VPN"
 internal const val WIDGET_VPN_EXTRA = "widgetVpnCommand"
 
 internal fun widgetVpnCommand(intent: Intent?): WidgetVpnCommand? =
-    if (intent?.component?.className == "${BuildConfig.APPLICATION_ID}.WidgetDashboard") readVpnCommand(intent) else null
+    if (intent?.component?.className == WidgetDashboard::class.java.name) readVpnCommand(intent) else null
 
 internal fun readVpnCommand(intent: Intent): WidgetVpnCommand? {
     if (intent.action != WIDGET_VPN_ACTION) return null

@@ -11,10 +11,12 @@ import androidx.core.graphics.drawable.IconCompat
 import com.kyamoun.escale.DashboardActivity
 import com.kyamoun.escale.R
 import com.kyamoun.escale.data.ConfigStore
+import com.kyamoun.escale.domain.AppIcon
 import com.kyamoun.escale.domain.recentShareSetups
 import com.kyamoun.escale.domain.shareShortcutOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -34,18 +36,17 @@ internal fun sharedSetupId(intent: Intent): String? {
 internal class ShareShortcuts(private val context: Context, private val scope: CoroutineScope) {
     private val foreground = MutableStateFlow(0)
     private val preferences = context.getSharedPreferences("share_shortcuts", Context.MODE_PRIVATE)
-    private val dashboard = ComponentName(context, DashboardActivity::class.java)
 
-    fun observe(store: ConfigStore) {
+    fun observe(store: ConfigStore, activeIcon: StateFlow<AppIcon?>) {
         if (Build.VERSION.SDK_INT < 29) return
         scope.launch(Dispatchers.IO) {
             val directory = combine(store.config, store.recoveryRequired) { config, recovering ->
                 if (recovering) null else config.activeSetupId to config.setups.map { it.id to it.name }
             }.distinctUntilChanged()
-            combine(directory, foreground) { value, _ -> value }.collect { value ->
-                if (value != null) {
+            combine(directory, activeIcon, foreground) { value, icon, _ -> value to icon }.collect { (value, icon) ->
+                if (value != null && icon != null) {
                     try {
-                        publish(value.first, value.second)
+                        publish(value.first, value.second, icon.component(context))
                     } catch (failure: RuntimeException) {
                         Log.w("Escale", "Could not update sharing shortcuts", failure)
                     }
@@ -67,7 +68,7 @@ internal class ShareShortcuts(private val context: Context, private val scope: C
         }
     }
 
-    private fun publish(active: String, setups: List<Pair<String, String>>) {
+    private fun publish(active: String, setups: List<Pair<String, String>>, owner: ComponentName) {
         val names = setups.toMap()
         val ids = names.keys.toList()
         val previous = try {
@@ -81,7 +82,7 @@ internal class ShareShortcuts(private val context: Context, private val scope: C
         val flags = ShortcutManagerCompat.FLAG_MATCH_MANIFEST or ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or
             ShortcutManagerCompat.FLAG_MATCH_PINNED or ShortcutManagerCompat.FLAG_MATCH_CACHED
         val existing = ShortcutManagerCompat.getShortcuts(context, flags).distinctBy { it.id }
-        val otherSlots = existing.count { !it.id.startsWith(PREFIX) && it.activity == dashboard &&
+        val otherSlots = existing.count { !it.id.startsWith(PREFIX) && it.activity == owner &&
             (it.isDynamic || it.isDeclaredInManifest) }
         val capacity = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context) - otherSlots
         val targets = shareShortcutOrder(ids, recent, capacity)
@@ -94,33 +95,34 @@ internal class ShareShortcuts(private val context: Context, private val scope: C
         if (restored.isNotEmpty()) ShortcutManagerCompat.enableShortcuts(context, restored)
 
         val desired = targets.mapIndexed { rank, setupId ->
-            shortcut(setupId, names.getValue(setupId), rank)
+            shortcut(setupId, names.getValue(setupId), rank, owner)
         }
-        if (desired.any { target -> own.none { it.isDynamic && it.isEnabled && it.id == target.id &&
+        if (desired.any { target -> own.none { it.isDynamic && it.isEnabled && it.activity == owner && it.id == target.id &&
                 it.shortLabel.toString() == target.shortLabel.toString() && it.rank == target.rank } }) {
             ShortcutManagerCompat.addDynamicShortcuts(context, desired)
         }
         val renamedPins = own.filter { it.isPinned }.mapNotNull { pin ->
             val id = pin.id.removePrefix(PREFIX)
             val name = names[id] ?: return@mapNotNull null
-            if (id in targets || pin.shortLabel.toString() == context.getString(R.string.share_add_to_setup, name)) {
+            if (id in targets || (pin.activity == owner &&
+                    pin.shortLabel.toString() == context.getString(R.string.share_add_to_setup, name))) {
                 null
             } else {
-                shortcut(id, name, pin.rank)
+                shortcut(id, name, pin.rank, owner)
             }
         }
         if (renamedPins.isNotEmpty()) ShortcutManagerCompat.updateShortcuts(context, renamedPins)
     }
 
-    private fun shortcut(setupId: String, name: String, rank: Int): ShortcutInfoCompat {
+    private fun shortcut(setupId: String, name: String, rank: Int, owner: ComponentName): ShortcutInfoCompat {
         val shortcutId = PREFIX + setupId
-        // Launchers may also expose the same shortcut from the app icon.
+        // Android requires a MAIN/LAUNCHER owner. The actual intent and XML share target stay stable.
         val launch = Intent(context, DashboardActivity::class.java).setAction(Intent.ACTION_SEND)
             .setType("text/plain").putExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID, shortcutId)
         return ShortcutInfoCompat.Builder(context, shortcutId)
             .setShortLabel(context.getString(R.string.share_add_to_setup, name))
             .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
-            .setIntent(launch).setActivity(dashboard).setCategories(setOf(CATEGORY))
+            .setIntent(launch).setActivity(owner).setCategories(setOf(CATEGORY))
             .setRank(rank).setLongLived(true).build()
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +72,11 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
                             vertical = 8.dp)) { HomePreview(services, preview, directory, appearance.showAddresses) }
                     FormColumn(Modifier.weight(1f)) {
                         if (!stickyPreview) HomePreview(services, preview, directory, appearance.showAddresses)
+                        val iconFailed by services.launcherIcons.failed.collectAsStateWithLifecycle()
+                        val activeIcon by services.launcherIcons.active.collectAsStateWithLifecycle()
+                        AppIconPicker(activeIcon ?: appearance.appIcon, iconFailed, services.launcherIcons::retry) { icon ->
+                            onAppearance { it.copy(appIcon = icon) }
+                        }
                         ThemeChoice(appearance, onAppearance)
                         if (!custom) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

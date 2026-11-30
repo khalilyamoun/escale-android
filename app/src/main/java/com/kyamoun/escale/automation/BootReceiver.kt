@@ -16,6 +16,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val services = context.awaitAppServices()
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) services.launcherIcons.reconcile()
                 val reason = context.getString(when (intent.action) {
                     Intent.ACTION_BOOT_COMPLETED -> R.string.system_restart
                     Intent.ACTION_MY_PACKAGE_REPLACED -> R.string.setup_app_update

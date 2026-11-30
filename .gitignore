@@ -4,12 +4,13 @@
 local.properties
 *.jks
 *.keystore
+*.p12
+*.pfx
+.env
+.env.*
 .idea/
 *.iml
 captures/
 keystore.properties
 dist/
-gradle/wrapper/gradle-wrapper.jar
-gradlew
-gradlew.bat
 .ref/

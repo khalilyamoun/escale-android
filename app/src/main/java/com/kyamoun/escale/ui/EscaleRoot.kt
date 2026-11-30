@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
@@ -44,6 +45,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.Alignment
 import com.kyamoun.escale.ui.settings.*
+import com.kyamoun.escale.ui.setup.IntroSlides
 import com.kyamoun.escale.ui.setup.SetupScreen
 import kotlinx.coroutines.launch
 
@@ -70,6 +72,8 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
     val refreshing by services.healthChecker.refreshing.collectAsStateWithLifecycle()
     val storageError by services.configStore.error.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(if (runtime.setupComplete) Screen.Home else Screen.Setup) }
+    val introVisible = screen == Screen.Setup && setupStep < 0
+    val introState = rememberSaveableStateHolder()
     var returnScreen by rememberSaveable { mutableStateOf(Screen.Home) }
     var initialServiceJson by rememberSaveable { mutableStateOf<String?>(null) }
     val initialService = remember(initialServiceJson) {
@@ -99,7 +103,7 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
     }
     fun updateSetup(transform: (Setup) -> Setup) = update { it.editSetup(setupId, transform) }
     val monitor = dashboardRefresh(services, config,
-        visible = screen == Screen.Home || screen == Screen.Health || screen == Screen.Setup, home = screen == Screen.Home)
+        visible = screen == Screen.Home || screen == Screen.Health || (screen == Screen.Setup && !introVisible), home = screen == Screen.Home)
     fun refresh() { openFailed = false; monitor.all() }
     fun undoMove(action: () -> Unit) {
         scope.launch {
@@ -181,8 +185,8 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
             else -> if (runtime.setupComplete) Screen.Home else Screen.Setup
         }
     }
-    BackHandler(launcherMode && (screen == Screen.Home || (screen == Screen.Setup && setupStep == 0))) { /* Stay home. */ }
-    PredictiveBackHandler(screen != Screen.Home && (screen != Screen.Setup || setupStep > 0)) { progress ->
+    BackHandler(launcherMode && (screen == Screen.Home || introVisible)) { /* Stay home. */ }
+    PredictiveBackHandler(screen != Screen.Home && !introVisible) { progress ->
         try { progress.collect { }; if (screen == Screen.Setup) onSetupStep(setupStep - 1) else goBack() } catch (_: CancellationException) { /* Gesture cancelled. */ }
     }
     val banner = BannerSelector.select(BannerInput(network.hasNetwork,network.internetValidated,
@@ -203,7 +207,7 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
         DashboardBar(title = when(screen) {
             Screen.Home -> config.activeSetup.name
             Screen.Setups -> stringResource(R.string.setups)
-            Screen.Setup -> stringResource(R.string.setup_step,setupStep + 1)
+            Screen.Setup -> if (introVisible) stringResource(R.string.app_name) else stringResource(R.string.setup_step,setupStep + 1)
             Screen.Service -> stringResource(if (editingService) R.string.edit_service else R.string.add_service)
             Screen.Health -> stringResource(R.string.health_checks)
             Screen.Automation -> if (config.setups.size == 1) stringResource(R.string.vpn_automation) else
@@ -288,7 +292,9 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
                             highlightId = shareDestination?.takeIf { !it.open && it.setupId == setupId }?.serviceId,
                             onHighlightShown = { shareDestination?.let(onShareArrived) })
                     }
-                    Screen.Setup -> SetupScreen(services,config,setupStep,onSetupStep,{
+                    Screen.Setup -> if (introVisible) {
+                        introState.SaveableStateProvider("slides") { IntroSlides { onSetupStep(0) } }
+                    } else SetupScreen(services,config,setupStep,onSetupStep,{
                         scope.launch {
                             runCatching { services.stateStore.update { it.copy(setupComplete = true) } }
                                 .onSuccess { screen = Screen.Home }

@@ -1,13 +1,14 @@
 package com.kyamoun.escale.data
 
 import com.kyamoun.escale.domain.WebUrl
+import com.kyamoun.escale.domain.resolveOnOrigin
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 
 internal data class HttpBytes(val bytes: ByteArray, val contentType: String, val finalUrl: String)
 
-/** Bounded reads and redirects; never permits a redirect to file/content/etc. */
+/** Limit both the response size and the destinations a server can select. */
 internal object HttpFetch {
     fun get(url: String, maxBytes: Int, timeoutMs: Int = 4000, prefixOnly: Boolean = false): HttpBytes {
         var current = url
@@ -25,7 +26,7 @@ internal object HttpFetch {
                 if (status in listOf(301, 302, 303, 307, 308)) {
                     check(redirect < 5) { "Too many redirects" }
                     val location = connection.getHeaderField("Location") ?: error("Redirect has no location")
-                    current = uri.resolve(location).toString()
+                    current = resolveOnOrigin(current, location) ?: error("Redirect leaves the configured site")
                 } else {
                     check(status in 200..299) { "HTTP $status" }
                     check(prefixOnly || connection.contentLengthLong <= maxBytes) { "Response exceeds $maxBytes bytes" }

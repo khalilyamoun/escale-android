@@ -6,7 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.kyamoun.escale.DashboardActivity
+import com.kyamoun.escale.WidgetDashboard
 import com.kyamoun.escale.ProcessAuthentication
 import com.kyamoun.escale.R
 import com.kyamoun.escale.awaitAppServices
@@ -82,7 +82,7 @@ class VpnTileService : TileService() {
                 trigger = getString(R.string.setup_trigger_tile))
             val intent = when (result) {
                 is VpnResult.NeedsUser -> result.intent
-                is VpnResult.Failed -> Intent(this@VpnTileService, DashboardActivity::class.java)
+                is VpnResult.Failed -> Intent(this@VpnTileService, WidgetDashboard::class.java)
                     .putExtra("open_automation", true)
                 VpnResult.Sent -> return@launch
             }

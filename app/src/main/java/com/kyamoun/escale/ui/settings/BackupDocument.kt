@@ -17,6 +17,7 @@ internal class BackupDocument(
     val uri: String?,
     val config: Config?,
     val error: Int?,
+    val hasAppIcon: Boolean,
     val choose: () -> Unit,
     val clear: () -> Unit,
 ) {
@@ -29,7 +30,7 @@ internal fun rememberBackupDocument(): BackupDocument {
     val resolver = LocalContext.current.contentResolver
     var uri by rememberSaveable { mutableStateOf<String?>(null) }
     var readCount by rememberSaveable { mutableIntStateOf(0) }
-    var config by remember(uri, readCount) { mutableStateOf<Config?>(null) }
+    var decoded by remember(uri, readCount) { mutableStateOf<ConfigCodec.DecodedConfig?>(null) }
     var error by remember(uri, readCount) { mutableStateOf<Int?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { choice ->
         if (choice != null) {
@@ -40,8 +41,8 @@ internal fun rememberBackupDocument(): BackupDocument {
     LaunchedEffect(uri, readCount) {
         val source = uri ?: return@LaunchedEffect
         try {
-            config = withContext(Dispatchers.IO) {
-                checkNotNull(resolver.openInputStream(source.toUri())).use { ConfigCodec.decode(it) }
+            decoded = withContext(Dispatchers.IO) {
+                checkNotNull(resolver.openInputStream(source.toUri())).use { ConfigCodec.readBackup(it) }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -51,7 +52,7 @@ internal fun rememberBackupDocument(): BackupDocument {
             error = R.string.invalid_backup
         }
     }
-    return BackupDocument(uri, config, error,
+    return BackupDocument(uri, decoded?.config, error, decoded?.hasAppIcon == true,
         { launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
         { uri = null })
 }
