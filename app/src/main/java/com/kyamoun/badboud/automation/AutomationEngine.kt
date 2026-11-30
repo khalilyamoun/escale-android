@@ -299,9 +299,11 @@ class AutomationEngine(
 
     private fun mayRetryLeave(change: PendingChange): Boolean = leave.mayRetry(change)
 
+    /** Verified by Badboud, or an already-connected tunnel that can only belong to the active setup. */
     val verifiedConnection = combine(configStore.config, monitor.state, stateStore.state) { config, network, state ->
-        state.ownerSetupId == config.activeSetupId && state.bootCount == boot && state.verified(config.vpn, network.vpnHandle, network.vpnOwnerUid)
-    }
+        (state.ownerSetupId == config.activeSetupId && state.bootCount == boot && state.verified(config.vpn, network.vpnHandle, network.vpnOwnerUid)) ||
+            session.owner(config, state, network) == config.activeSetupId
+    }.flowOn(Dispatchers.IO)
 
     val selectedConnection = combine(configStore.config, monitor.state, stateStore.state) { config, network, state ->
         session.owner(config, state, network) == config.activeSetupId
@@ -315,7 +317,8 @@ class AutomationEngine(
     fun isSelectedVpnConnected(): Boolean {
         val state = stateStore.state.value
         val network = monitor.state.value
-        return state.ownerSetupId == configStore.config.value.activeSetupId && state.bootCount == boot && state.verified(configStore.config.value.vpn, network.vpnHandle, network.vpnOwnerUid)
+        return (state.ownerSetupId == configStore.config.value.activeSetupId && state.bootCount == boot && state.verified(configStore.config.value.vpn, network.vpnHandle, network.vpnOwnerUid)) ||
+            isSelectedVpnInUse()
     }
 
     suspend fun confirmGuided(change: PendingChange, handle: Long): Boolean {

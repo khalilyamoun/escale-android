@@ -65,4 +65,13 @@ class SetupVpnPolicyTest {
         assertEquals(listOf(expiry, work), orderedVpnAlarms(listOf(home, work), expiry))
         assertEquals(listOf(home, work), orderedVpnAlarms(listOf(home, work), expiry.copy(at = 15)))
     }
+
+    @Test fun hiddenOwnerFallsBackToTheOnlyVpnSetupOrTheLastOwnerOfThisNetwork() {
+        assertEquals("home", SetupVpnPolicy.owner(null, false, emptyList(), listOf("home")))
+        assertNull(SetupVpnPolicy.owner(null, false, emptyList(), listOf("home", "work")))
+        assertEquals("work", SetupVpnPolicy.owner("work", true, emptyList(), listOf("home", "work")))
+        assertNull(SetupVpnPolicy.owner("work", false, emptyList(), listOf("home", "work")))
+        assertEquals("work", SetupVpnPolicy.owner(null, false, listOf("work"), listOf("home")))
+        assertNull(SetupVpnPolicy.owner(null, false, listOf("home", "work"), listOf("home")))
+    }
 }

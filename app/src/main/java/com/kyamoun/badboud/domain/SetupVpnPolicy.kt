@@ -2,9 +2,17 @@ package com.kyamoun.badboud.domain
 
 /** Android exposes one VPN. A setup owns it only for the lifetime of that network handle. */
 internal object SetupVpnPolicy {
-    fun owner(recorded: String?, sameNetwork: Boolean, matches: List<String>): String? {
+    /**
+     * [hidden] lists the setups that could own the VPN when Android hides the owner UID, which it does
+     * for every app other than the VPN app itself. A tunnel started outside Badboud (the VPN app, boot,
+     * always-on) then belongs to the only setup that uses a VPN, or to the setup that last owned this network.
+     */
+    fun owner(recorded: String?, sameNetwork: Boolean, matches: List<String>, hidden: List<String> = emptyList()): String? {
         if (sameNetwork && recorded in matches) return recorded
-        return matches.singleOrNull()
+        matches.singleOrNull()?.let { return it }
+        if (matches.isNotEmpty()) return null
+        if (sameNetwork && recorded in hidden) return recorded
+        return hidden.singleOrNull()
     }
 
     fun mayCommand(

@@ -23,7 +23,9 @@ internal class SetupVpnSession(private val context: Context, private val boot: I
         val recorded = config.setups.find { it.id == state.ownerSetupId }
         val sameNetwork = state.bootCount == boot && state.vpnNetworkHandle == handle &&
             recorded != null && state.ownerVpn?.sameTunnelAs(recorded.vpn) == true
-        return SetupVpnPolicy.owner(recorded?.id, sameNetwork, matches)
+        val hidden = if (network.vpnOwnerUid != null) emptyList() else
+            config.setups.filter { it.vpn.required && it.vpn.provider != VpnProviderId.None }.map { it.id }
+        return SetupVpnPolicy.owner(recorded?.id, sameNetwork, matches, hidden)
     }
 
     fun packageUid(vpn: VpnConfig): Int? {

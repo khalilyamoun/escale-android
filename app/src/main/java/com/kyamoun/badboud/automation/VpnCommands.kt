@@ -115,9 +115,10 @@ internal class VpnCommands(
             supersede()
             return
         }
-        // An externally connected, attributable session can already satisfy a Keep on request.
-        val timedSession = timer != null && initialHandle != null && current.vpnHandle == initialHandle && currentOwner == setupId
-        val alreadyReached = if (on) timedSession || stateStore.state.value.verified(vpn, current.vpnHandle, current.vpnOwnerUid)
+        // An externally connected tunnel attributable to this setup already satisfies Turn on and Keep on.
+        // Sending Connect again would wait for a new network that never appears.
+        val adopted = initialHandle != null && current.vpnHandle == initialHandle && currentOwner == setupId
+        val alreadyReached = if (on) adopted || stateStore.state.value.verified(vpn, current.vpnHandle, current.vpnOwnerUid)
             else initialHandle == null
         if (alreadyReached && (previous == null || previous.on == on)) {
             finish(change, VpnResult.Sent, current.vpnHandle)
