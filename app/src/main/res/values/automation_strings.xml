@@ -34,8 +34,8 @@
     <string name="idle_ask_again">Ask again in 30 min</string>
     <string name="vpn_tile_action">%1$s · %2$s</string>
     <string name="vpn_tunnel_label">%1$s (%2$s)</string>
-    <string name="wireguard_tunnel_hint">Choose a tunnel in WireGuard or enter its name in Badboud.</string>
-    <string name="wireguard_control_hint">Allow tunnel control in Badboud to control WireGuard.</string>
+    <string name="wireguard_tunnel_hint">Choose a tunnel in WireGuard or enter its name in Escale.</string>
+    <string name="wireguard_control_hint">Allow tunnel control in Escale to control WireGuard.</string>
     <string name="android_vpn_on_hint">Turn on the VPN in Android settings.</string>
     <string name="android_vpn_off_hint">Turn off the VPN in Android settings.</string>
     <string name="other_vpn_on_hint">Turn on the VPN in the selected app.</string>

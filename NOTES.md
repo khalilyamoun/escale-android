@@ -20,7 +20,7 @@ All 196 JVM tests passed. Launcher rendering and provider handoffs still need a 
 
 ### Widget files
 
-Kotlin paths below start at `com/kyamoun/badboud/`.
+Kotlin paths below start at `com/kyamoun/escale/`.
 
 | Directory | Files |
 | --- | --- |
@@ -28,7 +28,7 @@ Kotlin paths below start at `com/kyamoun/badboud/`.
 | `widget/` | `WidgetConfigureActivity.kt`, `WidgetForm.kt`, `WidgetChooser.kt`, `WidgetStore.kt`, `WidgetPin.kt` |
 | `widget/` | `WidgetIntents.kt`, `WidgetLaunches.kt`, `WidgetRefresh.kt` |
 | `widget/` | `WidgetVpnCommand.kt`, `WidgetVpnControls.kt`, `WidgetVpnDispatch.kt`, `WidgetVpnReceiver.kt` |
-| App and UI | `BadboudApp.kt`, `MainActivity.kt`, `ui/BadboudRoot.kt`, `ui/automation/ForegroundVpnRequests.kt`, `ui/setup/SetupScreen.kt`, `app/src/main/AndroidManifest.xml` |
+| App and UI | `EscaleApp.kt`, `MainActivity.kt`, `ui/EscaleRoot.kt`, `ui/automation/ForegroundVpnRequests.kt`, `ui/setup/SetupScreen.kt`, `app/src/main/AndroidManifest.xml` |
 | `automation/` | `AlarmScheduler.kt`, `AutomationEngine.kt`, `BootReceiver.kt`, `VpnCommands.kt` |
 | `data/` | `FaviconCache.kt`, `HealthChecker.kt`, `ProbeHistory.kt`, `SetupTimerDeadlines.kt`, `StateStore.kt` |
 | `domain/` | `AppLock.kt`, `Contrast.kt`, `Models.kt`, `WidgetBinding.kt`, `WidgetRefresh.kt`, `WidgetStatus.kt`, `WidgetVpnPolicy.kt` |
@@ -48,8 +48,8 @@ Kotlin paths below start at `com/kyamoun/badboud/`.
   a guided provider and denied tunnel permission. Tap twice, switch VPN apps mid-command
   and try turning off Work from Home’s widget. Check the owner name and the actual VPN
   state on a timeout. Repeat with two setups sharing a provider and with an external VPN.
-- Change the VPN from its app, Badboud, the tile, a schedule and a timer. Watch all
-  instances, including a non-active setup. Kill the Badboud process mid-verification,
+- Change the VPN from its app, Escale, the tile, a schedule and a timer. Watch all
+  instances, including a non-active setup. Kill the Escale process mid-verification,
   then check recovery after the alarm, a reboot and a package update. Test deferred
   alarms in Doze with exact-alarm permission disabled.
 - Open Link and App services from a collection and a single widget. Test connect-before-open,
@@ -75,7 +75,7 @@ VPN, opening rules, timers and schedules.
 | Connect before opening beside the provider, Needs VPN in the editor and details | When opening services → Turn on before opening web services, with Needs VPN stays per service | The setup switch applies to marked web services. A marked Android app already requests the VPN. The editor explains the difference. Details show Needs VPN beside the live VPN status. |
 | Suggest VPN under automation, and Open and Turn on VPN and open could do the same thing in service details | When opening services → Suggest turning on VPN | Home waits for a failed check or failed service open. Failed web-service and Flame actions respect the switch. Details offer both opening actions only when they have different effects. |
 | Idle-off enabled/presets/custom and Count device traffic, in onboarding and automation | Turn off automatically → When idle and Count phone traffic as activity | Off disables idle. Otherwise the delay measures inactivity in this setup. Optionally, at least 200 KiB/min across all phone apps also counts as activity. |
-| Turn off after leaving Badboud with its own mode | Turn off automatically → After leaving the app | Counts time away from this setup, including switching setups. Returning cancels the countdown. |
+| Turn off after leaving Escale with its own mode | Turn off automatically → After leaving the app | Counts time away from this setup, including switching setups. Returning cancels the countdown. |
 | Hard/Safe in both idle and leave | Turn off automatically → Ask before turning off | One switch makes both triggers wait for confirmation. Explicit schedules and fixed timers keep their deadlines. |
 | On/Off schedule rows with the overnight example only in onboarding | Schedules → Turn on / Turn off | Pick days and a local time. The same list and example appear during onboarding and later. |
 | Test connection, Connect, Disconnect, and differently worded Home actions | Turn on / Turn off | These are manual actions on the selected setup’s connection. Provider-specific guidance still names the controls in the provider’s app. |
@@ -110,7 +110,7 @@ packaging, release shrinking and lint remain for the maintainer.
 ## Share a service
 
 A text share opens the Web service editor with Name focused. Android 10 and later can suggest
-“Add to ‹setup›” directly. API 26–28 use the ordinary Badboud target. Setup visits determine
+“Add to ‹setup›” directly. API 26–28 use the ordinary Escale target. Setup visits determine
 shortcut order and stay local to the device. Android and the launcher control placement.
 
 Bare LAN addresses use the app’s existing HTTPS default, including IP addresses with ports.
@@ -130,7 +130,7 @@ manifest and resources. Full APK packaging, release lint and the Android checks 
   fallback and launcher cache updates.
 - Share a URL with a subject, multiline text, a bare LAN address, an unsupported scheme and a very
   long URL. Check the focused Name field and keyboard. Type before a slow page-title response arrives.
-- Share into a cold and a running dashboard, including when Badboud holds the Home role. Cancel
+- Share into a cold and a running dashboard, including when Escale holds the Home role. Cancel
   by button and by Back. Check the sender resumes and an existing dashboard keeps its position.
 - Share while locked and during first-run onboarding. Rotate on the prompt and in the form,
   background the task, kill its process, then resume it. Check the selected setup and typed name,
@@ -185,22 +185,22 @@ runtime verification remain for the maintainer.
   with colliding item IDs and a different setup order, and Add as new from a v2 file. Check that
   themes and launcher pins are shared while histories, thresholds and service pin positions stay separate.
 
-## Turn off after leaving Badboud
+## Turn off after leaving Escale
 
 The leave timer defaults to Off. Schema 2 backups include its original delay and mode.
 Replace all restores them, and Merge keeps the local timer preferences.
 
 The alarm belongs to a departure and the VPN network active at that time. A connection
-already requested from Badboud can acquire its network handle after the activity stops.
+already requested from Escale can acquire its network handle after the activity stops.
 A cold receiver checks live VPN capabilities before acting. A reboot or a different VPN
-network retires the previous departure. When Android hides the VPN owner, Badboud needs
+network retires the previous departure. When Android hides the VPN owner, Escale needs
 a previously verified connection to identify a specific provider. Named tunnels also
 need verification. The “any VPN” choice accepts any active VPN transport.
 
-With confirmation enabled, Badboud asks once per departure. Keep on ends the leave cycle.
+With confirmation enabled, Escale asks once per departure. Keep on ends the leave cycle.
 Ask again in 30 min on the idle notification protects the connection for that interval.
 Closing a task after its timer starts leaves the alarm armed. A reporting Custom Tab
-keeps the visit open through a live browser session. If Android kills Badboud while
+keeps the visit open through a live browser session. If Android kills Escale while
 that tab is visible, the browser loses the callback connection and a later hide cannot
 start a timer in the dead process.
 
@@ -216,7 +216,7 @@ remain for the maintainer.
   with one or both dashboard tasks visible.
 - Open a service in a reporting Custom Tab. Wait past the delay, cover the tab, return
   through Recents, then close it. Repeat with a browser without callbacks, a native App
-  service and an app launched from Badboud as the default home app.
+  service and an app launched from Escale as the default home app.
 - Kill the background process after leaving and verify delivery and notification actions
   on a cold start. Repeat under Doze with exact alarms denied, change the wall clock,
   and reboot during the countdown. Check the inexact-alarm hint and the event time.
@@ -225,7 +225,7 @@ remain for the maintainer.
   first, an active scheduled ON session, a quick timer and an idle notification snooze.
 - With Ask before turning off enabled, try Turn off, Keep on, dismissal, notifications denied and returning
   before answering. Open and leave again to start another cycle. Confirm one leave
-  prompt per departure and a reason such as “Left Badboud 5 min ago” in the log.
+  prompt per departure and a reason such as “Left Escale 5 min ago” in the log.
 
 ## App services
 
@@ -263,14 +263,14 @@ unverified for this change.
 - Disable, uninstall and reinstall an app with the dashboard visible. Check **Install**
   with and without a marketplace handler. Pause a work profile with and without a
   personal copy installed. Test Android's unpause prompt on API 28+ and the settings
-  hint on API 26–27 or on a policy denial. On API 35+ Badboud tries the work-profile
+  hint on API 26–27 or on a policy denial. On API 35+ Escale tries the work-profile
   marketplace first. For older releases or a removed profile, Android routes the
   marketplace or Play web URL. Verify the installation profile on the device.
 
 ## Correctness
 
 - Startup loads configuration and runtime state on an I/O dispatcher. The activity, tile and receivers use the same initialized services. Foreground activity tracking survives removal of the dashboard during app lock. Health polling follows the activity lifecycle and runs at 30-second intervals only on Home.
-- VPN state comes from default-route capabilities and a callback for VPN transports. Control requests retain pending verification across process death and support Tailscale’s single legacy retry. Android can hide the VPN owner UID. When a pre-existing VPN makes attribution ambiguous, Badboud asks the user to confirm the selected provider or tunnel before opening the service.
+- VPN state comes from default-route capabilities and a callback for VPN transports. Control requests retain pending verification across process death and support Tailscale’s single legacy retry. Android can hide the VPN owner UID. When a pre-existing VPN makes attribution ambiguous, Escale asks the user to confirm the selected provider or tunnel before opening the service.
 - Calendar alarms keep the due occurrence through inexact delivery. If several events became due, the newest determines the action, with OFF winning ties. A spring gap advances by the gap and an autumn overlap uses the earlier offset once. Time and zone changes recalculate the calendar. Relative timers use elapsed-realtime alarms and persisted deadlines.
 - Confirmation prompts replace the previous notification and recheck the prompt and policy before accepting an action. Disabled notifications are logged. A fixed timer takes priority over idle-off. Direct background requests use callbacks and a verification alarm so a receiver can return while the provider responds.
 - Services, groups, providers and schedules update the latest config. Title suggestions respect manual edits. Edited checks get fresh results. Flame imports scope group identities to the source and deduplicate URLs. SAF import reads the JSON stream off the main thread, migrates its document version and validates references before presenting it. Favicon caches distinguish source URLs sharing a host.
@@ -284,9 +284,9 @@ The activity applies `FLAG_SECURE` before loading the dashboard and keeps it whi
 
 Biometric is the sole new direct dependency. A Gradle constraint keeps its transitive Fragment at 1.3.6 or later. The installed Activity 1.12.4 lint rule requires Fragment 1.3+ for permission and document launchers because earlier FragmentActivity versions mishandle their request codes.
 
-Android 11 and later use strong biometrics or the device credential. The Android 8–10 path uses Biometric 1.1.0’s non-crypto weak biometric default and its legacy credential fallback. A credential must be configured to enable the lock. If it is removed after enrollment, set a device credential again to unlock Badboud.
+Android 11 and later use strong biometrics or the device credential. The Android 8–10 path uses Biometric 1.1.0’s non-crypto weak biometric default and its legacy credential fallback. A credential must be configured to enable the lock. If it is removed after enrollment, set a device credential again to unlock Escale.
 
-Rotate during a backup restore that would enable the lock. The system prompt survives rotation. If rotation replaced the import preview, Badboud asks you to choose Replace all again so the approval applies to the current preview.
+Rotate during a backup restore that would enable the lock. The system prompt survives rotation. If rotation replaced the import preview, Escale asks you to choose Replace all again so the approval applies to the current preview.
 
 ## Unslop pass
 
@@ -319,7 +319,7 @@ Register, concept A, stacks two mirrored `bd` pairs on a 16-unit grid. The foreg
 - The previous committed pass built on the maintainer machine with 45 passing JVM tests, release R8 and zero lint errors. The current pass retains the pinned toolchain and adds no dependencies.
 - Merge preserves current single-value settings and order. A colliding group/check/service ID receives a fresh ID and its imported references follow. Checks beyond the ten-check limit are skipped and affected imported services have no linked check. Backup does not transfer launcher role, usage access or biometric enrollment. Profile serials refer to the originating device, so a restored pin can be unavailable on another device.
 - The event and probe journals live in Android’s private no-backup directory. Clearing usage history also advances the external-event cursor, so previous events stay cleared.
-- The probe route uses Android’s default network for this UID. Split-tunnel policy can route individual destinations differently. The resolved address is a DNS answer for the probed hostname. Android’s HTTP API does not expose the selected peer address. Android usage events also do not provide past route context. Badboud leaves those event fields unknown.
+- The probe route uses Android’s default network for this UID. Split-tunnel policy can route individual destinations differently. The resolved address is a DNS answer for the probed hostname. Android’s HTTP API does not expose the selected peer address. Android usage events also do not provide past route context. Escale leaves those event fields unknown.
 - The quality thresholds deliberately use an OR for the Bad tier. A slow endpoint with little packet loss can stay Bad. A failed latest probe immediately takes priority. An HTTP 503 can be reachable while its linked health check is down.
 
 ## Offline checks for the theme and launcher pass
@@ -397,8 +397,8 @@ matching, and replacement detection. Device checks still cover Android’s hostn
 Standalone Kotlin 2.4.21 compiled the final application against the 58 cached release artifacts and SDK 37.2. AAPT2 linked the resources and manifest, and all 101 JVM tests passed. Gradle packaging, R8 and lint remain for the maintainer.
 
 - SAF imports accept up to 1 MiB of UTF-8 JSON. If the private configuration cannot be read or an invalid file cannot be archived, Retry reloads the original. Public launcher actions stay available during recovery. On a low-storage test device, verify failed automation writes show the storage message and the drawer still launches apps.
-- Start a VPN-based ad blocker, then try the Tailscale Turn on action and a VPN-only service. Verify the installed receiver's primary and alternate actions. With idle-off disabled, start a guided quick timer, leave for the provider and kill the Badboud process. Check the network wakeup and original hard-off deadline during inexact alarm delivery.
-- With the device unlocked and Badboud locked, tap the tile, cancel, rotate and unlock. Confirm the original action executes once. Repeat with an expired background grace period and on both sides of API 34. From the launcher's manual Unlock page, Back should return to public Home.
+- Start a VPN-based ad blocker, then try the Tailscale Turn on action and a VPN-only service. Verify the installed receiver's primary and alternate actions. With idle-off disabled, start a guided quick timer, leave for the provider and kill the Escale process. Check the network wakeup and original hard-off deadline during inexact alarm delivery.
+- With the device unlocked and Escale locked, tap the tile, cancel, rotate and unlock. Confirm the original action executes once. Repeat with an expired background grace period and on both sides of API 34. From the launcher's manual Unlock page, Back should return to public Home.
 - Edit notes in one task while moving or deleting the service in the other. Try a second finger during a cross-group drag and edge scroll. Check that a redirect to an unreachable host reports the destination error and that disabling every probe leaves the history file's timestamp stable.
 
 ## Unslop verification

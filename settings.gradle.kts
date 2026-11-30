@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Badboud"
+rootProject.name = "Escale"
 include(":app")

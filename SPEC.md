@@ -1,10 +1,10 @@
-# Badboud — self-hosted dashboard with VPN on demand
+# Escale — self-hosted dashboard with VPN on demand
 
 A small native Android app that replaces a web dashboard (Flame/Homer style) for
 people who self-host. It is generic: nothing about one homelab is hardcoded, and
 it may become a public GitHub project.
 
-Package id: `com.kyamoun.badboud`. Display name: `Badboud`.
+Package id: `com.kyamoun.escale`. Display name: `Escale`.
 
 ## Problems it solves
 
@@ -13,7 +13,7 @@ Package id: `com.kyamoun.badboud`. Display name: `Badboud`.
    the phone, so they are always visible, and it says *why* a service is
    unreachable.
 2. Adding a link to Flame needs code/config. Here, adding or editing a link
-   takes a few taps, or a "Share → Badboud" from any browser.
+   takes a few taps, or a "Share → Escale" from any browser.
 3. Keeping a VPN (Tailscale) always on slows the phone's internet. The app turns
    the VPN on only when it is needed and back off afterwards: on a schedule, or
    after a period with no activity.
@@ -51,8 +51,8 @@ first, if “Ask before turning off” is enabled).
   Put `org.gradle.workers.max=2`, `org.gradle.jvmargs=-Xmx3g -XX:+UseParallelGC`,
   `org.gradle.caching=true`, `org.gradle.configuration-cache=true` and
   `android.useAndroidX=true` in `gradle.properties`.
-- Release signing reads `BADBOUD_KEYSTORE`, `BADBOUD_KEYSTORE_PASSWORD`,
-  `BADBOUD_KEY_ALIAS` and `BADBOUD_KEY_PASSWORD` from Gradle properties or the
+- Release signing reads `ESCALE_KEYSTORE`, `ESCALE_KEYSTORE_PASSWORD`,
+  `ESCALE_KEY_ALIAS` and `ESCALE_KEY_PASSWORD` from Gradle properties or the
   environment. When they are missing, the release build is unsigned (it must
   not fail). Never commit a keystore.
 
@@ -162,7 +162,7 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
 
 ### Share a service
 
-Badboud accepts `ACTION_SEND` with `text/plain`. On Android 10 and later it also publishes up to
+Escale accepts `ACTION_SEND` with `text/plain`. On Android 10 and later it also publishes up to
 four Direct Share shortcuts named “Add to ‹setup›”. Each carries a stable setup ID. The active
 setup ranks first, followed by recently visited setups, then the order in Settings. Android
 controls which suggestions appear. Adding, renaming or deleting a setup updates the shortcuts.
@@ -180,7 +180,7 @@ Typing a name takes precedence over a pending page-title fetch. If a Web service
 setup has the same normalized URL, the editor offers Open, Edit existing and Add anyway.
 Open uses the setup’s usual VPN and launch rules. Save selects the destination setup, scrolls
 Home to the saved service and briefly highlights it. Cancel returns to the sender and closes a
-dashboard task started solely for sharing when Badboud is not the default Home app.
+dashboard task started solely for sharing when Escale is not the default Home app.
 
 App lock gates the editor and unfinished onboarding takes precedence. Once both are complete
 the pending share opens automatically. The task retains the parsed draft, selected setup and form
@@ -216,7 +216,7 @@ includes its group, linked check, VPN requirement, current VPN, recorded opens i
 to the dock, moving, blocking suggestions and deletion with Undo. A failed VPN-only service
 can offer **Turn on VPN and open** when suggestions are enabled. When an ordinary open would
 already request the VPN, the details sheet shows that action once. An App service that usually opens
-directly can also be opened with the setup’s VPN as a one-time choice. Badboud waits for Android to report an active VPN before launching.
+directly can also be opened with the setup’s VPN as a one-time choice. Escale waits for Android to report an active VPN before launching.
 
 App services use the launcher's cached, profile-badged icon in the directory, dock and
 suggestions. A small VPN glyph marks apps that need the VPN. Opening one requests the
@@ -326,10 +326,10 @@ changes.
 - **When idle** measures time since the owning setup was last on screen or one of its services
   opened. **Count phone traffic as activity** optionally also resets idle after at least
   200 KiB/min across all apps, measured with Android’s device-wide traffic counters.
-  Badboud cannot measure individual apps’ tunnel traffic. The alarm rechecks activity at expiry.
+  Escale cannot measure individual apps’ tunnel traffic. The alarm rechecks activity at expiry.
 - **After leaving the app** counts time away from the owning setup. Choices are Off, Immediately,
   30 s, 1 min, 5 min and 10 min. Switching setups, screen-off, leaving for a native app or
-  closing Badboud starts the countdown. Returning cancels it. Rotation and theme changes
+  closing Escale starts the countdown. Returning cancels it. Rotation and theme changes
   preserve the visit. A Custom Tab with visibility callbacks extends the visit until the tab hides.
   The departure and network handle survive process death. A reboot or replaced VPN ends the cycle.
 - **Ask before turning off** applies to both idle and leave. Off requests turn-off immediately at
@@ -356,7 +356,7 @@ WireGuard tunnel control is requested separately for the named tunnel.
 ## Configuration backup
 
 Settings offers Export, Share and Import. Export and Share produce the same UTF-8 document named
-`badboud-config-YYYY-MM-DD.json`. The document contains all ordered lists and settings, including
+`escale-config-YYYY-MM-DD.json`. The document contains all ordered lists and settings, including
 full custom themes, selected theme, VPN, schedules, checks, app lock, pin identities, probe thresholds,
 certificate pins, service notes and suggestion exclusions. Share uses a read-only temporary grant on a cache FileProvider URI.
 
@@ -554,8 +554,8 @@ Internal-tool feel, no "AI slop":
 ## Package layout
 
 ```
-app/src/main/java/com/kyamoun/badboud/
-  MainActivity.kt, BadboudApp.kt (Application: simple service locator)
+app/src/main/java/com/kyamoun/escale/
+  MainActivity.kt, EscaleApp.kt (Application: simple service locator)
   domain/      pure Kotlin: model, schedule math, idle policy, banner logic, flame mapping
   data/        ConfigStore, StateStore, HealthChecker, FaviconCache, FlameImporter
   vpn/         VpnController, providers/*, VpnStateMonitor, VpnRegistry

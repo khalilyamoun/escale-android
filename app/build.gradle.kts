@@ -8,11 +8,11 @@ fun signingValue(name: String): String? = providers.gradleProperty(name)
     .orElse(providers.environmentVariable(name)).orNull?.takeIf { it.isNotBlank() }
 
 val releaseCredentials = listOf(
-    "BADBOUD_KEYSTORE", "BADBOUD_KEYSTORE_PASSWORD", "BADBOUD_KEY_ALIAS", "BADBOUD_KEY_PASSWORD"
+    "ESCALE_KEYSTORE", "ESCALE_KEYSTORE_PASSWORD", "ESCALE_KEY_ALIAS", "ESCALE_KEY_PASSWORD"
 ).associateWith(::signingValue)
 
 android {
-    namespace = "com.kyamoun.badboud"
+    namespace = "com.kyamoun.escale"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.kyamoun.badboud"
+        applicationId = "com.kyamoun.escale"
         minSdk = 26
         targetSdk = 37
         versionCode = 13
@@ -30,10 +30,10 @@ android {
     if (releaseCredentials.values.all { it != null }) {
         signingConfigs {
             create("release") {
-                storeFile = file(releaseCredentials.getValue("BADBOUD_KEYSTORE")!!)
-                storePassword = releaseCredentials.getValue("BADBOUD_KEYSTORE_PASSWORD")
-                keyAlias = releaseCredentials.getValue("BADBOUD_KEY_ALIAS")
-                keyPassword = releaseCredentials.getValue("BADBOUD_KEY_PASSWORD")
+                storeFile = file(releaseCredentials.getValue("ESCALE_KEYSTORE")!!)
+                storePassword = releaseCredentials.getValue("ESCALE_KEYSTORE_PASSWORD")
+                keyAlias = releaseCredentials.getValue("ESCALE_KEY_ALIAS")
+                keyPassword = releaseCredentials.getValue("ESCALE_KEY_PASSWORD")
             }
         }
     }

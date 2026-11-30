@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.Badboud" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.Escale" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
@@ -7,7 +7,7 @@
         <item name="android:windowBackground">@color/window_graphite</item>
         <item name="android:colorAccent">@color/mark_cobalt</item>
     </style>
-    <style name="Theme.Badboud.Home" parent="Theme.Badboud">
+    <style name="Theme.Escale.Home" parent="Theme.Escale">
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

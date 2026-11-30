@@ -1,8 +1,8 @@
 <resources>
     <string name="home_settings_unavailable">Home settings unavailable.</string>
     <string name="use_as_home">Use as home screen</string>
-    <string name="default_home_yes">Badboud is the default home screen.</string>
-    <string name="default_home_no">Badboud is not the default home screen.</string>
+    <string name="default_home_yes">Escale is the default home screen.</string>
+    <string name="default_home_no">Escale is not the default home screen.</string>
     <string name="choose_default_home">Choose default home screen</string>
     <string name="hide_status_bar">Hide status bar</string>
     <string name="immersive">Immersive</string>

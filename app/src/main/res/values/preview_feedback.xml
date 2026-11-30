@@ -25,7 +25,7 @@
     <string name="no_matching_services">No matching services</string>
     <string name="service_details">Service details</string>
     <string name="share_status">Share status</string>
-    <string name="status_report">Badboud · %1$s · %2$s\nHealth checks · Up %3$d · Down %4$d · Unknown %5$d</string>
+    <string name="status_report">Escale · %1$s · %2$s\nHealth checks · Up %3$d · Down %4$d · Unknown %5$d</string>
     <string name="app_version">Version</string>
     <string name="app_apk_size">APK size</string>
     <string name="app_installed">Installed</string>

@@ -1,13 +1,13 @@
-# Badboud
+# Escale
 
-Badboud keeps a self-hosted service directory on your Android phone. The directory holds links and installed apps, including personal and work-profile copies. The dashboard shows connectivity, check results and the current VPN state, and can connect on demand when a server is unreachable.
+Escale keeps a self-hosted service directory on your Android phone. The directory holds links and installed apps, including personal and work-profile copies. The dashboard shows connectivity, check results and the current VPN state, and can connect on demand when a server is unreachable.
 
 - Tap the name at the top left of Home to switch setups. Each setup keeps its own services, VPN, schedules and history. You can keep up to ten for different machines or uses.
 - Organize services into groups, switch between grid, list and compact views, and drag to reorder. Graphite is the default among ten built-in themes.
 - Share a URL from a browser, add it by hand, or select entries from a Flame import. Services open in their configured Android app or a Custom Tab.
 - Run up to ten health checks per setup. Services with a reachability URL or linked check show a quality indicator. Hold a service for probe history, HTTP, TLS, latency, group and usage details. A failed probe shows a red cross immediately.
-- Turn the VPN on for a schedule or a fixed timer. Badboud can ask before turning it off after you leave or when a setup is idle. The event log keeps the last 50 automation events.
-- Enable **Settings → Security → App lock** to require local authentication on launch. Badboud opens the system prompt automatically once the dashboard has focus. Cancelling leaves an Unlock button. Choose immediate locking or a background grace period of 1, 5 or 15 minutes. While enabled, app lock protects the dashboard in Recents and blocks screenshots. VPN notification actions remain available.
+- Turn the VPN on for a schedule or a fixed timer. Escale can ask before turning it off after you leave or when a setup is idle. The event log keeps the last 50 automation events.
+- Enable **Settings → Security → App lock** to require local authentication on launch. Escale opens the system prompt automatically once the dashboard has focus. Cancelling leaves an Unlock button. Choose immediate locking or a background grace period of 1, 5 or 15 minutes. While enabled, app lock protects the dashboard in Recents and blocks screenshots. VPN notification actions remain available.
 
 Android 8.0 (API 26) or newer. No account or companion server is required.
 
@@ -21,9 +21,9 @@ Open **Settings → Appearance → Theme** to select a theme. Graphite uses coba
 
 Choose **Customize** to make an editable copy. The home preview reflects your colors, corner radius, density, icons, font and layout. Colors accept hex values or swatches. The editor flags text contrast below 4.5:1. Rename and Duplicate manage copies. Reset to built-in selects the original and keeps the copy for later.
 
-## Using Badboud as Home
+## Using Escale as Home
 
-Open **Settings → Launcher → Use as home screen**, then select Badboud in Android’s chooser.
+Open **Settings → Launcher → Use as home screen**, then select Escale in Android’s chooser.
 **Apps** opens the searchable drawer. Press Enter to launch the first match, or hold an app for
 App info, uninstall, pinning or **Add to services**. The dock sits below services. The launcher settings also control
 wallpaper and system bars. Home returns to the directory. With app lock active, the drawer,
@@ -49,7 +49,7 @@ included in backups and are intended for operational hints. **Share status** in 
 shares connectivity, VPN state and health-check counts.
 
 An App marked **Needs VPN** connects through the selected provider before launch. If the
-connection fails, Badboud opens the app and shows a short notice. Under **VPN & automation**,
+connection fails, Escale opens the app and shows a short notice. Under **VPN & automation**,
 enable **Turn on before opening web services** for the same connection check when opening links marked
 **Needs VPN**. With **Suggest turning on VPN** enabled, an unreachable web service offers
 **Turn on VPN and open** in its details. For self-signed HTTPS, inspect the presented fingerprint in the service sheet
@@ -66,7 +66,7 @@ and choose **Trust this certificate**. This grants trust to that service’s pro
 | Other VPN app | Guided | Choose an installed app or use Android VPN settings |
 | No VPN | VPN controls hidden | Use public or local services directly |
 
-Badboud observes the system VPN transport. Android can report a VPN established by another provider. Background requests that require user interaction open the provider through a notification. [Provider intents and behavior](docs/vpn-providers.md)
+Escale observes the system VPN transport. Android can report a VPN established by another provider. Background requests that require user interaction open the provider through a notification. [Provider intents and behavior](docs/vpn-providers.md)
 
 ## Automation
 
@@ -85,15 +85,15 @@ gradle wrapper --gradle-version 9.9.3
 ./gradlew testDebugUnitTest lintRelease assembleDebug assembleRelease
 ```
 
-Release builds use R8 and resource shrinking. Set all four Gradle properties or environment variables to sign a release APK — `BADBOUD_KEYSTORE`, `BADBOUD_KEYSTORE_PASSWORD`, `BADBOUD_KEY_ALIAS` and `BADBOUD_KEY_PASSWORD`. With incomplete credentials the release APK is unsigned. The APK size target is under 4 MB.
+Release builds use R8 and resource shrinking. Set all four Gradle properties or environment variables to sign a release APK — `ESCALE_KEYSTORE`, `ESCALE_KEYSTORE_PASSWORD`, `ESCALE_KEY_ALIAS` and `ESCALE_KEY_PASSWORD`. With incomplete credentials the release APK is unsigned. The APK size target is under 4 MB.
 
 The four bundled Geist fonts are in `app/src/main/res/font/`. [Geist license](third_party/geist/LICENSE.txt)
 
 ## Privacy and storage
 
-Badboud allows cleartext HTTP so you can open and probe LAN services that have no HTTPS endpoint.
+Escale allows cleartext HTTP so you can open and probe LAN services that have no HTTPS endpoint.
 
-Badboud has no telemetry, ads or remote account. The app makes HTTP requests to the service, health, Flame and icon addresses you configure, including redirects and favicon links returned by those sites. On Android 17 and later, grant local network access for LAN endpoints.
+Escale has no telemetry, ads or remote account. The app makes HTTP requests to the service, health, Flame and icon addresses you configure, including redirects and favicon links returned by those sites. On Android 17 and later, grant local network access for LAN endpoints.
 
 Export or Share saves one dated JSON file with all setups, their services and VPN settings, app lock preferences, themes,
 pins, schedules, probe thresholds and suggestion block list. It may contain private URLs and credentials.

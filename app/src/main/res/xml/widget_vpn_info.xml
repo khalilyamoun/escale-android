@@ -6,7 +6,7 @@
     android:minResizeHeight="40dp"
     android:targetCellWidth="1"
     android:targetCellHeight="1"
-    android:configure="com.kyamoun.badboud.widget.WidgetConfigureActivity"
+    android:configure="com.kyamoun.escale.widget.WidgetConfigureActivity"
     android:initialLayout="@layout/widget_message"
     android:previewLayout="@layout/widget_vpn_compact"
     android:previewImage="@drawable/widget_preview_vpn"

@@ -5,7 +5,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="2dp">
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_gravity="center">
             <FrameLayout android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="center">
-                <ImageView android:id="@+id/widget_icon" android:layout_width="17dp" android:layout_height="17dp" android:src="@drawable/ic_badboud" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_gravity="center"/>
+                <ImageView android:id="@+id/widget_icon" android:layout_width="17dp" android:layout_height="17dp" android:src="@drawable/ic_escale" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_gravity="center"/>
                 <TextView style="@style/WidgetTitle" android:id="@+id/widget_initial" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:visibility="gone"/>
             </FrameLayout>
             <ImageView android:id="@+id/widget_quality" android:layout_width="9dp" android:layout_height="9dp" android:src="@drawable/widget_dot" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:tint="@color/widget_preview_quality"/>

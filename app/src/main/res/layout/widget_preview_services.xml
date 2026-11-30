@@ -9,7 +9,7 @@
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="40dp">
             <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="center">
-                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_badboud" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_gravity="center"/>
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_escale" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_gravity="center"/>
                 <TextView style="@style/WidgetTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:visibility="gone"/>
             </FrameLayout>
             <TextView style="@style/WidgetText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/widget_preview_photos"/>
@@ -17,7 +17,7 @@
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="40dp">
             <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="center">
-                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_badboud" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_gravity="center"/>
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_escale" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_gravity="center"/>
                 <TextView style="@style/WidgetTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:visibility="gone"/>
             </FrameLayout>
             <TextView style="@style/WidgetText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/widget_preview_media"/>

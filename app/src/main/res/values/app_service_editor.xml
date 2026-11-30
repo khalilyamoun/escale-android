@@ -6,7 +6,7 @@
     <string name="reachability_url">Reachability URL (optional)</string>
     <string name="reachability_url_help">Checks whether the app’s server is reachable.</string>
     <string name="service_url_format">Start the address with http:// or https://</string>
-    <string name="service_missing_help">Install the app to open it, or remove this service from Badboud.</string>
+    <string name="service_missing_help">Install the app to open it, or remove this service from Escale.</string>
     <string name="probe_chart_peak">Peak %1$d ms</string>
     <string name="probe_chart_description">%1$d of %2$d probes reached the service. Peak latency %3$d ms.</string>
     <string name="probe_chart_no_responses">Successful responses, 0 of %1$d</string>

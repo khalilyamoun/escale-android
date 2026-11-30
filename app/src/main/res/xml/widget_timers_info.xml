@@ -6,7 +6,7 @@
     android:minResizeHeight="108dp"
     android:targetCellWidth="3"
     android:targetCellHeight="2"
-    android:configure="com.kyamoun.badboud.widget.WidgetConfigureActivity"
+    android:configure="com.kyamoun.escale.widget.WidgetConfigureActivity"
     android:initialLayout="@layout/widget_message"
     android:previewLayout="@layout/widget_timers"
     android:previewImage="@drawable/widget_preview_timers"

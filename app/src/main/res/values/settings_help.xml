@@ -7,10 +7,10 @@
     <string name="help_show_address_off">Addresses are hidden for all services in Appearance.</string>
     <string name="help_manage_groups">Removing a group moves its services to Ungrouped.</string>
     <string name="help_lock">Protects your services, VPN controls and settings with your screen lock.</string>
-    <string name="help_lock_delay">Time you can spend away before Badboud asks you to unlock.</string>
+    <string name="help_lock_delay">Time you can spend away before Escale asks you to unlock.</string>
     <string name="help_import_config">Preview setups and settings before importing.</string>
     <string name="help_import_flame">Choose bookmarks to bring over from your Flame dashboard.</string>
-    <string name="help_lan_access">Lets Badboud reach services on your local network.</string>
+    <string name="help_lan_access">Lets Escale reach services on your local network.</string>
     <string name="help_custom_theme">Creates an editable copy of this theme.</string>
     <string name="help_theme_reset">Switches to the original theme and keeps your custom copy.</string>
     <string name="help_theme_dark">Uses light icons in the system bars.</string>
@@ -29,7 +29,7 @@
     <string name="help_quality_limits">Limits use the last ten probes. Loss is the share that failed.</string>
     <string name="help_quality_bad">Meeting either limit gives a Bad rating here.</string>
     <string name="help_vpn_profile">Use the name saved in your VPN app.</string>
-    <string name="help_tunnel_permission">Lets Badboud switch the named WireGuard tunnel on or off.</string>
+    <string name="help_tunnel_permission">Lets Escale switch the named WireGuard tunnel on or off.</string>
     <string name="help_quick_timer">Turns on the VPN now and turns it off when the timer ends.</string>
     <string name="help_accepted_status">Choose which HTTP responses count as a passing check.</string>
     <string name="help_check_timeout">How long to wait for a reply before marking this check down.</string>
@@ -45,7 +45,7 @@
     <string name="settings_custom_themes">Custom themes</string>
     <string name="settings_reading_backup">Reading backup</string>
     <string name="settings_reading_home_role">Checking the default home app…</string>
-    <string name="settings_launcher_help">Use Badboud as Home and choose which system bars to show.</string>
+    <string name="settings_launcher_help">Use Escale as Home and choose which system bars to show.</string>
     <string name="settings_quality_help">Set the latency and loss limits for service indicators.</string>
     <string name="settings_privacy_help">Choose which app opens count toward suggestions.</string>
     <string name="settings_other_results">Other results</string>

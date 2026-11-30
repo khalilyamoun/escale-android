@@ -9,7 +9,7 @@
     <string name="launcher_options_title">Launcher</string>
     <string name="home_apps">Apps</string>
     <string name="usage_privacy">Privacy</string>
-    <string name="usage_external">Include apps opened outside Badboud</string>
+    <string name="usage_external">Include apps opened outside Escale</string>
     <string name="usage_grant">Grant usage access</string>
     <string name="usage_clear">Clear usage history</string>
     <string name="usage_clear_question">Clear all recorded opens?</string>
