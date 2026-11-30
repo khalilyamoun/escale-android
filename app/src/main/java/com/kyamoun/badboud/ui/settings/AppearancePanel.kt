@@ -90,13 +90,14 @@ internal fun HomePreview(services: AppServices, theme: Theme, realServices: List
                 val appearance = Appearance(layoutOverride = theme.layout, columnsOverride = theme.columns,
                     iconStyleOverride = theme.iconStyle)
                 val history by services.probes.history.collectAsStateWithLifecycle()
+                val checks by services.healthChecker.results.collectAsStateWithLifecycle()
                 val config by services.configStore.config.collectAsStateWithLifecycle()
                 val indicator: @Composable (Service) -> Unit = { service ->
                     val series = if (!samples) history[service.id] else remember(service.id) {
                         val latency = when (service.id) { "photos" -> 75L; "files" -> 210L; else -> 440L }
                         ProbeSeries(service.url,listOf(Probe(0,LinkRoute(false,LinkNetwork.Wifi),latency,200)),0)
                     }
-                    QualityIndicator(service,config.connectionQuality,series)
+                    QualityIndicator(service,config.connectionQuality,series,checks[service.checkId])
                 }
                 if (theme.layout == Layout.Grid) {
                     Row(horizontalArrangement = Arrangement.spacedBy(if (ui.compact) 8.dp else 12.dp)) {

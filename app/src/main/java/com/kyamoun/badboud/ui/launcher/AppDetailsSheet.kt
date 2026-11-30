@@ -27,7 +27,8 @@ import java.util.Date
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppDetailsSheet(services: AppServices, app: DrawerApp, allowPin: Boolean, pinned: Boolean,
-                             onDismiss: ()->Unit, onInfo: ()->Unit, onUninstall: ()->Unit, onPin: ()->Unit) {
+                             onDismiss: ()->Unit, onInfo: ()->Unit, onUninstall: ()->Unit,
+                             onAddService: ()->Unit, onPin: ()->Unit) {
     val config by services.configStore.config.collectAsStateWithLifecycle()
     val details by produceState<InstalledAppDetails?>(null,app.id,app.iconRevision) { value=services.launcherApps.details(app) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -63,6 +64,7 @@ internal fun AppDetailsSheet(services: AppServices, app: DrawerApp, allowPin: Bo
             })
             HorizontalDivider()
             Column {
+                if (allowPin) SheetAction(R.string.drawer_add_service, LineGlyph.Add, onClick = onAddService)
                 SheetAction(R.string.launcher_app_info,LineGlyph.Info,onClick=onInfo)
                 SheetAction(R.string.launcher_uninstall,LineGlyph.Delete,onClick=onUninstall)
                 if(allowPin) SheetAction(if(pinned) R.string.unpin_from_home else R.string.pin_dock,LineGlyph.Pin,onClick=onPin)

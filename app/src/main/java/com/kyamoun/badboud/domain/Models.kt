@@ -8,6 +8,10 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 @Serializable
 data class Config(
@@ -42,10 +46,19 @@ enum class VpnProviderId { None, Tailscale, WireGuard, OpenVpnAndroid, OpenVpnCo
 data class Group(val id: String, val name: String)
 
 @Serializable
+enum class ServiceKind { Link, App }
+
+/** An omitted or null App endpoint is represented by an empty string throughout the directory. */
+object ServiceUrlSerializer : JsonTransformingSerializer<String>(String.serializer()) {
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element == JsonNull) JsonPrimitive("") else element
+}
+
+@Serializable
 data class Service(
     val id: String,
     val name: String,
-    val url: String,
+    @Serializable(with = ServiceUrlSerializer::class) val url: String = "",
     val groupId: String? = null,
     val iconUrl: String? = null,
     val appPackage: String? = null,
@@ -54,6 +67,8 @@ data class Service(
     val probeEnabled: Boolean = true,
     val probeCertificate: ProbeCertificate? = null,
     val notes: String = "",
+    val kind: ServiceKind = ServiceKind.Link,
+    val appUserSerial: Long? = null,
 )
 
 @Serializable

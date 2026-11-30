@@ -32,7 +32,8 @@ import kotlinx.coroutines.launch
 internal class VpnActions(val busy: Boolean, val toggle: (Boolean) -> Unit, val timer: (Int) -> Unit)
 
 @Composable
-internal fun vpnActions(services: AppServices, report: (String) -> Unit, onFailure: ()->Unit = {}): VpnActions {
+internal fun vpnActions(services: AppServices, report: (String) -> Unit,
+                        onCancel: () -> Unit, onFailure: () -> Boolean): VpnActions {
     val resources = LocalResources.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -63,6 +64,7 @@ internal fun vpnActions(services: AppServices, report: (String) -> Unit, onFailu
     }
     val latestReport by rememberUpdatedState(report)
     val failed by rememberUpdatedState(onFailure)
+    val cancel by rememberUpdatedState(onCancel)
     val config by services.configStore.config.collectAsStateWithLifecycle()
     val allowed = !config.security.enabled || ProcessAuthentication.authenticated
     val runtime by services.stateStore.state.collectAsStateWithLifecycle()
@@ -76,14 +78,15 @@ internal fun vpnActions(services: AppServices, report: (String) -> Unit, onFailu
         val provider = services.vpnRegistry.get(vpn.provider).displayName
         val label = if (vpn.provider in setOf(VpnProviderId.WireGuard, VpnProviderId.OpenVpnAndroid) &&
             !vpn.tunnelName.isNullOrBlank()) "$provider (${vpn.tunnelName})" else provider
-        fun dismiss() { dismissedGuide = guide.startedAt; failed() }
+        fun dismiss() { dismissedGuide = guide.startedAt; cancel() }
         AlertDialog(onDismissRequest = ::dismiss,
             title = { Text(stringResource(R.string.confirm_provider_title, label)) },
             text = { Text(stringResource(R.string.confirm_provider_detail)) },
             confirmButton = { TextAction(onClick = {
                 scope.launch {
                     if (!services.automation.confirmGuided(guide, handle)) {
-                        latestReport(resources.getString(R.string.provider_unconfirmed))
+                        if (failed()) dismissedGuide = guide.startedAt
+                        else latestReport(resources.getString(R.string.provider_unconfirmed))
                     }
                 }
             }) { Text(stringResource(R.string.confirm_provider_action)) } },
@@ -104,16 +107,16 @@ internal fun vpnActions(services: AppServices, report: (String) -> Unit, onFailu
                 is ForegroundVpnRequests.Step.Finished -> if (requests.consume(step)) {
                     when (val result = step.result) {
                         VpnResult.Sent -> latestReport(resources.getString(R.string.vpn_action_complete))
-                        is VpnResult.Failed -> { failed(); latestReport(result.reason) }
+                        is VpnResult.Failed -> if (!failed()) latestReport(result.reason)
                         is VpnResult.NeedsUser -> {
-                            latestReport(result.message)
-                            runCatching { context.startActivity(result.intent) }.onFailure {
-                                runCatching { context.startActivity(guidedIntent(context,services.vpnRegistry.selected().packageName)) }
-                                    .onFailure { failure ->
-                                        failed()
-                                        latestReport(failure.message ?: resources.getString(R.string.cannot_open_app))
-                                    }
-                            }
+                            runCatching { context.startActivity(result.intent) }
+                                .recoverCatching {
+                                    context.startActivity(guidedIntent(context, services.vpnRegistry.selected().packageName))
+                                }
+                                .onSuccess { latestReport(result.message) }
+                                .onFailure { failure ->
+                                    if (!failed()) latestReport(failure.message ?: resources.getString(R.string.cannot_open_app))
+                                }
                         }
                     }
                 }

@@ -2,7 +2,7 @@
     <string name="service_notes">Service notes</string>
     <string name="notes_hint">Account name or maintenance notes. Keep passwords in your password manager.</string>
     <string name="connect_before_open">Connect before opening</string>
-    <string name="connect_before_help">For services marked Needs VPN, wait for the VPN before opening the link or app.</string>
+    <string name="connect_before_help">Connect before opening links marked Needs VPN. Apps marked Needs VPN already connect automatically.</string>
     <string name="open_native">Open the Android app</string>
     <string name="native_unavailable">The configured Android app is unavailable.</string>
     <string name="share_url">Share URL</string>

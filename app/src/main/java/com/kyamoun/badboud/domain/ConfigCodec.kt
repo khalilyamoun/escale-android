@@ -99,9 +99,17 @@ object ConfigCodec {
         config.groups.forEach { require(it.name.isNotBlank()) { "Group name is required" } }
         config.services.forEach {
             require(it.name.isNotBlank()) { "Service name is required" }
-            require(WebUrl.isValid(it.url)) { "Invalid service URL: ${it.url}" }
+            require(isValidServiceUrl(it.kind, it.url)) { "Invalid service URL: ${it.url}" }
+            if (it.kind == ServiceKind.App) {
+                require(isValidAppPackage(it.appPackage)) { "Invalid app package" }
+            }
+            val serial = it.appUserSerial
+            require(serial == null || (it.kind == ServiceKind.App && serial >= 0)) {
+                "Invalid app profile serial"
+            }
             require(it.probeCertificate?.matches(it.url) != false) { "Invalid probe certificate pin" }
-            require(it.iconUrl.isNullOrBlank() || WebUrl.isValid(it.iconUrl)) { "Invalid icon URL" }
+            val icon = it.iconUrl
+            require(icon.isNullOrBlank() || WebUrl.isValid(icon)) { "Invalid icon URL" }
             require(it.groupId == null || config.groups.any { group -> group.id == it.groupId }) { "Unknown service group" }
             require(it.checkId == null || config.checks.any { check -> check.id == it.checkId }) { "Unknown linked health check" }
         }

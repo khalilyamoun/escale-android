@@ -49,7 +49,8 @@ private enum class Screen { Home, Setup, Service, Health, Automation, Settings, 
 fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScreen: Boolean = false,
                 onShareConsumed: () -> Unit, onAutomationConsumed: () -> Unit,
                 deviceSecure: Boolean, onLockChange: (Boolean) -> Unit, onOpenDrawer: () -> Unit,
-                launcherMode: Boolean, requestAuthentication: (() -> Unit) -> Unit) {
+                launcherMode: Boolean, requestAuthentication: (() -> Unit) -> Unit,
+                drawerDraft: String?, onDrawerDraftConsumed: () -> Unit) {
     val resources = LocalResources.current
     val context = LocalContext.current
     val config by services.configStore.config.collectAsStateWithLifecycle()
@@ -99,7 +100,8 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
         }
     }
     val backup = backupActions(services,deviceSecure,requestAuthentication,::report)
-    val opener = serviceOpening(services,config,::report) { openFailed=it }
+    val opener = serviceOpening(services, config, ::report, onOpenFailed = { openFailed = it },
+        onRemove = { deleting = it.id })
     val vpnActions = opener.vpn
     fun addService() {
         editorSession++; initialServiceJson=null; editingService=false; sharedDraft=null; returnScreen=screen; screen=Screen.Service
@@ -138,6 +140,17 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
         }
     }
     LaunchedEffect(initialVpnScreen) { if (initialVpnScreen) { screen = Screen.Automation; onAutomationConsumed() } }
+    LaunchedEffect(drawerDraft) {
+        if (drawerDraft != null) {
+            editorSession++
+            initialServiceJson = drawerDraft
+            editingService = false
+            sharedDraft = null
+            returnScreen = if (runtime.setupComplete) Screen.Home else Screen.Setup
+            screen = Screen.Service
+            onDrawerDraftConsumed()
+        }
+    }
     val goBack = {
         screen = when(screen) {
             Screen.Service -> returnScreen
@@ -204,7 +217,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
     },snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (screen == Screen.Health ||
-                (screen == Screen.Home && (config.checks.isNotEmpty() || config.services.isNotEmpty()))) {
+                (screen == Screen.Home && (config.checks.isNotEmpty() || config.services.any { it.url.isNotBlank() }))) {
                 LocalNetworkAccess { lanRevision++; refresh() }
             }
             if (storageError != null) Surface(color = MaterialTheme.colorScheme.errorContainer) {
@@ -219,7 +232,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
             Box(Modifier.weight(1f)) {
                 when(screen) {
                     Screen.Home -> {
-                        val row = homeSuggestions(services, config, probes, openFailed || (config.checks.isNotEmpty() &&
+                        val row = homeSuggestions(services, config, probes, results, openFailed || (config.checks.isNotEmpty() &&
                             config.checks.all { results[it.id]?.up == false }), ::openService, { menuService = it.id },
                             { key -> update { it.copy(privacy=it.privacy.copy(blocked=it.privacy.blocked + key)) } },
                             { report(resources.getString(R.string.cannot_open_app)) })
@@ -228,7 +241,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                             network.vpnActive,refreshing,vpnActions.busy,editOrder,banner,::refresh,vpnActions.toggle,vpnActions.timer,
                             { screen = Screen.Health },{ openService(it) },{ menuService = it.id },{ editOrder = it },
                             lanRevision,openFailed,onMoveMenu={ moving=it.id },onUndo=::undoMove,
-                            qualityIndicator={ QualityIndicator(it,config.connectionQuality,probes[it.id]) },
+                            qualityIndicator={ QualityIndicator(it,config.connectionQuality,probes[it.id],results[it.checkId]) },
                             suggestionsTop={ if (position==SuggestionPosition.Top) row() },
                             suggestionsAboveDock={ if (position==SuggestionPosition.AboveDock) row() })
                     }
@@ -252,8 +265,8 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                                 } }.onSuccess { screen = returnScreen; sharedDraft = null }
                                     .onFailure { report(it.message ?: resources.getString(R.string.save_failed)) }
                             }
-                        },original?.let { item -> { deleting = item.id } }) }
-                    Screen.Health -> HealthScreen(config.checks,results,config.services.firstOrNull()?.url,
+                        },original?.let { item -> { deleting = item.id } }, onCancel = goBack) }
+                    Screen.Health -> HealthScreen(config.checks,results,config.services.firstOrNull { it.url.isNotBlank() }?.url,
                         refreshing,::refresh,::saveCheck,::deleteCheck) { id,index ->
                             services.scope.launch { services.configStore.reorder { current ->
                                 current.copy(checks=moveItem(current.checks,id,index,HealthCheck::id))
@@ -306,7 +319,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
             }
         }
     }
-    if (search && screen==Screen.Home) ServiceSearch(config,{ search=false; openService(it) },
+    if (search && screen==Screen.Home) ServiceSearch(services,config,{ search=false; openService(it) },
         { search=false; menuService=it.id },{ search=false })
     config.services.find { it.id==menuService }?.let { service ->
         val key = usageKey(ItemKind.Service,service.id)
@@ -321,6 +334,11 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                 ServiceCommand.Open -> openService(service)
                 ServiceCommand.Browser -> opener.launch(service,ServiceTarget.Browser,false)
                 ServiceCommand.App -> opener.launch(service,ServiceTarget.AndroidApp,false)
+                ServiceCommand.AppInfo -> {
+                    val app = services.launcherApps.inventory.value.appFor(service)
+                    if (app == null || !services.launcherApps.appInfo(app))
+                        report(resources.getString(R.string.launcher_action_unavailable))
+                }
                 ServiceCommand.Recheck -> monitor.probe(service.id)
                 ServiceCommand.Copy -> {
                     val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

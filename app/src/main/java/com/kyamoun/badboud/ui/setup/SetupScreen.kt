@@ -61,7 +61,7 @@ fun SetupScreen(services: AppServices, config: Config, step: Int, onStep: (Int) 
                     }
                     Section(stringResource(R.string.preview)) { AppearancePreview(services, config) }
                 }
-                2 -> HealthScreen(config.checks,results,config.services.firstOrNull()?.url,refreshing,onRefresh,onSaveCheck,onDeleteCheck) { id, index ->
+                2 -> HealthScreen(config.checks,results,config.services.firstOrNull { it.url.isNotBlank() }?.url,refreshing,onRefresh,onSaveCheck,onDeleteCheck) { id, index ->
                     services.scope.launch {
                         services.configStore.reorder { it.copy(checks = moveItem(it.checks, id, index, HealthCheck::id)) }
                     }

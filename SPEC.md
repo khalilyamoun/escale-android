@@ -76,8 +76,10 @@ Config {
 }
 VpnConfig { required: Boolean, provider: VpnProviderId, tunnelName: String?,
             customPackage: String?, connectBeforeOpen: Boolean = false }
-Service { id, name, url, groupId?, iconUrl? (optional override),
-          appPackage? (open this installed Android app instead of the URL when present),
+Service { id, name, kind: Link | App = Link, url (required for Link, optional for App),
+          groupId?, iconUrl? (link icon override),
+          appPackage? (required for App, optional legacy launch override for Link),
+          appUserSerial?: Long (null selects the current Android user),
           checkId? (which health check reflects this service),
           needsVpn: Boolean = true, probeEnabled: Boolean = true,
           probeCertificate?: { origin, sha256, serviceOrigin }, notes: String = "" }
@@ -117,16 +119,19 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
 2. **Home**: the services (grid/list/compact, grouped or not), a slim status
    bar on top: the connectivity state + the health summary (e.g. `6/7`), and a
    VPN control (state + toggle + "on for 30 min" quick action). Pull to refresh
-   runs the checks. Tap a service → open it (installed app if `appPackage`,
-   else Custom Tab; long-press for open in browser / edit / copy URL / delete).
-   Search matches service names, hosts and groups. Ctrl+K opens search, Ctrl+N adds a service,
+   runs the checks. A tap opens a link in a Custom Tab or its configured native app.
+   An App service launches its installed app in the selected profile.
+   Search matches service names, hosts, groups and App package names. Ctrl+K opens search, Ctrl+N adds a service,
    and Ctrl+R refreshes. Enter opens the first search result. Share status copies the
    network, VPN and check counts into the Android sharesheet. Reorder by drag in edit mode. FAB or top-bar "+" to add.
    The banner logic (see Reachability) shows at most one banner with one action.
-3. **Add/Edit service**: name, URL, group, needs VPN, health check link, Android
-   app package (picker from installed apps), icon URL override. Fetch the
-   page title/favicon to prefill the name when the URL is entered. Notes hold ordinary
-   operational hints. Duplicate opens an editable draft with a new ID. Saving creates the entry.
+3. **Add/Edit service**: choose Link or App. Links support a URL, title/favicon lookup
+   and icon override. For App, search launchable apps across accessible profiles,
+   with badged icons. The selection supplies the name and icon. A reachability URL
+   is optional and used only for probes. Both kinds support a group, Needs VPN
+   (on by default), a linked health check and notes. Changing kind in the editor
+   preserves the service ID, order, pins and usage. “Add to services” in the unlocked
+   app drawer starts an App draft. A shared URL starts a Link draft.
 4. **Health checks**: list with last result, latency, last change time;
    add/edit/delete (max 10, disable "+" at 10).
 5. **VPN & automation**: provider, test buttons ("Connect", "Disconnect" with a
@@ -159,7 +164,9 @@ States and banner (one at a time, priority order):
 - Some checks failing → "<n> service(s) down" (tap opens Health).
 - All ok → no banner.
 
-The independent service probe supplies the quality dot. A linked health check appears in service details and contributes to the dashboard banner.
+The independent service probe supplies the quality dot. For an App with only a linked
+check, its result supplies the indicator. An App with neither has no marker. Linked
+checks appear in service details and contribute to the dashboard banner.
 
 ## Service details
 
@@ -169,6 +176,21 @@ includes its group, linked check, VPN requirement, current VPN, recorded opens i
 to the dock, moving, blocking suggestions and deletion with Undo. A failed VPN-only service
 offers a single action to connect and open. The optional provider setting applies the same
 behavior to ordinary opens. Badboud waits for Android to report an active VPN before launching.
+
+App services use the launcher's cached, profile-badged icon in the directory, dock and
+suggestions. A small VPN glyph marks apps that need the VPN. Opening one requests the
+configured VPN whenever its tunnel is unverified, including when Connect before opening
+is off. The existing direct and guided flows verify the selected tunnel. On failure,
+the app launches with a short notice. A successful launch records service usage and idle
+activity. Apps without Needs VPN open directly. App details show the package, version,
+profile, VPN requirement and current state, optional diagnostics, usage and actions for
+opening, connecting, app info, editing, moving, pinning, suggestions and removal.
+
+Missing or disabled apps stay in place, dimmed and labeled “Not installed”. Tapping
+offers Install (Android marketplace with Play web fallback) or Remove. Package callbacks
+restore the entry after reinstallation. A paused work profile gets “Work apps paused”.
+Tapping asks Android to resume it on API 28+ where allowed. Service editing and launching
+stay behind the dashboard's app lock, including in Home mode.
 
 ## Local authentication
 
@@ -280,10 +302,12 @@ certificate pins, service notes and suggestion exclusions. Share uses a read-onl
 
 Import validates the document and previews service, check and custom-theme counts. Replace all
 restores the entire config. Enabling app lock through restore requires local authentication.
-Merge preserves device settings and current order, appends unique service URLs, combines pins and
+Merge preserves device settings and current order, appends links by unique URL and App
+services by package and profile serial, combines pins and
 schedules, and resolves incoming group/check references. Up to ten checks fit. Matching custom
 theme IDs retain their local definition and incoming name collisions receive a numeric suffix.
-Schema 1 migrates on read. Probes, usage events, VPN runtime state, OS roles and permission grants
+Schema 1 migrates on read. Existing services with no kind decode as Link in schema 2.
+Probes, usage events, VPN runtime state, OS roles and permission grants
 stay on the device. A malformed local config is archived as `config.corrupt-<time>.json` and starts empty.
 
 ## Home screen role
@@ -327,7 +351,7 @@ provide precise alternatives. Cross-group moves and group reordering offer Undo.
 
 ## Connection quality
 
-From visible, screen-on Home, probe each enabled service on resume, pull to refresh, VPN change and
+From visible, screen-on Home, probe each enabled service with a URL on resume, pull to refresh, VPN change and
 every 60 seconds. Limit concurrency to four and total elapsed time to five seconds per probe. Use HEAD,
 retry unsupported HEAD with a one-byte ranged GET and follow at most three HTTP redirects. Any HTTP
 response, including 401 or 500, demonstrates reachability. Health checks keep their independent HTTP

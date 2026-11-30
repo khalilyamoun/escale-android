@@ -43,7 +43,7 @@ class ProbeHistory(context: Context, private val configStore: ConfigStore, priva
             }
             samples.value
         }
-        val entries = config.services.filter { it.probeEnabled && (ids == null || it.id in ids) }
+        val entries = config.services.filter { it.probeEnabled && it.url.isNotBlank() && (ids == null || it.id in ids) }
         val debugEvents = if (BuildConfig.DEBUG) ArrayDeque<AutomationEvent>() else null
         try {
             coroutineScope {

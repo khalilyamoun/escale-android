@@ -47,6 +47,15 @@ class ConnectionQualityTest {
         assertNull(config.services.single().checkId)
     }
 
+    @Test fun appIndicatorUsesReachabilityUrlThenLinkedCheck() {
+        val app = Service("s", "Photos", kind = ServiceKind.App, appPackage = "app.photos")
+        assertNull(app.qualitySource)
+        val linked = app.copy(checkId = "health")
+        assertEquals(QualitySource.LinkedCheck, linked.qualitySource)
+        assertEquals(QualitySource.ServiceProbe, linked.copy(url = "https://photos.home").qualitySource)
+        assertEquals(QualitySource.ServiceProbe, app.copy(url = "https://photos.home").qualitySource)
+    }
+
     @Test fun customThresholdsAreValidatedAndUsed() {
         assertFalse(QualitySettings(veryGoodMs=300).valid())
         assertFalse(QualitySettings(badLoss=4).valid())

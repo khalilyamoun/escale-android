@@ -14,9 +14,16 @@ internal fun Config.saveServiceDraft(original: Service?, draft: Service, group: 
             notes = original.notes.trim())
         fun <T> edited(field: (Service) -> T): T =
             if (field(draft) == field(initial)) field(current) else field(draft)
-        val url = edited(Service::url)
+        // A launcher identity is a unit. Merging its package and profile separately can select
+        // the wrong installation. A stale edit to a web link must not retarget a converted app.
+        val targetEdited = draft.kind != initial.kind || draft.appPackage != initial.appPackage ||
+            draft.appUserSerial != initial.appUserSerial
+        if (current.kind != initial.kind && (targetEdited || draft.url != initial.url)) return null
+        val target = if (targetEdited) draft else current
+        val url = if (draft.kind != initial.kind) draft.url else edited(Service::url)
         val saved = current.copy(name = edited(Service::name), url = url, groupId = edited(Service::groupId),
-            iconUrl = edited(Service::iconUrl), appPackage = edited(Service::appPackage), checkId = edited(Service::checkId),
+            kind = target.kind, appPackage = target.appPackage, appUserSerial = target.appUserSerial,
+            iconUrl = edited(Service::iconUrl), checkId = edited(Service::checkId),
             needsVpn = edited(Service::needsVpn), probeEnabled = edited(Service::probeEnabled), notes = edited(Service::notes),
             probeCertificate = current.probeCertificate?.takeIf { it.matches(url) })
         services.map { if (it.id == saved.id) saved else it }

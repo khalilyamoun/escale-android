@@ -41,7 +41,7 @@ internal fun dashboardRefresh(services: AppServices, config: Config, visible: Bo
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val events = remember { MutableSharedFlow<RefreshRequest>(extraBufferCapacity = 8) }
     val probes = remember(config.services) {
-        config.services.filter { it.probeEnabled }.map { Triple(it.id,it.url,it.probeCertificate) }.toSet()
+        config.services.filter { it.probeEnabled && it.url.isNotBlank() }.map { Triple(it.id,it.url,it.probeCertificate) }.toSet()
     }
     val checks = remember(config.checks) { config.checks.toSet() }
     LaunchedEffect(lifecycle, visible, home, checks, probes, config.connectionQuality.enabled) {

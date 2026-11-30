@@ -1,5 +1,45 @@
 # Implementation notes
 
+## App services
+
+Schema 2 accepts the new fields. A service without a kind remains a Link, including
+its existing native-app override and browser fallback. App services accept an omitted,
+null or empty reachability URL. Personal entries use a null user serial. Work entries
+save the Android profile serial, which is local to the device. Multiple launcher
+activities for the same package and profile produce a single picker entry.
+
+With a provider configured, Needs VPN opts an App into connect-before-open even when
+the global link preference is off. A failed or timed-out connection opens the app
+with a short notice. Cancel on the waiting banner abandons the launch. With VPN
+features disabled, ordinary App opens go directly to the selected profile.
+
+Kotlin 2.4.21 compiled the changed sources in short offline batches against SDK 37.2
+and the cached release dependencies. AAPT2 compiled and linked the resources. All 112
+repository JVM tests passed. Gradle packaging, release shrinking and lint remain
+unverified for this change.
+
+### App service device checks
+
+- Install the same app in personal and work profiles. Add each from **+ → App** and
+  from the unlocked drawer. Check launcher badges, names, App info and launch destinations
+  in the directory, search, suggestions and dock. Try a package with several launcher
+  activities and a package with only Android's generated App info shortcut.
+- In grid, list and compact layouts, compare an app with no endpoint, one with only
+  a linked check, and one with a server URL. Expect no indicator, check status, and
+  probe status respectively. Change kinds in both directions, reorder, pin, export,
+  and merge twice. Check that old links with a native override still open as before.
+- Try a verified tunnel, a different active VPN, direct-provider failure, guided
+  confirmation, timeout, explicit Connect and open, and Cancel. Rotate or lock the
+  phone during the provider trip. Confirm one service open in usage history and an
+  updated idle-off deadline after launch. From locked Home, check that the public
+  drawer keeps service creation behind the lock.
+- Disable, uninstall and reinstall an app with the dashboard visible. Check **Install**
+  with and without a marketplace handler. Pause a work profile with and without a
+  personal copy installed. Test Android's unpause prompt on API 28+ and the settings
+  hint on API 26–27 or on a policy denial. On API 35+ Badboud tries the work-profile
+  marketplace first. For older releases or a removed profile, Android routes the
+  marketplace or Play web URL. Verify the installation profile on the device.
+
 ## Correctness
 
 - Startup loads configuration and runtime state on an I/O dispatcher. The activity, tile and receivers use the same initialized services. Foreground activity tracking survives removal of the dashboard during app lock. Health polling follows the activity lifecycle and runs at 30-second intervals only on Home.

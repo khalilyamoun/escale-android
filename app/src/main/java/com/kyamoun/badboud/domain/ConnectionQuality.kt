@@ -25,6 +25,15 @@ data class QualitySettings(
 }
 
 @Serializable enum class QualityLevel { VeryGood, Good, Average, Bad, VeryBad, Unreachable, Unknown }
+
+enum class QualitySource { ServiceProbe, LinkedCheck }
+
+val Service.qualitySource: QualitySource? get() = when {
+    url.isNotBlank() -> QualitySource.ServiceProbe
+    checkId != null -> QualitySource.LinkedCheck
+    else -> null
+}
+
 @Serializable enum class LinkNetwork { Wifi, Cellular, None, Other }
 @Serializable data class LinkRoute(val vpn: Boolean, val network: LinkNetwork)
 @Serializable enum class ProbeError { Dns, Refused, Tls, CertificateUntrusted, CertificateChanged, CertificateValidity, HostnameMismatch, Timeout, Route, Io }

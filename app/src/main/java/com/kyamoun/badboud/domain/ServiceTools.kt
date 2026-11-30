@@ -5,8 +5,23 @@ import java.util.Locale
 
 enum class ServiceTarget { Default, Browser, AndroidApp }
 
-fun requiresVpnBeforeOpen(vpn: VpnConfig, serviceNeedsVpn: Boolean, explicit: Boolean): Boolean =
-    vpn.required && vpn.provider != VpnProviderId.None && serviceNeedsVpn && (explicit || vpn.connectBeforeOpen)
+private val packagePattern = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+")
+
+fun isValidAppPackage(value: String?): Boolean =
+    value != null && value.length <= 255 && (value == "android" || packagePattern.matches(value))
+
+fun isValidServiceUrl(kind: ServiceKind, url: String): Boolean =
+    (kind == ServiceKind.App && url.isEmpty()) || WebUrl.isValid(url)
+
+fun requiresVpnBeforeOpen(vpn: VpnConfig, service: Service, explicit: Boolean): Boolean =
+    vpn.required && vpn.provider != VpnProviderId.None && when (service.kind) {
+        ServiceKind.App -> service.needsVpn || explicit
+        ServiceKind.Link -> service.needsVpn && (explicit || vpn.connectBeforeOpen)
+    }
+
+fun shouldConnectBeforeOpen(
+    vpn: VpnConfig, service: Service, selectedVpnConnected: Boolean, explicit: Boolean = false,
+): Boolean = !selectedVpnConnected && requiresVpnBeforeOpen(vpn, service, explicit)
 
 fun searchServices(services: List<Service>, groups: List<Group>, query: String): List<Service> {
     val words = query.trim().lowercase(Locale.ROOT).split(Regex("\\s+")).filter(String::isNotBlank)
@@ -16,7 +31,9 @@ fun searchServices(services: List<Service>, groups: List<Group>, query: String):
         val name = service.name.lowercase(Locale.ROOT)
         // Search the hostname, not URL credentials or signed query parameters.
         val host = runCatching { URI(service.url).host.orEmpty() }.getOrDefault("")
-        val searchable = listOf(name,host,groupNames[service.groupId].orEmpty()).joinToString(" ").lowercase(Locale.ROOT)
+        val packageName = service.appPackage.takeIf { service.kind == ServiceKind.App }.orEmpty()
+        val searchable = listOf(name, host, groupNames[service.groupId].orEmpty(), packageName)
+            .joinToString(" ").lowercase(Locale.ROOT)
         if (words.any { it !in searchable }) null
         else service to words.sumOf<String> { if (name.startsWith(it)) 0L else if (it in name) 1L else 2L }
     }.sortedBy { it.second }.map { it.first }

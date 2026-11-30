@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyamoun.badboud.automation.VpnTileService
 import com.kyamoun.badboud.domain.Appearance
+import com.kyamoun.badboud.domain.ConfigCodec
+import com.kyamoun.badboud.domain.Service
 import com.kyamoun.badboud.domain.LauncherNavigation
 import com.kyamoun.badboud.domain.LauncherOptions
 import com.kyamoun.badboud.domain.launcherNavigation
@@ -122,9 +125,17 @@ open class MainActivity : FragmentActivity() {
                 BadboudTheme(config.appearance, wallpaper = homeHost && config.launcher.showWallpaper && !locked) {
                     key(homeGeneration) {
                         val screens = rememberSaveableStateHolder()
+                        var drawerDraft by rememberSaveable { mutableStateOf<String?>(null) }
                         when {
                             drawerOpen && (!locked || homeHost) -> AppDrawer(ready, config.pinnedApps,
-                                allowPin = !locked, onClose = { drawerOpen = false })
+                                allowPin = !locked, onClose = { drawerOpen = false }, onAddService = { service ->
+                                    if (!ready.configStore.recoveryRequired.value &&
+                                        !ProcessAuthentication.needsUnlock(ready.configStore.config.value.security)) {
+                                        drawerDraft = ConfigCodec.json.encodeToString(Service.serializer(), service)
+                                        protectedAreaRequested = true
+                                        drawerOpen = false
+                                    }
+                                })
                             unavailable -> {
                                 BackHandler(enabled = homeHost) { /* Stay at public Home. */ }
                                 Surface(Modifier.fillMaxSize()) {
@@ -157,6 +168,7 @@ open class MainActivity : FragmentActivity() {
                                     services = ready, sharedUrl = sharedUrl, initialVpnScreen = openAutomation,
                                     deviceSecure = deviceSecure, launcherMode = homeHost,
                                     onOpenDrawer = ::openDrawer,
+                                    drawerDraft = drawerDraft, onDrawerDraftConsumed = { drawerDraft = null },
                                     requestAuthentication = { action -> authenticator.authenticate(LockSession.Purpose.Restore, action) },
                                     onLockChange = { enabled ->
                                         if (enabled) authenticator.authenticate(LockSession.Purpose.Enable) else setLockEnabled(false)

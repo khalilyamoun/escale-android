@@ -8,6 +8,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -126,34 +127,43 @@ internal fun ServiceEntry(services: AppServices, service: Service, appearance: A
                           lanRevision: Int = 0, qualityIndicator: (@Composable (Service) -> Unit)? = null, sample: Boolean = false) {
     val dense = LocalTheme.current.compact
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val inventory = serviceInventory(services, service)
+    val app = inventory?.appFor(service)
+    val unavailable = inventory?.status(service).unavailableLabel()
+    val row = Modifier.fillMaxWidth().alpha(if (unavailable == null) 1f else .65f)
+    val subtitle = unavailable ?: service.url.ifBlank { service.appPackage.orEmpty() }
     val status = stringResource(when(up) { true -> R.string.up; false -> R.string.down; null -> R.string.unknown })
     val indicator: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (qualityIndicator != null) qualityIndicator(service)
-            else Dot(when (up) { true -> UpColor; false -> DownColor; null -> UnknownColor },
+            else if (service.qualitySource != null) Dot(when (up) { true -> UpColor; false -> DownColor; null -> UnknownColor },
                 Modifier.semantics { contentDescription = status })
             if (editing) LineIcon(LineGlyph.Drag)
         }
     }
     if (appearance.layout == Layout.Grid) {
-        Column(Modifier.fillMaxWidth().padding(vertical = if (dense) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(row.padding(vertical = if (dense) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ServiceIcon(services, service, appearance.iconStyle, lanRevision, sample = sample)
+                ServiceIcon(services, service, appearance.iconStyle, lanRevision, sample = sample, app = app)
                 Spacer(Modifier.weight(1f))
                 indicator()
             }
             Text(service.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-            val endpoint = remember(service.url) { URI(service.url).let { if (it.port < 0) it.host else "${it.host}:${it.port}" } }
-            Text(endpoint.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = muted)
+            val endpoint = remember(service.url) {
+                if (service.url.isBlank()) null else URI(service.url).let { if (it.port < 0) it.host else "${it.host}:${it.port}" }
+            }
+            Text(unavailable ?: endpoint ?: subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = muted)
         }
     } else {
         val compact = appearance.layout == Layout.Compact
-        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else if (dense) 56.dp else 64.dp),
+        Row(row.heightIn(min = if (compact) 48.dp else if (dense) 56.dp else 64.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!compact) ServiceIcon(services, service, appearance.iconStyle, lanRevision, sample = sample)
+            if (!compact || service.kind == ServiceKind.App)
+                ServiceIcon(services, service, appearance.iconStyle, lanRevision, sample = sample, app = app)
             Column(Modifier.weight(1f)) {
                 Text(service.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                if (!compact) Text(service.url, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                if (!compact || unavailable != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall, color = muted)
             }
             indicator()

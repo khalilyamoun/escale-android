@@ -1,10 +1,10 @@
 # Badboud
 
-Badboud keeps a self-hosted service directory on your Android phone. Links stay available offline. The dashboard shows connectivity, check results and the current VPN state, and can connect on demand when a server is unreachable.
+Badboud keeps a self-hosted service directory on your Android phone. The directory holds links and installed apps, including personal and work-profile copies. The dashboard shows connectivity, check results and the current VPN state, and can connect on demand when a server is unreachable.
 
 - Organize services into groups, switch between grid, list and compact views, and drag to reorder. Graphite is the default among ten built-in themes.
 - Share a URL from a browser, add it by hand, or select entries from a Flame import. Services open in their configured Android app or a Custom Tab.
-- Run up to ten banner health checks. Each service has its own quality indicator. Hold a service for probe history, HTTP, TLS, latency, group and usage details. A failed probe shows a red cross immediately.
+- Run up to ten banner health checks. Services with a reachability URL or linked check show a quality indicator. Hold a service for probe history, HTTP, TLS, latency, group and usage details. A failed probe shows a red cross immediately.
 - Connect on a schedule or for 30, 60 or 120 minutes. Idle-off can ask first or disconnect automatically. The event log keeps the last 50 automation events.
 - Enable **Settings → Security → App lock** to require local authentication on launch. Badboud opens the system prompt automatically once the dashboard has focus. Cancelling leaves an Unlock button. Choose immediate locking or a background grace period of 1, 5 or 15 minutes. While enabled, app lock protects the dashboard in Recents and blocks screenshots. VPN notification actions remain available.
 
@@ -24,7 +24,7 @@ Choose **Customize** to make an editable copy. The home preview reflects your co
 
 Open **Settings → Launcher → Use as home screen**, then select Badboud in Android’s chooser.
 **Apps** opens the searchable drawer. Press Enter to launch the first match, or hold an app for
-App info, uninstall or pinning. The dock sits below services. The launcher settings also control
+App info, uninstall, pinning or **Add to services**. The dock sits below services. The launcher settings also control
 wallpaper and system bars. Home returns to the directory. With app lock active, the drawer,
 dialer and emergency dialer remain accessible.
 
@@ -35,14 +35,22 @@ access and clears local opening history.
 
 ## Working with services
 
-Use the search button or **Ctrl+K** to find a service by name, hostname or group. **Enter** opens
+Choose **+ → App** to add Immich, Home Assistant, Jellyfin or another installed app.
+Pick the personal or work copy, choose a group and save. **Needs VPN** is on by default.
+To monitor its server, add a reachability URL or link a health check. Tapping the entry
+always launches the app. A long press shows its package, version, profile and VPN state.
+Edit a service to switch between App and Link while keeping its place and dock pin.
+
+Use the search button or **Ctrl+K** to find a service by name, hostname, group or app package. **Enter** opens
 the first match, **Ctrl+N** adds a service and **Ctrl+R** refreshes Home. Hold a service to copy or
 share the URL, pin it next to your apps, or duplicate it as an editable draft. Service notes are
 included in backups and are intended for operational hints. **Share status** in the Home menu
 shares connectivity, VPN state and health-check counts.
 
-Under **VPN & automation**, enable **Connect before opening** to wait for the VPN when opening
-a service marked **Needs VPN**. You can also connect and open an unreachable service directly
+An App marked **Needs VPN** connects through the selected provider before launch. If the
+connection fails, Badboud opens the app and shows a short notice. Under **VPN & automation**,
+enable **Connect before opening** for the same connection check when opening links marked
+**Needs VPN**. You can also connect and open an unreachable service directly
 from its details. For self-signed HTTPS, inspect the presented fingerprint in the service sheet
 and choose **Trust this certificate**. This grants trust to that service’s probes only.
 
@@ -89,7 +97,8 @@ Badboud has no telemetry, ads or remote account. The app makes HTTP requests to 
 Export or Share saves one dated JSON file with your VPN setup, services, app lock preferences, themes,
 pins, schedules, probe thresholds and suggestion block list. It may contain private URLs and credentials.
 Import previews the file and offers **Replace all** or **Merge**. Merge keeps local settings and combines
-entries by URL, theme ID and app identity. Replace all can restore app lock after device authentication.
+links by URL and App services by package and profile. A personal copy and a work copy can
+share the same server URL and remain distinct. Replace all can restore app lock after device authentication.
 
 Usage history, probe samples and automation logs stay on the phone. Internal opens are retained for up
 to 90 days or 5,000 events. External app history requires separate Android usage access. Service quality

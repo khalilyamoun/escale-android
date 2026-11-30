@@ -17,8 +17,11 @@ import android.util.LruCache
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.kyamoun.badboud.AppServices
+import com.kyamoun.badboud.domain.AppInventory
+import com.kyamoun.badboud.domain.AppStatus
 import com.kyamoun.badboud.domain.DrawerApp
 import com.kyamoun.badboud.domain.PinnedApp
+import com.kyamoun.badboud.domain.Service
 import com.kyamoun.badboud.domain.searchApps
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
@@ -89,34 +92,66 @@ class AppCatalog(private val context: Context, scope: CoroutineScope) {
         }
     }
 
-    val apps: StateFlow<List<DrawerApp>> = changes.conflate().map {
+    val inventory: StateFlow<AppInventory> = changes.conflate().map {
         val currentRevision = generation.incrementAndGet()
         val next = mutableMapOf<String, LauncherActivityInfo>()
         val rows = mutableListOf<DrawerApp>()
         val profiles = runCatching { launcher.profiles }.getOrDefault(emptyList())
-        for (profile in profiles) {
-            if (profile != Process.myUserHandle()) {
-                val available = runCatching { !users.isQuietModeEnabled(profile) && users.isUserUnlocked(profile) }
-                // On devices that restrict this cross-user query, let LauncherApps enforce access.
-                if (available.getOrDefault(true) == false) continue
+        val paused = mutableSetOf<Long>()
+        val userProfiles = runCatching { users.userProfiles }.getOrDefault(emptyList())
+        for (profile in (profiles + userProfiles).distinct()) {
+            val serial = serialFor(profile) ?: continue
+            if (isPaused(profile)) {
+                paused += serial
+                continue
             }
-            val serial = runCatching { users.getSerialNumberForUser(profile) }.getOrDefault(-1L)
-            if (serial < 0) continue
-            // Quiet, removed and private profiles can stop being accessible between callbacks.
-            val listed = runCatching { launcher.getActivityList(null, profile) }.getOrDefault(emptyList())
-            for (info in listed) {
-                val component = info.componentName
-                val pin = PinnedApp(component.packageName, component.className, serial)
-                if (pin.id in next) continue
-                val label = runCatching { info.label.toString() }.getOrDefault(component.packageName)
-                rows += DrawerApp(pin, label, profile != Process.myUserHandle(), currentRevision)
-                next[pin.id] = info
+            if (profile !in profiles) continue
+            if (profile != Process.myUserHandle() && !runCatching { users.isUserUnlocked(profile) }.getOrDefault(true)) continue
+            for (info in launcherEntries(null, profile)) {
+                val app = drawerApp(info, serial, currentRevision)
+                if (next.put(app.id, info) == null) rows += app
             }
         }
         activities = next
         icons.evictAll()
-        searchApps(rows, "")
-    }.flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), emptyList())
+        AppInventory(searchApps(rows, ""), serialFor(Process.myUserHandle()), paused, loaded = true)
+    }.flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), AppInventory())
+
+    val apps: StateFlow<List<DrawerApp>> = inventory.map { it.apps }
+        .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
+
+    private fun serialFor(user: UserHandle): Long? =
+        runCatching { users.getSerialNumberForUser(user) }.getOrNull()?.takeIf { it >= 0L }
+
+    private fun profileFor(serial: Long?): UserHandle? = if (serial == null) Process.myUserHandle()
+        else runCatching { users.getUserForSerialNumber(serial) }.getOrNull()
+
+    private fun isPaused(user: UserHandle) = user != Process.myUserHandle() &&
+        runCatching { users.isQuietModeEnabled(user) }.getOrDefault(false)
+
+    private fun launcherEntries(packageName: String?, profile: UserHandle): List<LauncherActivityInfo> =
+        runCatching { launcher.getActivityList(packageName, profile) }.getOrDefault(emptyList()).filter {
+            // Android 10+ can synthesize this Settings shortcut for apps with no launcher activity.
+            it.componentName.className != "android.app.AppDetailsActivity" && it.applicationInfo.enabled
+        }
+
+    private fun drawerApp(info: LauncherActivityInfo, serial: Long, revision: Long): DrawerApp {
+        val component = info.componentName
+        val pin = PinnedApp(component.packageName, component.className, serial)
+        val label = runCatching { info.label.toString() }.getOrDefault(component.packageName)
+        return DrawerApp(pin, label, info.user != Process.myUserHandle(), revision)
+    }
+
+    /** Check again at selection/launch time, even if an inventory refresh hasn't arrived yet. */
+    suspend fun resolveService(service: Service): Pair<AppStatus, DrawerApp?> = withContext(Dispatchers.IO) {
+        val packageName = service.appPackage ?: return@withContext AppStatus.NotInstalled to null
+        val profile = profileFor(service.appUserSerial) ?: return@withContext AppStatus.NotInstalled to null
+        if (isPaused(profile)) return@withContext AppStatus.WorkPaused to null
+        val serial = serialFor(profile) ?: return@withContext AppStatus.NotInstalled to null
+        val rows = launcherEntries(packageName, profile).map { drawerApp(it, serial, generation.get()) }
+        val app = searchApps(rows, "").firstOrNull()
+        if (app == null) AppStatus.NotInstalled to null else AppStatus.Available to app
+    }
 
     suspend fun icon(app: DrawerApp, density: Int, sizePx: Int): Bitmap? = withContext(Dispatchers.IO) {
         val key = "${app.id}:${app.iconRevision}:$density:$sizePx"
@@ -146,6 +181,28 @@ class AppCatalog(private val context: Context, scope: CoroutineScope) {
 
     fun clearIcons() = icons.evictAll()
 
+    fun requestUnpause(service: Service): Boolean {
+        if (Build.VERSION.SDK_INT < 28) return false
+        val profile = profileFor(service.appUserSerial) ?: return false
+        if (!isPaused(profile)) return false
+        // A false return can mean Android is presenting the credential challenge.
+        return runCatching { users.requestQuietModeEnabled(false, profile) }.isSuccess
+    }
+
+    fun install(context: Context, service: Service): Boolean {
+        val packageName = service.appPackage ?: return false
+        val profile = profileFor(service.appUserSerial)
+        if (profile != null && isPaused(profile)) return false
+        if (profile != null && profile != Process.myUserHandle() && Build.VERSION.SDK_INT >= 35) {
+            val market = runCatching { launcher.getAppMarketActivityIntent(packageName, profile) }.getOrNull()
+            if (market != null && runCatching { context.startIntentSender(market, null, 0, 0, 0) }.isSuccess) return true
+        }
+        val encoded = Uri.encode(packageName)
+        return listOf("market://details?id=$encoded", "https://play.google.com/store/apps/details?id=$encoded").any { url ->
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isSuccess
+        }
+    }
+
     fun open(app: DrawerApp): Boolean = withEntry(app) { component, user ->
         launcher.startMainActivity(component, user, null, null)
     }
@@ -160,8 +217,8 @@ class AppCatalog(private val context: Context, scope: CoroutineScope) {
     }
 
     private inline fun withEntry(app: DrawerApp, action: (ComponentName, UserHandle) -> Unit): Boolean {
-        val info = activities[app.id] ?: return false
-        return runCatching { action(info.componentName, info.user) }.isSuccess
+        val user = profileFor(app.pin.profileSerial) ?: return false
+        return runCatching { action(ComponentName(app.pin.packageName, app.pin.className), user) }.isSuccess
     }
 }
 

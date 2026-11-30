@@ -22,7 +22,14 @@ fun mergeBackup(local: Config, incoming: Config): Config {
     val block = local.privacy.blocked.toMutableSet()
     incoming.privacy.blocked.filterTo(block) { it.startsWith("App:") }
     val serviceIds = incoming.services.associate { service ->
-        val match = services.firstOrNull { WebUrl.dedupeKey(it.url) == WebUrl.dedupeKey(service.url) }
+        val match = when (service.kind) {
+            ServiceKind.Link -> {
+                val url = WebUrl.dedupeKey(service.url)
+                services.firstOrNull { it.kind == ServiceKind.Link && WebUrl.dedupeKey(it.url) == url }
+            }
+            ServiceKind.App -> services.firstOrNull { it.kind == ServiceKind.App &&
+                it.appPackage == service.appPackage && it.appUserSerial == service.appUserSerial }
+        }
         val id = match?.id ?: uniqueId(service.id, services.map(Service::id)).also {
             services.add(service.copy(id = it, groupId = groupIds[service.groupId], checkId = checkIds[service.checkId]))
         }

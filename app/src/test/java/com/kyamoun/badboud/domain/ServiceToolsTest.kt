@@ -33,11 +33,11 @@ class ServiceToolsTest {
 
     @Test fun vpnBeforeOpeningHonoursTheServiceProviderAndOptIn() {
         val vpn = VpnConfig(required = true, provider = VpnProviderId.WireGuard)
-        assertFalse(requiresVpnBeforeOpen(vpn, true, false))
-        assertTrue(requiresVpnBeforeOpen(vpn, true, true))
-        assertTrue(requiresVpnBeforeOpen(vpn.copy(connectBeforeOpen = true), true, false))
-        assertFalse(requiresVpnBeforeOpen(vpn.copy(connectBeforeOpen = true), false, false))
-        assertFalse(requiresVpnBeforeOpen(vpn.copy(provider = VpnProviderId.None), true, true))
-        assertFalse(requiresVpnBeforeOpen(vpn.copy(required = false), true, true))
+        assertFalse(requiresVpnBeforeOpen(vpn, nas, false))
+        assertTrue(requiresVpnBeforeOpen(vpn, nas, true))
+        assertTrue(requiresVpnBeforeOpen(vpn.copy(connectBeforeOpen = true), nas, false))
+        assertFalse(requiresVpnBeforeOpen(vpn.copy(connectBeforeOpen = true), nas.copy(needsVpn = false), false))
+        assertFalse(requiresVpnBeforeOpen(vpn.copy(provider = VpnProviderId.None), nas, true))
+        assertFalse(requiresVpnBeforeOpen(vpn.copy(required = false), nas, true))
     }
 }

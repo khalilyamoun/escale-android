@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 /** Keep the ranking outside the scrolling item so recycling a row cannot resample its context. */
 @Composable
 internal fun homeSuggestions(services: AppServices, config: Config, history: Map<String,ProbeSeries>,
+                             checks: Map<String, HealthResult>,
                              unreachable: Boolean, onOpen: (Service)->Unit, onDetails: (Service)->Unit, onBlock: (String)->Unit,
                              onAppFailure: ()->Unit): @Composable ()->Unit {
     val options = LocalTheme.current.theme.suggestions
@@ -99,7 +100,7 @@ internal fun homeSuggestions(services: AppServices, config: Config, history: Map
                     if (item.kind==ItemKind.App) appsById[item.id]?.let { LauncherAppTile(services,it,tile) }
                     else servicesById[item.id]?.let { service ->
                         SmallServiceTile(services, service, config.appearance.iconStyle, tile) {
-                            QualityIndicator(service, config.connectionQuality, history[service.id])
+                            QualityIndicator(service, config.connectionQuality, history[service.id], checks[service.checkId])
                         }
                     }
                 }

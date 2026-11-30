@@ -2,11 +2,7 @@ package com.kyamoun.badboud.ui.quality
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -14,13 +10,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.data.ProbeSeries
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.theme.LocalTheme
-import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 @Composable internal fun levelName(level: QualityLevel) = stringResource(when(level) {
     QualityLevel.VeryGood -> R.string.q_very_good; QualityLevel.Good -> R.string.q_good
@@ -30,9 +23,27 @@ import kotlin.math.roundToInt
 })
 
 @Composable
-fun QualityIndicator(service: Service, settings: QualitySettings, series: ProbeSeries?) {
+fun QualityIndicator(service: Service, settings: QualitySettings, series: ProbeSeries?, linked: HealthResult? = null) {
+    val source = service.qualitySource ?: return
+    if (source == QualitySource.LinkedCheck) {
+        val (level, label) = when (linked?.up) {
+            true -> QualityLevel.Good to R.string.up
+            false -> QualityLevel.Unreachable to R.string.down
+            null -> QualityLevel.Unknown to R.string.unknown
+        }
+        QualityMark(level, stringResource(R.string.q_desc, service.name, stringResource(label)))
+        return
+    }
     val samples = series?.takeIf { it.url == service.url }?.samples.orEmpty()
     val level = remember(samples, settings, service.probeEnabled) { qualitySummary(samples,settings,service.probeEnabled).level }
+    val ms = samples.lastOrNull()?.latencyMs?.takeIf { settings.enabled && service.probeEnabled }
+    val description = if (ms == null) stringResource(R.string.q_desc,service.name,levelName(level))
+        else stringResource(R.string.q_desc_ms,service.name,levelName(level),ms)
+    QualityMark(level, description)
+}
+
+@Composable
+private fun QualityMark(level: QualityLevel, description: String) {
     val colors = LocalTheme.current.colors
     val ink = when(level) {
         QualityLevel.VeryGood -> colors.qualityVeryGood; QualityLevel.Good -> colors.qualityGood
@@ -40,9 +51,6 @@ fun QualityIndicator(service: Service, settings: QualitySettings, series: ProbeS
         QualityLevel.VeryBad -> colors.qualityVeryBad; QualityLevel.Unreachable -> colors.unreachable
         QualityLevel.Unknown -> colors.statusUnknown
     }
-    val ms = samples.lastOrNull()?.latencyMs?.takeIf { settings.enabled && service.probeEnabled }
-    val description = if (ms == null) stringResource(R.string.q_desc,service.name,levelName(level))
-        else stringResource(R.string.q_desc_ms,service.name,levelName(level),ms)
     Canvas(Modifier.size(if (level == QualityLevel.Unreachable) 10.dp else 8.dp)
         .semantics { contentDescription = description }) {
         val width = 1.5.dp.toPx()

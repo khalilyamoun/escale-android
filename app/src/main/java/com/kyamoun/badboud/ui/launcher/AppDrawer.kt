@@ -26,12 +26,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.DrawerApp
+import com.kyamoun.badboud.domain.Service
+import com.kyamoun.badboud.domain.AppStatus
+import com.kyamoun.badboud.domain.serviceDraft
 import com.kyamoun.badboud.domain.PinnedApp
 import com.kyamoun.badboud.domain.setAppPinned
 import com.kyamoun.badboud.domain.searchApps
@@ -41,13 +45,15 @@ import com.kyamoun.badboud.ui.components.LineIcon
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun AppImage(services: AppServices, app: DrawerApp) {
+internal fun AppImage(services: AppServices, app: DrawerApp, iconSize: Dp = 40.dp) {
     val density = LocalConfiguration.current.densityDpi
-    val size = with(LocalDensity.current) { 40.dp.roundToPx() }
-    val icon by produceState<android.graphics.Bitmap?>(null, app.id, app.iconRevision, size, density) {
-        value = services.launcherApps.icon(app, density, size)
+    val size = with(LocalDensity.current) { iconSize.roundToPx() }
+    val icon by key(app.id, app.iconRevision, size, density) {
+        produceState<android.graphics.Bitmap?>(null) {
+            value = services.launcherApps.icon(app, density, size)
+        }
     }
-    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
         val image = icon
         if (image == null) Text(app.label.take(1), style = MaterialTheme.typography.titleMedium)
         else Image(image.asImageBitmap(), contentDescription = if (app.otherProfile)
@@ -66,7 +72,8 @@ fun LauncherAppTile(services: AppServices, app: DrawerApp, modifier: Modifier = 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AppDrawer(services: AppServices, pinned: List<PinnedApp>, allowPin: Boolean, onClose: () -> Unit) {
+internal fun AppDrawer(services: AppServices, pinned: List<PinnedApp>, allowPin: Boolean,
+                       onClose: () -> Unit, onAddService: (Service) -> Unit) {
     val apps by services.launcherApps.apps.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -116,6 +123,16 @@ internal fun AppDrawer(services: AppServices, pinned: List<PinnedApp>, allowPin:
             AppDetailsSheet(services,app,allowPin,app.pin in pinned,onDismiss={ selected=null },
                 onInfo={ selected=null; outcome(services.launcherApps.appInfo(app)) },
                 onUninstall={ selected=null; outcome(services.launcherApps.uninstall(context,app)) },
+                onAddService={
+                    val draft = app.serviceDraft(java.util.UUID.randomUUID().toString())
+                    scope.launch {
+                        val (status, _) = services.launcherApps.resolveService(draft)
+                        if (status == AppStatus.Available && selected == app.id) {
+                            selected = null
+                            onAddService(draft)
+                        } else outcome(false)
+                    }
+                },
                 onPin={
                     selected=null
                     services.scope.launch {

@@ -1,0 +1,8 @@
+<resources>
+    <string name="service_not_installed">Not installed</string>
+    <string name="service_work_paused">Work apps paused</string>
+    <string name="service_profile">Profile</string>
+    <string name="service_personal_profile">Personal</string>
+    <string name="service_work_profile">Work</string>
+    <string name="service_remove">Remove</string>
+</resources>

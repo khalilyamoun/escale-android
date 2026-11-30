@@ -1,0 +1,6 @@
+<resources>
+    <string name="drawer_add_service">Add to services</string>
+    <string name="service_install">Install</string>
+    <string name="service_unpause_hint">Turn on work apps in Android’s work profile settings.</string>
+    <string name="service_open_without_vpn">VPN connection unverified. Opening app anyway.</string>
+</resources>
