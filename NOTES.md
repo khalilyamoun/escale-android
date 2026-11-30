@@ -1,5 +1,37 @@
 # Implementation notes
 
+## Share a service
+
+A text share opens the Web service editor with Name focused. Android 10 and later can suggest
+“Add to ‹setup›” directly. API 26–28 use the ordinary Badboud target. Setup visits determine
+shortcut order and stay local to the device. Android and the launcher control placement.
+
+Bare LAN addresses use the app’s existing HTTPS default, including IP addresses with ports.
+The shared title or a short preceding label takes priority over page metadata. Users can correct
+invalid text in place. Duplicate checks use the same normalized Web URLs as backup merge and run
+again inside the save transaction. Saving a share in another setup selects that setup and shows
+the saved row. Cancel preserves an existing dashboard task.
+
+All 168 repository JVM tests passed with the standalone JUnit runner. The changed Kotlin and
+Compose sources compiled against the pinned release dependencies and SDK 37.2. AAPT2 linked the
+manifest and resources. Full APK packaging, release lint and the Android checks below remain unverified.
+
+### Sharing device checks
+
+- Share from a browser and a text selection on API 26–28 and API 29+. On a recent device, visit
+  five setups, then add, rename and delete one. Check shortcut labels and destinations, plain-target
+  fallback and launcher cache updates.
+- Share a URL with a subject, multiline text, a bare LAN address, an unsupported scheme and a very
+  long URL. Check the focused Name field and keyboard. Type before a slow page-title response arrives.
+- Share into a cold and a running dashboard, including when Badboud holds the Home role. Cancel
+  by button and by Back. Check the sender resumes and an existing dashboard keeps its position.
+- Share while locked and during first-run onboarding. Rotate on the prompt and in the form,
+  background the task, kill its process, then resume it. Check the selected setup and typed name,
+  that authentication runs once per lock event, and that a completed share does not reappear.
+- Try all three duplicate actions, including the same address in two setups. Check Open with
+  connect-before-open enabled. Save to an offscreen group in grid, list and compact layouts.
+  Check scroll, highlight, large text, landscape and TalkBack.
+
 ## Multiple setups
 
 A setup groups a directory and its VPN for one machine or purpose. Home’s title switches setups,

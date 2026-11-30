@@ -1,6 +1,8 @@
 package com.kyamoun.badboud.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -19,6 +21,7 @@ import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
+import kotlinx.coroutines.delay
 
 /** Honor the configured count while each tile has room for a touch target and a readable name. */
 internal fun dashboardGridColumns(availableWidth: Dp, preferred: Int, fontScale: Float): Int {
@@ -37,6 +40,7 @@ internal fun HomeGrid(
     qualityIndicator: @Composable (Service) -> Unit, lanRevision: Int,
     suggestionsTop: @Composable () -> Unit, suggestionsAboveDock: @Composable () -> Unit,
     statusHeader: (@Composable () -> Unit)?, onDragging: (Boolean) -> Unit,
+    highlightId: String?, onHighlightShown: () -> Unit,
 ) {
     val moves = remember(services, config.activeSetupId) { HomeMoves(services, config.activeSetupId) }
     val drag = remember { OrderDrag() }
@@ -111,11 +115,41 @@ internal fun HomeGrid(
     val down = stringResource(R.string.order_down)
     val groupAction = stringResource(R.string.order_group)
     val grouped = display.appearance.showGroups
-    val namedGroups = display.groups.map { it.id to it.name } + (null to stringResource(R.string.ungrouped))
-    val groups = when {
-        grouped -> namedGroups
-        editing && display.groups.isNotEmpty() -> listOf(null to "") + namedGroups
-        else -> listOf(null to "")
+    val ungrouped = stringResource(R.string.ungrouped)
+    val sections = remember(display.groups, display.services, grouped, editing, ungrouped) {
+        val namedGroups = display.groups.map { it.id to it.name } + (null to ungrouped)
+        val groups = when {
+            grouped -> namedGroups
+            editing && display.groups.isNotEmpty() -> listOf(null to "") + namedGroups
+            else -> listOf(null to "")
+        }
+        groups.map { (id, label) ->
+            val members = when {
+                grouped -> display.services.filter { it.groupId == id }
+                label.isEmpty() -> display.services
+                else -> emptyList()
+            }
+            HomeSection(id, label.takeIf { it.isNotEmpty() && (members.isNotEmpty() || editing) }, members)
+        }
+    }
+    val highlightIndex = remember(highlightId, sections, statusHeader != null) {
+        // One slot for suggestions, plus the status row when it scrolls with the directory.
+        var index = if (statusHeader == null) 1 else 2
+        if (highlightId != null) for (section in sections) {
+            if (section.heading != null) index++
+            val member = section.services.indexOfFirst { it.id == highlightId }
+            if (member >= 0) return@remember index + member
+            index += section.services.size
+        }
+        null
+    }
+    val shown by rememberUpdatedState(onHighlightShown)
+    LaunchedEffect(highlightId, highlightIndex) {
+        if (highlightIndex != null) {
+            state.scrollToItem(highlightIndex)
+            delay(1_600)
+            shown()
+        }
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         val grid = display.appearance.layout == Layout.Grid
@@ -127,13 +161,8 @@ internal fun HomeGrid(
             if (display.services.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(stringResource(R.string.no_services))
             }
-            groups.forEach { (groupId, label) ->
-                val members = when {
-                    grouped -> display.services.filter { it.groupId == groupId }
-                    label.isEmpty() -> display.services
-                    else -> emptyList()
-                }
-                if (label.isNotEmpty() && (members.isNotEmpty() || editing)) {
+            sections.forEach { (groupId, label, members) ->
+                if (label != null) {
                     val key = groupKey(groupId)
                     item(key = key, span = { GridItemSpan(maxLineSpan) }) {
                         val base = if (drag.source == key) Modifier else Modifier.animateItem()
@@ -157,7 +186,12 @@ internal fun HomeGrid(
                 itemsIndexed(members, key = { _, service -> "service:${service.id}" }) { index, service ->
                     val key = "service:${service.id}"
                     val base = if (drag.source == key) Modifier else Modifier.animateItem()
-                    Column(base.fillMaxWidth().lifted(drag, key, slots)
+                    val highlight = if (service.id == highlightId) {
+                        val accent = MaterialTheme.colorScheme.primary
+                        Modifier.background(accent.copy(alpha = 0.12f), MaterialTheme.shapes.small)
+                            .border(1.dp, accent, MaterialTheme.shapes.small)
+                    } else Modifier
+                    Column(base.fillMaxWidth().then(highlight).lifted(drag, key, slots)
                         .moveSemantics({ onMenu(service) }, up, down,
                             if (index > 0) ({ moves.nudgeService(service.id, -1) }) else null,
                             if (index < members.lastIndex) ({ moves.nudgeService(service.id, 1) }) else null,
@@ -191,3 +225,5 @@ internal fun HomeGrid(
         }, confirmButton = { TextAction(onClick = dismiss) { Text(stringResource(R.string.cancel)) } })
     }
 }
+
+private data class HomeSection(val groupId: String?, val heading: String?, val services: List<Service>)

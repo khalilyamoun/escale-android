@@ -21,7 +21,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.first
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
@@ -48,9 +51,9 @@ private enum class Screen { Home, Setup, Service, Health, Automation, Settings, 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalActivityApi::class)
 @Composable
-fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupStep: (Int) -> Unit,
-                sharedUrl: String? = null, initialVpnScreen: Boolean = false,
-                onShareConsumed: () -> Unit, onAutomationConsumed: () -> Unit,
+internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupStep: (Int) -> Unit,
+                shareDestination: ShareDestination?, onShareArrived: (ShareDestination) -> Unit,
+                initialVpnScreen: Boolean = false, onAutomationConsumed: () -> Unit,
                 deviceSecure: Boolean, onLockChange: (Boolean) -> Unit, onOpenDrawer: () -> Unit,
                 launcherMode: Boolean, requestAuthentication: (() -> Unit) -> Unit,
                 drawerDraft: String?, onDrawerDraftConsumed: () -> Unit) {
@@ -75,7 +78,6 @@ fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupSt
     var search by rememberSaveable { mutableStateOf(false) }
     var editingService by rememberSaveable { mutableStateOf(false) }
     var editorSession by rememberSaveable { mutableLongStateOf(0L) }
-    var sharedDraft by rememberSaveable { mutableStateOf<String?>(null) }
     var menuService by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var moving by rememberSaveable { mutableStateOf<String?>(null) }
@@ -111,7 +113,7 @@ fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupSt
         onRemove = { deleting = it.id })
     val vpnActions = opener.vpn
     fun addService() {
-        editorSession++; initialServiceJson=null; editingService=false; sharedDraft=null; returnScreen=screen; screen=Screen.Service
+        editorSession++; initialServiceJson=null; editingService=false; returnScreen=screen; screen=Screen.Service
     }
     fun openService(service: Service) = opener.launch(service,ServiceTarget.Default,false)
     fun share(text: String) {
@@ -138,12 +140,21 @@ fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupSt
     fun deleteCheck(id: String) { updateSetup { current -> current.copy(checks = current.checks.filterNot { it.id == id },
         services = current.services.map { if (it.checkId == id) it.copy(checkId = null) else it }) } }
 
-    LaunchedEffect(sharedUrl) {
-        if (sharedUrl != null) {
-            editorSession++
-            initialServiceJson = null; editingService = false; sharedDraft = sharedUrl
-            returnScreen = if (runtime.setupComplete) Screen.Home else Screen.Setup
-            screen = Screen.Service; onShareConsumed()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val sharedItem = shareDestination?.let { at -> config.services.find { it.id == at.serviceId } }
+    LaunchedEffect(shareDestination, setupId, sharedItem, lifecycle) {
+        val destination = shareDestination ?: return@LaunchedEffect
+        if (destination.setupId != setupId) {
+            if (services.configStore.config.value.activeSetupId != destination.setupId) onShareArrived(destination)
+            return@LaunchedEffect
+        }
+        if (sharedItem == null) {
+            val stored = services.configStore.config.value.setups.find { it.id == setupId }
+            if (stored?.services.orEmpty().none { it.id == destination.serviceId }) onShareArrived(destination)
+        } else if (destination.open) {
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+            openService(sharedItem)
+            onShareArrived(destination)
         }
     }
     LaunchedEffect(initialVpnScreen) { if (initialVpnScreen) { screen = Screen.Automation; onAutomationConsumed() } }
@@ -152,7 +163,6 @@ fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupSt
             editorSession++
             initialServiceJson = drawerDraft
             editingService = false
-            sharedDraft = null
             returnScreen = if (runtime.setupComplete) Screen.Home else Screen.Setup
             screen = Screen.Service
             onDrawerDraftConsumed()
@@ -267,7 +277,9 @@ fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupSt
                             lanRevision,openFailed,onMoveMenu={ moving=it.id },onUndo=::undoMove,
                             qualityIndicator={ QualityIndicator(it,config.connectionQuality,probes[it.id],results[it.checkId]) },
                             suggestionsTop={ if (position==SuggestionPosition.Top) row() },
-                            suggestionsAboveDock={ if (position==SuggestionPosition.AboveDock) row() })
+                            suggestionsAboveDock={ if (position==SuggestionPosition.AboveDock) row() },
+                            highlightId = shareDestination?.takeIf { !it.open && it.setupId == setupId }?.serviceId,
+                            onHighlightShown = { shareDestination?.let(onShareArrived) })
                     }
                     Screen.Setup -> SetupScreen(services,config,setupStep,onSetupStep,{
                         scope.launch {
@@ -280,13 +292,13 @@ fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupSt
                     },results,refreshing,::refresh,::saveCheck,::deleteCheck,vpnActions.busy,{ vpnActions.toggle(true) })
                     Screen.Service -> key(editorSession) {
                         val original = initialService.takeIf { editingService }
-                        ServiceEditor(services,config,initialService,sharedDraft,
-                        { target,service,group ->
+                        ServiceEditor(services,config,initialService,null,
+                        { target,service,group,_ ->
                             scope.launch {
                                 runCatching { services.configStore.update { current ->
                                     current.saveServiceDraft(original, service, group, target)
                                         ?: error(resources.getString(R.string.service_edit_conflict))
-                                } }.onSuccess { screen = returnScreen; sharedDraft = null }
+                                } }.onSuccess { screen = returnScreen }
                                     .onFailure { report(it.message ?: resources.getString(R.string.save_failed)) }
                             }
                         },original?.let { item -> { deleting = item.id } }, onCancel = goBack) }
@@ -380,7 +392,7 @@ fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupSt
                     val initial = if (editingService) service else service.copy(id = java.util.UUID.randomUUID().toString(),
                         name = resources.getString(R.string.service_copy_name, service.name), probeCertificate = null)
                     initialServiceJson = ConfigCodec.json.encodeToString(Service.serializer(), initial)
-                    sharedDraft=null; returnScreen=Screen.Home; screen=Screen.Service
+                    returnScreen=Screen.Home; screen=Screen.Service
                 }
                 ServiceCommand.Move -> moving=service.id
                 ServiceCommand.Pin -> update { it.setServicePinned(service.id,key !in it.dockKeys()) }

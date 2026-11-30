@@ -158,8 +158,31 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
    (export/import JSON via SAF `CreateDocument`/`OpenDocument`, import from
    Flame), about (version, link to source).
 
-Share target: `ACTION_SEND` with `text/plain` containing a URL opens Add service
-prefilled. The editor defaults to the active setup and offers the other setups as save destinations.
+### Share a service
+
+Badboud accepts `ACTION_SEND` with `text/plain`. On Android 10 and later it also publishes up to
+four Direct Share shortcuts named “Add to ‹setup›”. Each carries a stable setup ID. The active
+setup ranks first, followed by recently visited setups, then the order in Settings. Android
+controls which suggestions appear. Adding, renaming or deleting a setup updates the shortcuts.
+
+Sharing opens Add service on the Web service tab, with the keyboard in Name. A plain share
+uses the active setup. A shortcut selects its setup, falling back to the active setup if it was
+deleted. The editor offers a setup picker when there are several. It reads shared text, subject
+and title, takes the first usable HTTP or HTTPS link, and accepts bare hosts such as
+`photos.lan` and `192.168.1.20:3000`. An omitted scheme defaults to HTTPS and stays editable.
+Unusable text and unsupported schemes stay in the URL field with its format error. Each input
+is read up to 8,192 UTF-16 units without splitting a Unicode character. A clipped link requires correction.
+
+Name comes from a supplied subject or title, a short title before the link, or the page title.
+Typing a name takes precedence over a pending page-title fetch. If a Web service in the selected
+setup has the same normalized URL, the editor offers Open, Edit existing and Add anyway.
+Open uses the setup’s usual VPN and launch rules. Save selects the destination setup, scrolls
+Home to the saved service and briefly highlights it. Cancel returns to the sender and closes a
+dashboard task started solely for sharing when Badboud is not the default Home app.
+
+App lock gates the editor and unfinished onboarding takes precedence. Once both are complete
+the pending share opens automatically. The task retains the parsed draft, selected setup and form
+edits across activity recreation, including a system-initiated process restart.
 
 ## Reachability and the banner
 

@@ -39,7 +39,11 @@ import com.kyamoun.badboud.domain.LauncherNavigation
 import com.kyamoun.badboud.domain.LauncherOptions
 import com.kyamoun.badboud.domain.launcherNavigation
 import com.kyamoun.badboud.domain.shouldAutoPromptNow
-import com.kyamoun.badboud.domain.sharedLink
+import com.kyamoun.badboud.domain.parseSharedText
+import com.kyamoun.badboud.launcher.readHomeRole
+import com.kyamoun.badboud.launcher.sharedSetupId
+import com.kyamoun.badboud.ui.service.ShareCapture
+import com.kyamoun.badboud.ui.service.ShareCaptureScreen
 import com.kyamoun.badboud.ui.BadboudRoot
 import com.kyamoun.badboud.ui.EntryScreen
 import com.kyamoun.badboud.ui.LockScreen
@@ -56,7 +60,7 @@ open class MainActivity : FragmentActivity() {
     private lateinit var authenticator: LocalAuthenticator
     private var services by mutableStateOf<AppServices?>(null)
     private var deviceSecure by mutableStateOf(false)
-    private var sharedUrl by mutableStateOf<String?>(null)
+    private lateinit var capture: ShareCapture
     private var openAutomation by mutableStateOf(false)
     private var pendingTileSetupId by mutableStateOf<String?>(null)
     private var pendingTileConnect by mutableStateOf<Boolean?>(null)
@@ -81,6 +85,10 @@ open class MainActivity : FragmentActivity() {
     private var appliedOptions: LauncherOptions? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val launchIntent = intent
+        // ViewModels inherit activity extras as SavedStateHandle defaults. Only the parsed draft belongs there.
+        if (launchIntent.action == Intent.ACTION_SEND) clearShareIntent()
+        else setIntent(Intent(launchIntent).replaceExtras(null as Bundle?))
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
@@ -89,7 +97,10 @@ open class MainActivity : FragmentActivity() {
         protectedAreaRequested = savedInstanceState?.getBoolean(PROTECTED_AREA) == true
         session = ViewModelProvider(this)[LockSession::class.java]
         authenticator = LocalAuthenticator(this, session) { setLockEnabled(true) }
-        consumeIntent(intent)
+        capture = ViewModelProvider(this)[ShareCapture::class.java]
+        if (launchIntent.action != Intent.ACTION_SEND) setIntent(launchIntent)
+        val fromHistory = launchIntent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        consumeIntent(launchIntent, acceptShare = savedInstanceState == null && !fromHistory, newTask = isTaskRoot)
         if (savedInstanceState != null) {
             pendingTileSetupId = savedInstanceState.getString(AlarmScheduler.EXTRA_SETUP_ID)
             pendingTileConnect = if (savedInstanceState.containsKey(VpnTileService.TILE_CONNECT))
@@ -115,8 +126,11 @@ open class MainActivity : FragmentActivity() {
                 }
                 val locked = unavailable || (config.security.enabled && !ProcessAuthentication.authenticated)
                 BadboudTheme(config.appearance, wallpaper = homeHost && config.launcher.showWallpaper && !locked) {
-                    key(homeGeneration) {
+                    key(homeGeneration, capture.homeRevision) {
                         val screens = rememberSaveableStateHolder()
+                        val incoming = capture.request
+                        val shareForm = key(incoming?.id) { rememberSaveableStateHolder() }
+                        val runtime by ready.stateStore.state.collectAsStateWithLifecycle()
                         var drawerDraft by rememberSaveable { mutableStateOf<String?>(null) }
                         when {
                             drawerOpen && (!locked || homeHost) -> AppDrawer(ready, config.pinnedApps,
@@ -141,7 +155,9 @@ open class MainActivity : FragmentActivity() {
                             }
                             locked -> {
                                 val publicHome = homeHost && !protectedAreaRequested
-                                BackHandler(enabled = homeHost) { protectedAreaRequested = false }
+                                BackHandler(enabled = homeHost || incoming != null) {
+                                    if (incoming != null) cancelShare() else protectedAreaRequested = false
+                                }
                                 LockScreen(publicHome = publicHome, errorMessage = ProcessAuthentication.errorMessage,
                                     launcherActions = if (homeHost) {
                                         { PublicLauncherActions(::openDrawer) }
@@ -151,24 +167,23 @@ open class MainActivity : FragmentActivity() {
                                 }
                                 AutomaticUnlock()
                             }
-                            else -> screens.SaveableStateProvider("dashboard") {
+                            incoming != null && runtime.setupComplete -> shareForm.SaveableStateProvider("form") {
+                                ShareCaptureScreen(ready, config, capture, incoming, ::cancelShare)
+                            }
+                            else -> screens.SaveableStateProvider(if (runtime.setupComplete) "dashboard" else "onboarding") {
                                 var setupStep by rememberSaveable { mutableIntStateOf(0) }
                                 DispatchPendingTile(ready)
                                 key(config.activeSetupId) {
                                     BadboudRoot(
                                         services = ready, config = config, setupStep = setupStep, onSetupStep = { setupStep = it },
-                                        sharedUrl = sharedUrl, initialVpnScreen = openAutomation,
+                                        shareDestination = capture.destination, onShareArrived = capture::arrived,
+                                        initialVpnScreen = openAutomation,
                                         deviceSecure = deviceSecure, launcherMode = homeHost,
                                         onOpenDrawer = ::openDrawer,
                                         drawerDraft = drawerDraft, onDrawerDraftConsumed = { drawerDraft = null },
                                         requestAuthentication = { action -> authenticator.authenticate(LockSession.Purpose.Restore, action) },
                                         onLockChange = { enabled ->
                                             if (enabled) authenticator.authenticate(LockSession.Purpose.Enable) else setLockEnabled(false)
-                                        },
-                                        onShareConsumed = {
-                                            sharedUrl = null
-                                            intent.removeExtra(Intent.EXTRA_TEXT)
-                                            if (intent.action == Intent.ACTION_SEND) intent.action = Intent.ACTION_MAIN
                                         },
                                         onAutomationConsumed = {
                                             openAutomation = false
@@ -338,33 +353,49 @@ open class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
+        if (intent.action == Intent.ACTION_SEND) clearShareIntent() else setIntent(intent)
         val homeIntent = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
         if (launcherNavigation(homeIntent, homeHost, drawerOpen) == LauncherNavigation.ResetHome) {
             protectedAreaRequested = false
             if (session.prompt != null) authenticator.cancel()
             drawerOpen = false
-            sharedUrl = null
+            capture.dismiss()
             openAutomation = false
             homeGeneration++
         } else consumeIntent(intent)
     }
 
-    private fun consumeIntent(intent: Intent?) {
+    private fun consumeIntent(intent: Intent?, acceptShare: Boolean = true, newTask: Boolean = false) {
         // DashboardActivity is exported. Only the private alias accepts a tile command.
         if (intent?.component?.className == "${packageName}.TileDashboard" && intent.hasExtra(VpnTileService.TILE_CONNECT)) {
             pendingTileSetupId = intent.getStringExtra(AlarmScheduler.EXTRA_SETUP_ID)
             pendingTileConnect = intent.getBooleanExtra(VpnTileService.TILE_CONNECT, false)
         }
         openAutomation = intent?.getBooleanExtra("open_automation", false) == true || intent?.action == QS_PREFERENCES
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
-            sharedUrl = sharedLink(text)
+        if (acceptShare && intent?.action == Intent.ACTION_SEND && intent.type?.substringBefore(';')?.trim() == "text/plain") {
+            val body = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotEmpty() }
+                ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
+            val draft = parseSharedText(body, intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT),
+                intent.getCharSequenceExtra(Intent.EXTRA_TITLE))
+            capture.receive(draft, sharedSetupId(intent), newTask)
+            openAutomation = false
         }
-        if (openAutomation || sharedUrl != null) {
+        if (openAutomation || capture.request != null) {
             protectedAreaRequested = true
             drawerOpen = false
         }
+    }
+
+    private fun clearShareIntent() {
+        setIntent(Intent(this, DashboardActivity::class.java).setAction(Intent.ACTION_MAIN))
+    }
+
+    private fun cancelShare() {
+        val request = capture.request ?: return
+        capture.dismiss()
+        if (homeHost) return
+        if (request.finishTaskOnCancel && !readHomeRole(this).defaultHome) finishAndRemoveTask()
+        else moveTaskToBack(true)
     }
 
     private companion object {

@@ -33,7 +33,8 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
                lanRevision: Int = 0, openFailed: Boolean = false,
                onMoveMenu: (Service) -> Unit, onUndo: (() -> Unit) -> Unit,
                qualityIndicator: @Composable (Service) -> Unit,
-               suggestionsTop: @Composable () -> Unit, suggestionsAboveDock: @Composable () -> Unit) {
+               suggestionsTop: @Composable () -> Unit, suggestionsAboveDock: @Composable () -> Unit,
+               highlightId: String? = null, onHighlightShown: () -> Unit = {}) {
     // A disappearing banner would move the grid under a stationary finger.
     var heldBanner by remember { mutableStateOf<Banner?>(null) }
     val shownBanner = heldBanner ?: banner
@@ -91,7 +92,7 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
                 modifier = Modifier.weight(1f)) {
                 HomeGrid(services, config, editOrder, onEditOrder, onOpen, onMenu,
                     onMoveMenu, onUndo, qualityIndicator, lanRevision, suggestionsTop, suggestionsAboveDock,
-                    statusHeader = if (scrollHeader) header else null,
+                    statusHeader = if (scrollHeader) header else null, highlightId = highlightId, onHighlightShown = onHighlightShown,
                     onDragging = { heldBanner = if (it) banner else null })
             }
         }

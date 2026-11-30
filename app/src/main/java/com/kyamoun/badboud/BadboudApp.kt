@@ -8,6 +8,7 @@ import com.kyamoun.badboud.automation.AlarmScheduler
 import com.kyamoun.badboud.automation.AutomationEngine
 import com.kyamoun.badboud.automation.NotificationHelper
 import com.kyamoun.badboud.launcher.AppCatalog
+import com.kyamoun.badboud.launcher.ShareShortcuts
 import com.kyamoun.badboud.data.UsageHistory
 import com.kyamoun.badboud.data.ProbeHistory
 import com.kyamoun.badboud.domain.ItemKind
@@ -99,7 +100,10 @@ class BadboudApp : Application() {
             // Preserve callback order even when the first activity starts and stops during cold startup.
             visibilityUpdates.withLock {
                 val ready = services.await()
-                if (activityVisible == true) ready.automation.onForeground()
+                if (activityVisible == true) {
+                    ready.shareShortcuts.onForeground()
+                    ready.automation.onForeground()
+                }
                 if (change != null) ready.automation.onLeaveVisibilityChanged(change)
                 if (activityVisible == false) {
                     ready.automation.onBackground()
@@ -118,8 +122,10 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
     val launcherApps = AppCatalog(context, scope)
     val usage = UsageHistory(context, configStore)
     val probes = ProbeHistory(context, configStore, stateStore)
+    internal val shareShortcuts = ShareShortcuts(context, scope)
 
     init {
+        shareShortcuts.observe(configStore)
         scope.launch(Dispatchers.IO) {
             combine(configStore.config, configStore.recoveryRequired) { config, recovering ->
                 if (recovering) null else Triple(config.activeSetupId, config.setups.map { it.id }, config.privacy.includeExternal)

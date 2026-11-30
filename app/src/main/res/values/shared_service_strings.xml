@@ -1,0 +1,8 @@
+<resources>
+    <string name="share_scheme_hint">You can switch between https:// and http://.</string>
+    <string name="share_already_saved">Already saved as %1$s</string>
+    <string name="share_edit_existing">Edit existing</string>
+    <string name="share_add_anyway">Add anyway</string>
+    <string name="share_duplicate_changed">This URL was just added. Choose how to continue.</string>
+    <string name="share_add_to_setup">Add to %1$s</string>
+</resources>

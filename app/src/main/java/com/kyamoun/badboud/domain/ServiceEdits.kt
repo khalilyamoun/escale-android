@@ -7,6 +7,23 @@ internal fun Config.saveServiceDraft(original: Service?, draft: Service, group: 
     return editSetup(setupId) { saved }
 }
 
+internal class SharedServiceDuplicate(val serviceId: String) : IllegalStateException()
+
+/** Called inside the config store transaction so another dashboard cannot insert a link between check and save. */
+internal fun Config.saveSharedService(
+    setupId: String, original: Service?, draft: Service, group: Group?, acknowledgedDuplicateId: String?,
+): Config? {
+    val setup = setups.firstOrNull { it.id == setupId } ?: return null
+    val updated = setup.saveServiceDraft(original, draft, group) ?: return null
+    val saved = updated.services.first { it.id == draft.id }
+    val previous = setup.services.firstOrNull { it.id == draft.id }
+    if (saved.kind == ServiceKind.Link && saved != previous) {
+        val duplicate = duplicateSharedService(setup.services, saved.url, excludedId = saved.id)
+        if (duplicate != null && duplicate.id != acknowledgedDuplicateId) throw SharedServiceDuplicate(duplicate.id)
+    }
+    return editSetup(setupId) { updated }.copy(activeSetupId = setupId)
+}
+
 private fun Setup.saveServiceDraft(original: Service?, draft: Service, group: Group?): Setup? {
     val current = services.firstOrNull { it.id == draft.id }
     val updated = if (original == null) {
