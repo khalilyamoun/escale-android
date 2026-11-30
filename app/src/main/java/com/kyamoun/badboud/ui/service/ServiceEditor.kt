@@ -39,6 +39,7 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
     var needsVpn by rememberSaveable { mutableStateOf(original?.needsVpn ?: true) }
     var probeEnabled by rememberSaveable { mutableStateOf(original?.probeEnabled ?: true) }
     var notes by rememberSaveable { mutableStateOf(original?.notes.orEmpty()) }
+    var showAddress by rememberSaveable { mutableStateOf(original?.showAddress ?: true) }
     var checkId by rememberSaveable { mutableStateOf(original?.checkId) }
     var kind by rememberSaveable { mutableStateOf(original?.kind ?: ServiceKind.Link) }
     var appPackage by rememberSaveable { mutableStateOf(original?.appPackage) }
@@ -144,6 +145,9 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
             if (groupId == newGroupId) OutlinedTextField(newGroup, { newGroup = it },
                 label = { Text(stringResource(R.string.new_group)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors())
+            ToggleRow(stringResource(R.string.show_address), showAddress, { showAddress = it },
+                detail = stringResource(if (config.appearance.showAddresses) R.string.help_show_address
+                    else R.string.help_show_address_off))
             ToggleRow(stringResource(R.string.needs_vpn), needsVpn, { needsVpn = it },
                 detail = stringResource(R.string.help_service_vpn))
             if (!isApp || url.isNotBlank()) ToggleRow(stringResource(R.string.q_measure), probeEnabled, { probeEnabled = it },
@@ -172,7 +176,7 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                     onSave(Service(draftId, name.trim(), url.trim(), group?.id ?: groupId,
                         iconUrl.trim().takeIf { !isApp && it.isNotEmpty() }, appPackage?.trim()?.ifBlank { null }?.takeIf { isApp },
                         checkId, needsVpn, probeEnabled, kind = kind, appUserSerial = appUserSerial,
-                        notes = notes.trim(), probeCertificate = original?.probeCertificate?.takeIf { it.matches(url.trim()) }), group)
+                        notes = notes.trim(), showAddress = showAddress, probeCertificate = original?.probeCertificate?.takeIf { it.matches(url.trim()) }), group)
                 }) { Text(stringResource(R.string.save)) }
         }
     }

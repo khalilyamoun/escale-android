@@ -39,6 +39,8 @@ fun AppearancePanel(appearance: Appearance, onChange: ((Appearance) -> Appearanc
         { columns -> onChange { it.copy(columnsOverride = columns) } })
     ToggleRow(stringResource(R.string.show_groups), appearance.showGroups, { show -> onChange { it.copy(showGroups = show) } },
         detail = stringResource(R.string.help_show_groups))
+    ToggleRow(stringResource(R.string.show_addresses), appearance.showAddresses,
+        { show -> onChange { it.copy(showAddresses = show) } }, detail = stringResource(R.string.help_show_addresses))
     IconStyleField(theme.iconStyle) { style -> onChange { it.copy(iconStyleOverride = style) } }
 }
 

@@ -25,6 +25,7 @@ internal fun Config.saveServiceDraft(original: Service?, draft: Service, group: 
             kind = target.kind, appPackage = target.appPackage, appUserSerial = target.appUserSerial,
             iconUrl = edited(Service::iconUrl), checkId = edited(Service::checkId),
             needsVpn = edited(Service::needsVpn), probeEnabled = edited(Service::probeEnabled), notes = edited(Service::notes),
+            showAddress = edited(Service::showAddress),
             probeCertificate = current.probeCertificate?.takeIf { it.matches(url) })
         services.map { if (it.id == saved.id) saved else it }
     }

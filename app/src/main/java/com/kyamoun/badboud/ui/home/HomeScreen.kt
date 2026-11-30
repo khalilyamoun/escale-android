@@ -156,6 +156,7 @@ internal fun ServiceEntry(services: AppServices, service: Service, appearance: A
     val row = Modifier.fillMaxWidth()
     val nameColor = if (unavailable != null) muted else MaterialTheme.colorScheme.onSurface
     val endpointOrPackage = service.url.ifBlank { service.appPackage.orEmpty() }
+    val showAddress = appearance.showAddresses && service.showAddress
     val indicator: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             qualityIndicator(service)
@@ -173,7 +174,7 @@ internal fun ServiceEntry(services: AppServices, service: Service, appearance: A
             val endpoint = remember(service.url) {
                 if (service.url.isBlank()) null else URI(service.url).let { if (it.port < 0) it.host else "${it.host}:${it.port}" }
             }
-            if (unavailable == null) EndpointText(endpoint ?: endpointOrPackage)
+            if (unavailable == null) { if (showAddress) EndpointText(endpoint ?: endpointOrPackage) }
             else Text(unavailable, style = MaterialTheme.typography.labelMedium, color = muted)
         }
     } else {
@@ -185,7 +186,7 @@ internal fun ServiceEntry(services: AppServices, service: Service, appearance: A
             Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                 Text(service.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, color = nameColor)
                 if (unavailable != null) Text(unavailable, style = MaterialTheme.typography.labelMedium, color = muted)
-                else if (!compact) EndpointText(endpointOrPackage)
+                else if (!compact && showAddress) EndpointText(endpointOrPackage)
             }
             indicator()
         }

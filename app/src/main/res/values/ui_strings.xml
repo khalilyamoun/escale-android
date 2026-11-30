@@ -108,6 +108,8 @@
     <string name="setup_step">Setup · %1$d/4</string>
     <string name="setup_vpn_question">Service access</string>
     <string name="show_groups">Show groups</string>
+    <string name="show_addresses">Show addresses</string>
+    <string name="show_address">Show address</string>
     <string name="skip">Skip</string>
     <string name="source_code">Source code</string>
     <string name="source_url" translatable="false">https://github.com/kyamoun/badboud-android</string>

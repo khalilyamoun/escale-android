@@ -23,8 +23,8 @@ android {
         applicationId = "com.kyamoun.badboud"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.0.0-preview7"
+        versionCode = 8
+        versionName = "1.0.0-preview8"
     }
 
     if (releaseCredentials.values.all { it != null }) {

@@ -54,6 +54,7 @@ data class Appearance(
     val layoutOverride: Layout? = null,
     val columnsOverride: Int? = null,
     val iconStyleOverride: IconStyle? = null,
+    val showAddresses: Boolean = true,
 ) {
     fun resolve(systemDark: Boolean = false): Theme {
         val id = if (selectedThemeId == "system") {

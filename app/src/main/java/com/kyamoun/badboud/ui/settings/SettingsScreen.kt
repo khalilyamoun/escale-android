@@ -27,6 +27,8 @@ fun SettingsScreen(config: Config, version: String, onAppearance: ((Appearance) 
             ActionRow(stringResource(R.string.theme), stringResource(R.string.settings_theme_help), onAppearanceEditor)
             ToggleRow(stringResource(R.string.show_groups), config.appearance.showGroups,
                 { show -> onAppearance { it.copy(showGroups = show) } }, stringResource(R.string.help_show_groups))
+            ToggleRow(stringResource(R.string.show_addresses), config.appearance.showAddresses,
+                { show -> onAppearance { it.copy(showAddresses = show) } }, stringResource(R.string.help_show_addresses))
         }
         Section(stringResource(R.string.groups)) {
             SettingDescription(stringResource(R.string.help_manage_groups))

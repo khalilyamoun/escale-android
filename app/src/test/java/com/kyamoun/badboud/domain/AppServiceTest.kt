@@ -103,6 +103,20 @@ class AppServiceTest {
         assertEquals(false, shouldConnectBeforeOpen(vpn, link.copy(needsVpn = false), false, explicit = true))
     }
 
+    @Test fun addressVisibilityDefaultsOnRoundTripsAndMergesWithStaleEdits() {
+        val legacy = ConfigCodec.decode("""{"schemaVersion":2,"services":[{"id":"b","name":"Library","url":"https://books.lan"}]}""")
+        assertTrue(legacy.services.single().showAddress)
+        assertTrue(legacy.appearance.showAddresses)
+        val hidden = Config(services = listOf(link.copy(showAddress = false)),
+            appearance = Appearance(showAddresses = false))
+        assertEquals(hidden, ConfigCodec.decode(ConfigCodec.encode(hidden)))
+        val config = Config(services = listOf(link))
+        val saved = requireNotNull(config.saveServiceDraft(link, link.copy(showAddress = false), null))
+        assertEquals(false, saved.services.single().showAddress)
+        val staleNotes = saved.saveServiceDraft(link, link.copy(notes = "Home server"), null)
+        assertEquals(link.copy(showAddress = false, notes = "Home server"), staleNotes?.services?.single())
+    }
+
     @Test fun packageIsSearchableEvenWithoutAServerUrl() {
         val group = Group("g", "Home")
         val grouped = app.copy(groupId = group.id)

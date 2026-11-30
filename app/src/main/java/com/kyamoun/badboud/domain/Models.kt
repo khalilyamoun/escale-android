@@ -69,6 +69,7 @@ data class Service(
     val notes: String = "",
     val kind: ServiceKind = ServiceKind.Link,
     val appUserSerial: Long? = null,
+    val showAddress: Boolean = true,
 )
 
 @Serializable

@@ -5,6 +5,9 @@
     <string name="help_setup_automation">Choose when the VPN should turn on or off.</string>
     <string name="help_schedule_example">For example, On 22:00 · Off 14:00</string>
     <string name="help_show_groups">Shows services under their group names on Home.</string>
+    <string name="help_show_addresses">Shows the address under each service on Home. Each service can also hide its own.</string>
+    <string name="help_show_address">Shows the address under this service on Home.</string>
+    <string name="help_show_address_off">Addresses are hidden for all services in Appearance.</string>
     <string name="help_manage_groups">Removing a group moves its services to Ungrouped.</string>
     <string name="help_lock">Protects your services, VPN controls and settings with your screen lock.</string>
     <string name="help_lock_delay">Time you can spend away before Badboud asks you to unlock.</string>
