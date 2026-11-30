@@ -1,5 +1,47 @@
 # Implementation notes
 
+## Turn off after leaving Badboud
+
+The setting defaults to Off and Hard. Schema 2 backups include the delay and mode.
+Replace all restores them, and Merge keeps the local timer preferences.
+
+The alarm belongs to a departure and the VPN network active at that time. A connection
+already requested from Badboud can acquire its network handle after the activity stops.
+A cold receiver checks live VPN capabilities before acting. A reboot or a different VPN
+network retires the previous departure. When Android hides the VPN owner, Badboud needs
+a previously verified connection to identify a specific provider. Named tunnels also
+need verification. The “any VPN” choice accepts any active VPN transport.
+
+Safe asks once per departure. The idle and leave prompts have separate actions, so
+Keep on ends the leave cycle and Keep 30 min protects the connection for its duration.
+Closing a task after its timer starts leaves the alarm armed. A reporting Custom Tab
+keeps the visit open through a live browser session. If Android kills Badboud while
+that tab is visible, the browser loses the callback connection and a later hide cannot
+start a timer in the dead process.
+
+Standalone Kotlin 2.4.21 compiled the changed sources against the cached release
+dependencies and Android SDK 37.2. AAPT2 linked the resources and manifest. All 130
+repository JVM tests passed. Packaging, release lint and the Android checks below
+remain for the maintainer.
+
+### Leave timer device checks
+
+- Try 1, 5 and 10 minutes with Home, Back, a Recents swipe and screen-off. Return just
+  before expiry with app lock enabled. Rotate, change theme and switch system dark mode
+  with one or both dashboard tasks visible.
+- Open a service in a reporting Custom Tab. Wait past the delay, cover the tab, return
+  through Recents, then close it. Repeat with a browser without callbacks, a native App
+  service and an app launched from Badboud as the default home app.
+- Kill the background process after leaving and verify delivery and notification actions
+  on a cold start. Repeat under Doze with exact alarms denied, change the wall clock,
+  and reboot during the countdown. Check the inexact-alarm hint and the event time.
+- Try a verified direct provider, a guided provider, a different VPN and a named tunnel.
+  Disconnect and reconnect externally before expiry. Try idle-off first and leave-off
+  first, an active scheduled ON session, a quick timer and an idle Keep 30 min hold.
+- In Safe mode try Turn off, Keep on, dismissal, notifications denied and returning
+  before answering. Open and leave again to start another cycle. Confirm one leave
+  prompt per departure and a reason such as “Left Badboud 5 min ago” in the log.
+
 ## App services
 
 Schema 2 accepts the new fields. A service without a kind remains a Link, including

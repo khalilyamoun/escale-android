@@ -34,6 +34,13 @@ class NotificationHelper(private val context: Context) {
             .build())
     }
 
+    fun leavePrompt(minutes: Int, promptAt: Long): Boolean =
+        post(LEAVE_PROMPT_ID, base(context.getString(R.string.leave_prompt_title))
+            .setContentText(context.getString(R.string.left_badboud_reason, minutes))
+            .addAction(action(context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_LEAVE_DISCONNECT, promptAt = promptAt))
+            .addAction(action(context.getString(R.string.keep_on_action), AlarmScheduler.ACTION_LEAVE_KEEP, promptAt = promptAt))
+            .build())
+
     fun turnedOff(minutes: Int) {
         cancelPrompt()
         post(OFF_ID, base(context.getString(R.string.idle_off_title, minutes))
@@ -66,6 +73,7 @@ class NotificationHelper(private val context: Context) {
     }
 
     fun cancelPrompt() = manager.cancel(PROMPT_ID)
+    fun cancelLeavePrompt() = manager.cancel(LEAVE_PROMPT_ID)
     fun cancelGuided() = manager.cancel(GUIDED_ID)
     fun cancelOff() = manager.cancel(OFF_ID)
     fun cancelStatus() { manager.cancel(STATUS_ID); manager.cancel(GUIDED_ID) }
@@ -108,5 +116,6 @@ class NotificationHelper(private val context: Context) {
         private const val STATUS_ID = 101
         private const val GUIDED_ID = 102
         private const val OFF_ID = 103
+        private const val LEAVE_PROMPT_ID = 104
     }
 }

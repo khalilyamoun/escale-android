@@ -1,6 +1,7 @@
 package com.kyamoun.badboud.data
 
 import android.content.Context
+import com.kyamoun.badboud.domain.LeaveCycle
 import com.kyamoun.badboud.domain.UNKNOWN_VPN_HANDLE
 import com.kyamoun.badboud.domain.VpnConfig
 import com.kyamoun.badboud.domain.VpnProviderId
@@ -38,6 +39,7 @@ data class PendingChange(
     val idleMinutes: Int? = null,
     val initialHandle: Long? = UNKNOWN_VPN_HANDLE,
     val guided: Boolean = false,
+    val fromLeave: Boolean = false,
 ) {
     val guidedTimer: Boolean get() = guided && timerMinutes != null
 }
@@ -65,7 +67,12 @@ data class RuntimeState(
     val verifiedVpn: VpnConfig? = null,
     val verifiedHandle: Long? = null,
     val verifiedPackageUid: Int? = null,
+    val leaveCycle: LeaveCycle? = null,
+    // Activity restarts the idle timer. Its explicit Keep 30 min still protects a later departure.
+    val leaveHoldUntil: Long? = null,
 ) {
+    val leaveProtectedUntil: Long? get() = keepUntil ?: leaveHoldUntil
+
     fun verified(vpn: VpnConfig, handle: Long?, ownerUid: Int?): Boolean =
         vpn.required && handle != null && verifiedHandle == handle && verifiedVpn?.sameTunnelAs(vpn) == true &&
             (ownerUid == null || ownerUid == verifiedPackageUid || (vpn.provider == VpnProviderId.Other && vpn.customPackage == null))

@@ -285,7 +285,6 @@ open class MainActivity : FragmentActivity() {
         ContextCompat.registerReceiver(this, screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
             addAction(Intent.ACTION_SCREEN_ON)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
-        (application as BadboudApp).setForeground(true)
     }
 
     override fun onResume() {
@@ -313,7 +312,6 @@ open class MainActivity : FragmentActivity() {
     override fun onStop() {
         unregisterReceiver(screenReceiver)
         ProcessAuthentication.onStop(services?.configStore?.config?.value?.security, isChangingConfigurations)
-        (application as BadboudApp).setForeground(false)
         super.onStop()
     }
 

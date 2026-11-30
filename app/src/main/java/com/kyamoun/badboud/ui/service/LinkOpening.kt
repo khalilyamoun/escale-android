@@ -5,17 +5,26 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
+import com.kyamoun.badboud.BadboudApp
 import com.kyamoun.badboud.domain.Service
 import com.kyamoun.badboud.domain.ServiceTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal suspend fun resolveLink(context: Context, service: Service, target: ServiceTarget): Intent? =
-    withContext(Dispatchers.IO) {
-        runCatching {
-            if (target == ServiceTarget.Browser) browserIntent(context, service.url) else null
-        }.getOrNull()
+internal suspend fun resolveLink(context: Context, service: Service, target: ServiceTarget): Intent? {
+    return when (target) {
+        ServiceTarget.Default -> {
+            val uri = service.url.toUri()
+            (context.applicationContext as BadboudApp).serviceTabs.newSession(uri)?.let { session ->
+                CustomTabsIntent.Builder(session).setShowTitle(true).build().intent.setData(uri)
+            }
+        }
+        ServiceTarget.Browser -> withContext(Dispatchers.IO) {
+            runCatching { browserIntent(context, service.url) }.getOrNull()
+        }
+        ServiceTarget.AndroidApp -> null
     }
+}
 
 internal fun openLink(context: Context, url: String, target: ServiceTarget, intent: Intent?): Boolean {
     if (intent != null && runCatching { context.startActivity(intent) }.isSuccess) return true

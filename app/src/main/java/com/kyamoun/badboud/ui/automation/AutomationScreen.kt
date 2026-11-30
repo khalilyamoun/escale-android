@@ -116,6 +116,17 @@ fun AutomationPanel(services: AppServices, automation: Automation, showScheduleE
             { count -> onChange { it.copy(idleOff = it.idleOff.copy(countDeviceTraffic = count)) } },
             stringResource(R.string.device_traffic_detail))
     }
+    val leave = automation.afterLeave
+    ChoiceField(stringResource(R.string.turn_off_after_leaving), LeaveOff.minuteChoices, leave.minutes,
+        { minutes -> if (minutes == 0) stringResource(R.string.off) else stringResource(R.string.timer_minutes, minutes) },
+        { minutes -> onChange { it.copy(afterLeave = it.afterLeave.copy(minutes = minutes)) } },
+        detail = stringResource(R.string.help_after_leaving),
+        menuHelp = stringResource(R.string.help_after_leaving_apps))
+    if (leave.minutes > 0) {
+        ChoiceField(stringResource(R.string.leave_timer_mode), IdleMode.entries, leave.mode,
+            { mode -> stringResource(if (mode == IdleMode.Hard) R.string.hard else R.string.safe) },
+            { mode -> onChange { it.copy(afterLeave = it.afterLeave.copy(mode = mode)) } })
+    }
     ToggleRow(stringResource(R.string.suggest_vpn),automation.suggestVpn,{ suggest -> onChange { it.copy(suggestVpn = suggest) } },
         detail = stringResource(R.string.help_suggest_vpn))
     Spacer(Modifier.height(12.dp))
@@ -128,7 +139,9 @@ fun AutomationPanel(services: AppServices, automation: Automation, showScheduleE
         }
     }) { change -> onChange { it.copy(schedules = change(it.schedules)) } }
     val runtime by services.stateStore.state.collectAsStateWithLifecycle()
-    if (idle.enabled || automation.schedules.any { it.enabled } || runtime.quickOffAt != null) AutomationPermissions(services)
+    if (idle.enabled || leave.minutes > 0 || automation.schedules.any { it.enabled } || runtime.quickOffAt != null) {
+        AutomationPermissions(services)
+    }
 }
 
 @Composable

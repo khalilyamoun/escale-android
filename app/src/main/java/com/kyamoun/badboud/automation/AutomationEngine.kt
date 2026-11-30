@@ -17,6 +17,8 @@ import com.kyamoun.badboud.domain.IdleDecision
 import com.kyamoun.badboud.domain.IdleInput
 import com.kyamoun.badboud.domain.IdleMode
 import com.kyamoun.badboud.domain.IdlePolicy
+import com.kyamoun.badboud.domain.LeaveAnswer
+import com.kyamoun.badboud.domain.LeaveVisibility
 import com.kyamoun.badboud.domain.ScheduleMath
 import com.kyamoun.badboud.domain.UNKNOWN_VPN_HANDLE
 import com.kyamoun.badboud.domain.VpnAction
@@ -52,10 +54,12 @@ class AutomationEngine(
     private val notifications: NotificationHelper,
     private val scheduler: AlarmScheduler,
     scope: CoroutineScope,
+    leaveVisibility: () -> LeaveVisibility.Change?,
 ) {
     private val mutex = Mutex()
     private val vpnWakeup = VpnWakeup(context)
-    private val commands = VpnCommands(context, configStore, stateStore, monitor, registry, notifications)
+    private val commands = VpnCommands(context, configStore, stateStore, monitor, registry, notifications, ::mayRetryLeave)
+    private val leave = LeaveAutomation(context, configStore, stateStore, monitor, commands, notifications, leaveVisibility)
     private val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     private val restoredAfterReboot = stateStore.state.value.bootCount?.let { it != boot } == true
     private var lastConfig = configStore.config.value.takeUnless { configStore.recoveryRequired.value }
@@ -96,9 +100,9 @@ class AutomationEngine(
                 prepare()
                 try { block() } finally {
                     val config = configStore.config.value
-                    val pending = stateStore.state.value.pendingChange
+                    val state = stateStore.state.value
                     vpnWakeup.setEnabled(config.vpn.required && config.vpn.provider != VpnProviderId.None &&
-                        (config.automation.idleOff.enabled || pending?.timerMinutes != null))
+                        (config.automation.idleOff.enabled || state.leaveCycle != null || state.pendingChange?.timerMinutes != null))
                     scheduler.reschedule()
                 }
                 null
@@ -122,6 +126,10 @@ class AutomationEngine(
             notifications.cancelPrompt()
         }
         if (changedProvider) reconcile(changedProvider = true)
+        if (previous != null && previous.automation.afterLeave != current.automation.afterLeave) {
+            leave.clear()
+            if (stateStore.state.value.pendingChange?.fromLeave == true) commands.supersede()
+        }
         // Upgrade a guided timer written by versions that only saved its duration and deadline.
         val state = stateStore.state.value
         if (!changedProvider && current.vpn.required && state.pendingQuickUntil != null && state.pendingQuickMinutes != null) {
@@ -149,11 +157,18 @@ class AutomationEngine(
             verifiedHandle = if (it.bootCount == boot) it.verifiedHandle else null,
             trafficAt = it.trafficAt + difference, lastPromptAt = it.lastPromptAt?.plus(difference),
             keepUntil = it.keepUntil?.plus(difference), quickOffAt = it.quickOffAt?.plus(difference),
+            // Reboot ends the VPN session this departure belonged to.
+            leaveCycle = if (it.bootCount == boot) it.leaveCycle?.let { cycle ->
+                cycle.copy(deadline = cycle.deadline + difference)
+            } else null,
+            leaveHoldUntil = if (it.bootCount == boot) it.leaveHoldUntil?.plus(difference) else null,
             pendingQuickUntil = it.pendingQuickUntil?.plus(difference),
-            pendingChange = it.pendingChange?.let { change -> change.copy(
-                startedAt = change.startedAt + difference, verifyAt = change.verifyAt + difference,
-                initialHandle = if (it.bootCount == boot) change.initialHandle else UNKNOWN_VPN_HANDLE) },
+            pendingChange = it.pendingChange?.takeUnless { change -> change.fromLeave && state.bootCount != boot }?.let { change ->
+                change.copy(startedAt = change.startedAt + difference, verifyAt = change.verifyAt + difference,
+                    initialHandle = if (it.bootCount == boot) change.initialHandle else UNKNOWN_VPN_HANDLE)
+            },
         ) }
+        if (state.bootCount != boot && state.leaveCycle?.promptAt != null) notifications.cancelLeavePrompt()
         if (difference != 0L && state.pendingPrompt && state.lastPromptAt != null) {
             notifications.idlePrompt(configStore.config.value.automation.idleOff.minutes, state.lastPromptAt + difference)
         }
@@ -169,6 +184,7 @@ class AutomationEngine(
             val sameSession = before.vpnSessionStart != null &&
                 (before.vpnNetworkHandle == null || before.vpnNetworkHandle == handle)
             val newHandle = before.vpnNetworkHandle != null && before.vpnNetworkHandle != handle
+            val cycle = before.leaveCycle?.onConnection(handle, connecting = before.pendingChange?.on == true)
             stateStore.update { state -> state.copy(
                 vpnNetworkHandle = handle,
                 verifiedVpn = state.verifiedVpn.takeIf { state.verifiedHandle == handle },
@@ -176,11 +192,14 @@ class AutomationEngine(
                 turnedOnByUs = state.turnedOnByUs && (!newHandle || state.verifiedHandle == handle),
                 vpnSessionStart = if (sameSession) state.vpnSessionStart else now,
                 lastActivity = if (sameSession) state.lastActivity else now,
+                leaveCycle = cycle,
+                leaveHoldUntil = state.leaveHoldUntil.takeUnless { newHandle },
                 quickOffAt = state.quickOffAt.takeUnless { newHandle && state.verifiedHandle != handle &&
                     state.pendingChange?.on != true && !restoredAfterReboot },
                 trafficBytes = if (state.trafficAt == 0L || !sameSession) totalTraffic() else state.trafficBytes,
                 trafficAt = if (state.trafficAt == 0L || !sameSession) now else state.trafficAt,
             ) }
+            if (cycle == null && before.leaveCycle?.promptAt != null) notifications.cancelLeavePrompt()
             notifications.cancelOff()
             val config = configStore.config.value
             val state = stateStore.state.value
@@ -192,10 +211,12 @@ class AutomationEngine(
         } else if (!on && (previous == true || (before.vpnNetworkHandle != null && !monitor.awaitingLegacyVpn))) {
             stateStore.update { state -> state.copy(vpnNetworkHandle = null, vpnSessionStart = null, turnedOnByUs = false,
                 verifiedVpn = null, verifiedHandle = null,
+                leaveCycle = null, leaveHoldUntil = null,
                 quickOffAt = state.quickOffAt.takeIf { state.pendingChange?.on == true ||
                     (previous == null && restoredAfterReboot) },
                 pendingPrompt = false, lastPromptAt = null, keepUntil = null) }
             notifications.cancelPrompt()
+            notifications.cancelLeavePrompt()
             notifications.cancelStatus()
         }
         if (previous != null && previous != on) {
@@ -215,13 +236,16 @@ class AutomationEngine(
         val config = configStore.config.value
         val state = stateStore.state.value
         val disabled = !config.vpn.required || config.vpn.provider == VpnProviderId.None
+        if (config.automation.afterLeave.minutes == 0 && state.leaveCycle != null) leave.clear()
         if (disabled || changedProvider || state.pendingChange?.vpn?.sameTunnelAs(config.vpn) == false ||
             state.verifiedVpn?.sameTunnelAs(config.vpn) == false) {
             commands.supersede()
             stateStore.update { it.copy(scheduledSession = false, quickOffAt = null,
+                leaveCycle = null, leaveHoldUntil = null,
                 pendingQuickMinutes = null, pendingQuickUntil = null, pendingPrompt = false,
                 lastPromptAt = null, keepUntil = null, turnedOnByUs = false, verifiedVpn = null, verifiedHandle = null) }
             notifications.cancelPrompt()
+            notifications.cancelLeavePrompt()
             notifications.cancelStatus()
             notifications.cancelOff()
         } else if (state.scheduledSession && !ScheduleMath.scheduledSessionActive(config.automation.schedules,
@@ -232,6 +256,10 @@ class AutomationEngine(
 
     suspend fun onForeground() { foreground = true; recordActivity() }
     suspend fun onBackground() { foreground = false; recordActivity() }
+
+    suspend fun onLeaveVisibilityChanged(change: LeaveVisibility.Change) = serialized { leave.visibilityChanged(change) }
+
+    private fun mayRetryLeave(change: PendingChange): Boolean = leave.mayRetry(change)
 
     val verifiedConnection = combine(configStore.config, monitor.state, stateStore.state) { config, network, state ->
         state.bootCount == boot && state.verified(config.vpn, network.vpnHandle, network.vpnOwnerUid)
@@ -291,8 +319,15 @@ class AutomationEngine(
             }
             AlarmScheduler.ACTION_VERIFY -> commands.verify()
             AlarmScheduler.ACTION_SCHEDULE, AlarmScheduler.ACTION_IDLE, AlarmScheduler.ACTION_QUICK_OFF -> {
-                handleDeadlines(now)
-                if (intent.action == AlarmScheduler.ACTION_IDLE) handleIdle(now)
+                val handled = handleDeadlines(now)
+                if (!handled && intent.action == AlarmScheduler.ACTION_IDLE) handleIdle(now)
+            }
+            AlarmScheduler.ACTION_LEAVE, AlarmScheduler.ACTION_LEAVE_DISCONNECT, AlarmScheduler.ACTION_LEAVE_KEEP -> {
+                if (!handleDeadlines(now)) {
+                    val answer = if (intent.action == AlarmScheduler.ACTION_LEAVE) null else
+                        LeaveAnswer(intent.getLongExtra(AlarmScheduler.EXTRA_PROMPT, -1), intent.action == AlarmScheduler.ACTION_LEAVE_KEEP)
+                    leave.handle(now, answer)
+                }
             }
             AlarmScheduler.ACTION_CONNECT -> commands.start(true, "Notification")
             AlarmScheduler.ACTION_DISCONNECT, AlarmScheduler.ACTION_KEEP -> {
@@ -302,8 +337,9 @@ class AutomationEngine(
                     !monitor.state.value.vpnActive) return@serialized
                 if (intent.action == AlarmScheduler.ACTION_DISCONNECT) commands.start(false, "Notification")
                 else {
+                    val until = now + 30 * 60_000L
                     stateStore.update { it.copy(lastActivity = now, pendingPrompt = false, lastPromptAt = null,
-                        keepUntil = now + 30 * 60_000L) }
+                        keepUntil = until, leaveHoldUntil = until.takeIf { configStore.config.value.automation.afterLeave.minutes > 0 }) }
                     notifications.cancelPrompt()
                     stateStore.log("Notification", "Keep VPN", context.getString(R.string.idle_rearmed))
                 }
@@ -315,12 +351,12 @@ class AutomationEngine(
         }
     }
 
-    private suspend fun handleDeadlines(now: Long) {
-        // Check the calendar first even if an idle alarm woke us. AlarmManager may coalesce them.
+    private suspend fun handleDeadlines(now: Long): Boolean {
+        // AlarmManager may coalesce a calendar occurrence with either automatic off timer.
         scheduler.reschedule()
         val event = scheduler.dueSchedule()
         val quick = stateStore.state.value.quickOffAt?.takeIf { it <= now }
-        if (event == null && quick == null) return
+        if (event == null && quick == null) return false
         if (quick != null) stateStore.update { it.copy(quickOffAt = null) }
         if (quick != null && (event == null || quick >= event.at.toEpochMilli())) {
             commands.start(false, "Quick timer expired")
@@ -329,6 +365,7 @@ class AutomationEngine(
             stateStore.update { it.copy(scheduledSession = on) }
             commands.start(on, "Schedule ${event.schedule.time}")
         }
+        return true
     }
 
     private suspend fun handleIdle(now: Long) {

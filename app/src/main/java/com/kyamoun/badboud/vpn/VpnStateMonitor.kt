@@ -118,14 +118,28 @@ class VpnStateMonitor(context: Context, scope: CoroutineScope, previousHandle: L
     private fun isVpn(network: Network) =
         connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
 
+    /** Alarm delivery can beat the first callback, or follow a loss still queued on its thread. */
+    @Suppress("DEPRECATION")
+    fun currentVpnState(): NetworkState = synchronized(callbackLock) {
+        val route = connectivity.activeNetwork
+        val caps = connectivity.getNetworkCapabilities(route)
+        val vpn = if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) route
+            else vpnNetworks.firstOrNull(::isVpn) ?: connectivity.allNetworks.firstOrNull(::isVpn)
+        networkState(route, caps, vpn)
+    }
+
     private fun snapshot(): NetworkState {
         val vpn = if (defaultCaps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true)
             defaultNetwork else vpnNetworks.firstOrNull()
+        return networkState(defaultNetwork, defaultCaps, vpn)
+    }
+
+    private fun networkState(route: Network?, caps: NetworkCapabilities?, vpn: Network?): NetworkState {
         val owner = if (Build.VERSION.SDK_INT >= 30 && vpn != null) {
             connectivity.getNetworkCapabilities(vpn)?.ownerUid?.takeIf { it >= 0 }
         } else null
-        return NetworkState(defaultNetwork != null || vpn != null,
-            defaultCaps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
+        return NetworkState(route != null || vpn != null,
+            caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
             vpnActive = vpn != null, vpnHandle = vpn?.networkHandle, vpnOwnerUid = owner)
     }
 }

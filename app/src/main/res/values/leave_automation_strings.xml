@@ -1,0 +1,6 @@
+<resources>
+    <string name="left_badboud_reason">Left Badboud %1$d min ago</string>
+    <string name="leave_prompt_title">Turn off VPN?</string>
+    <string name="leave_ask_action">Ask to turn off</string>
+    <string name="keep_on_action">Keep on</string>
+</resources>

@@ -7,7 +7,7 @@ import android.net.ConnectivityManager
 import android.os.Build
 import com.kyamoun.badboud.vpn.vpnTransportRequest
 
-/** The system can wake idle-off when another app connects a VPN after our process exits. */
+/** Reconcile armed timers when Android reports a VPN to a cold process. */
 internal class VpnWakeup(private val context: Context) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private var enabled: Boolean? = null

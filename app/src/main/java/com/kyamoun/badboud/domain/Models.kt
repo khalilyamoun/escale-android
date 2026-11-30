@@ -86,6 +86,7 @@ data class Automation(
     val schedules: List<VpnSchedule> = emptyList(),
     val idleOff: IdleOff = IdleOff(),
     val suggestVpn: Boolean = true,
+    val afterLeave: LeaveOff = LeaveOff(),
 )
 
 @Serializable
@@ -95,6 +96,13 @@ data class IdleOff(
     val mode: IdleMode = IdleMode.Safe,
     val countDeviceTraffic: Boolean = false,
 )
+
+@Serializable
+data class LeaveOff(val minutes: Int = 0, val mode: IdleMode = IdleMode.Hard) {
+    companion object {
+        val minuteChoices = listOf(0, 1, 5, 10)
+    }
+}
 
 @Serializable enum class IdleMode { Hard, Safe }
 @Serializable enum class VpnAction { On, Off }

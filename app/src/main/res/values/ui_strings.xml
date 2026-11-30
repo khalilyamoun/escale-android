@@ -54,6 +54,8 @@
     <string name="icons">Icons</string>
     <string name="idle_mode">Idle-off mode</string>
     <string name="idle_off">Idle-off</string>
+    <string name="turn_off_after_leaving">Turn off after leaving Badboud</string>
+    <string name="leave_timer_mode">Leave timer mode</string>
     <string name="import_complete">Import complete</string>
     <string name="import_count">Import %1$d</string>
     <string name="import_failed">Import failed</string>

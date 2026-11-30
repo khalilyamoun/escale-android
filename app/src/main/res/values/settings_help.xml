@@ -38,6 +38,8 @@
     <string name="help_tunnel_permission">Lets Badboud switch the named WireGuard tunnel on or off.</string>
     <string name="help_idle_off">Time without activity before Badboud tries to turn off the VPN.</string>
     <string name="help_idle_mode">Safe asks first. Hard disconnects when the idle timer expires.</string>
+    <string name="help_after_leaving">Closing or swiping away the app counts.</string>
+    <string name="help_after_leaving_apps">Opening a native app starts the timer, even when Badboud is your home app.</string>
     <string name="help_suggest_vpn">Offers to connect while health check results are pending.</string>
     <string name="help_schedule">An On schedule pauses idle-off until the next Off schedule.</string>
     <string name="help_quick_timer">Starts the VPN now and turns it off when the timer ends.</string>

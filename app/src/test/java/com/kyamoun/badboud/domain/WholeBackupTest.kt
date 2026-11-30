@@ -40,14 +40,14 @@ class WholeBackupTest {
             probeCertificate=ProbeCertificate("https://lab","AB".repeat(32)),notes="Rack 2")),checks=listOf(HealthCheck("c","NAS","https://lab",800,"any")),
         appearance=Appearance(theme.id,listOf(theme),false,Layout.Compact,5,IconStyle.MonogramOutline),
         automation=Automation(listOf(VpnSchedule("cron",VpnAction.Off,"04:22",setOf(DayOfWeek.SUNDAY),false)),
-            IdleOff(true,43,IdleMode.Hard,true),false), security=AppLock(true,15),
+            IdleOff(true,43,IdleMode.Hard,true),false,afterLeave=LeaveOff(5, IdleMode.Safe)), security=AppLock(true,15),
         launcher=LauncherOptions(true,true,true),pinnedApps=listOf(pin),dockOrder=listOf("Service:s","App:${pin.id}"),privacy=UsagePreferences(true,setOf("Service:s","App:${pin.id}")),
         connectionQuality=QualitySettings(false,100,200,350,900,2,11,25,45))
 
     @Test fun completePortableConfigurationRoundTripsThroughStream() {
         val json = ConfigCodec.encode(config)
         assertEquals(config, ConfigCodec.decode(json.byteInputStream()))
-        for (field in listOf("selectedThemeId","customThemes","blocked","connectionQuality","pinnedApps","security","notes","connectBeforeOpen","probeCertificate","dockOrder"))
+        for (field in listOf("selectedThemeId","customThemes","blocked","connectionQuality","pinnedApps","security","notes","connectBeforeOpen","probeCertificate","dockOrder","afterLeave"))
             assertTrue(field in json)
         for (privateField in listOf("externalSince","certificateExpires","samples","events")) assertFalse(privateField in json)
     }
@@ -64,6 +64,7 @@ class WholeBackupTest {
         assertTrue("Service:s-2" in merged.privacy.blocked)
         assertEquals("Lab (2)",merged.appearance.customThemes.last().name)
         assertEquals(local.security,merged.security)
+        assertEquals(local.automation.afterLeave, merged.automation.afterLeave)
         assertEquals(local.appearance.selectedThemeId,merged.appearance.selectedThemeId)
         assertEquals(merged,mergeBackup(merged,config))
         assertEquals(merged,ConfigCodec.decode(ConfigCodec.encode(merged)))

@@ -96,6 +96,7 @@ object ConfigCodec {
         config.appearance.validate()
         validateAdditionalSettings(config)
         require(config.automation.idleOff.minutes in 1..10_080) { "Idle minutes must be between 1 and 10080" }
+        require(config.automation.afterLeave.minutes in LeaveOff.minuteChoices) { "Invalid leave timer delay" }
         require(config.security.afterMinutes in setOf(0, 1, 5, 15)) { "Invalid app lock delay" }
         requireUnique(config.groups.map { it.id }, "group")
         requireUnique(config.services.map { it.id }, "service")

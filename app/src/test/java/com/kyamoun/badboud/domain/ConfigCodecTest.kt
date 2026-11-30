@@ -34,8 +34,24 @@ class ConfigCodecTest {
         assertEquals(2, migrated.appearance.columns)
         assertTrue(migrated.services.single().needsVpn)
         assertFalse(migrated.automation.idleOff.enabled)
+        assertEquals(LeaveOff(0, IdleMode.Hard), migrated.automation.afterLeave)
         assertEquals(AppLock(), migrated.security)
         assertEquals(migrated, ConfigCodec.decode(ConfigCodec.encode(migrated)))
+    }
+
+    @Test fun olderSchemaTwoAutomationKeepsItsIdleSettingsAndDefaultsLeaveTimerToOff() {
+        val config = ConfigCodec.decode("""{"schemaVersion":2,"automation":{"idleOff":{"enabled":true,"minutes":45,"mode":"Safe"}}}""")
+        assertEquals(IdleOff(true, 45, IdleMode.Safe), config.automation.idleOff)
+        assertEquals(LeaveOff(0, IdleMode.Hard), config.automation.afterLeave)
+    }
+
+    @Test fun leaveTimerAcceptsOnlyItsFourDelaysOnImport() {
+        fun decode(minutes: Int) = ConfigCodec.decode(
+            """{"schemaVersion":2,"automation":{"afterLeave":{"minutes":$minutes}}}"""
+        ).automation.afterLeave
+
+        for (minutes in listOf(0, 1, 5, 10)) assertEquals(LeaveOff(minutes, IdleMode.Hard), decode(minutes))
+        for (minutes in listOf(-1, 2, 15)) expectInvalid { decode(minutes) }
     }
 
     @Test fun unknownFieldsAreIgnoredButUnknownSchemaIsRejected() {

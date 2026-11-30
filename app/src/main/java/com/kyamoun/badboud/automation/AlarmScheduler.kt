@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.SystemClock
 import com.kyamoun.badboud.data.ConfigStore
 import com.kyamoun.badboud.data.StateStore
+import com.kyamoun.badboud.domain.LeavePolicy
 import com.kyamoun.badboud.domain.ScheduleCalendar
 import com.kyamoun.badboud.domain.ScheduleEvent
 import com.kyamoun.badboud.domain.VpnProviderId
@@ -62,6 +63,11 @@ class AlarmScheduler(
             state.keepUntil ?: (maxOf(state.lastActivity, state.lastPromptAt ?: 0L) + idle.minutes * 60_000L)
         } else null
         set(ACTION_IDLE, "idle", idleDeadline)
+        val leaveDeadline = if (enabled && config.automation.afterLeave.minutes > 0 &&
+            state.leaveCycle?.promptAt == null && state.pendingChange == null) {
+            LeavePolicy.alarmAt(state.leaveCycle?.deadline, state.leaveProtectedUntil)
+        } else null
+        set(ACTION_LEAVE, "leave", leaveDeadline)
         set(ACTION_QUICK_OFF, "quick", state.quickOffAt.takeIf { enabled })
         set(ACTION_VERIFY, "verify", state.pendingChange?.takeUnless { it.guidedTimer }?.verifyAt)
     }
@@ -133,11 +139,14 @@ class AlarmScheduler(
     companion object {
         const val ACTION_SCHEDULE = "com.kyamoun.badboud.SCHEDULE"
         const val ACTION_IDLE = "com.kyamoun.badboud.IDLE"
+        const val ACTION_LEAVE = "com.kyamoun.badboud.LEAVE"
         const val ACTION_QUICK_OFF = "com.kyamoun.badboud.QUICK_OFF"
         const val ACTION_VERIFY = "com.kyamoun.badboud.VERIFY"
         const val ACTION_CONNECT = "com.kyamoun.badboud.CONNECT"
         const val ACTION_DISCONNECT = "com.kyamoun.badboud.DISCONNECT"
         const val ACTION_KEEP = "com.kyamoun.badboud.KEEP"
+        const val ACTION_LEAVE_DISCONNECT = "com.kyamoun.badboud.LEAVE_DISCONNECT"
+        const val ACTION_LEAVE_KEEP = "com.kyamoun.badboud.LEAVE_KEEP"
         const val ACTION_QUICK = "com.kyamoun.badboud.QUICK"
         const val EXTRA_MINUTES = "minutes"
         const val EXTRA_PROMPT = "prompt"

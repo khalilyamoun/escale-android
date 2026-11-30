@@ -96,6 +96,7 @@ Automation {
   schedules: List<VpnSchedule>          // e.g. ON 22:00, OFF 14:00, days of week
   idleOff: IdleOff { enabled, minutes: 30|60|120|custom, mode: Hard|Safe,
                      countDeviceTraffic: Boolean = false }
+  afterLeave: LeaveOff { minutes: 0|1|5|10 = 0, mode: Hard|Safe = Hard }
   suggestVpn: Boolean = true
 }
 VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
@@ -135,7 +136,7 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
 4. **Health checks**: list with last result, latency, last change time;
    add/edit/delete (max 10, disable "+" at 10).
 5. **VPN & automation**: provider, test buttons ("Connect", "Disconnect" with a
-   result), schedules list (add/edit/delete/enable), idle-off settings, a log of
+   result), schedules list (add/edit/delete/enable), idle-off and leave timer settings, a log of
    the last 50 automation events (time, action, result) — useful to debug
    "why did my VPN go off".
 6. **Settings**: appearance (theme, layout, columns, groups, icons), backup
@@ -281,6 +282,22 @@ changes.
     answered, ask again after another idle period (no stacking: replace the
     same notification id).
   - Skip it all while a scheduled session is active.
+- **Turn off after leaving Badboud** offers Off (default), 1 min, 5 min and 10 min.
+  Start the timer when the last activity stops, including screen-off, closing the app,
+  swiping it away or opening another app from the dashboard or home launcher. Rotation
+  and theme changes preserve the visit. Starting either dashboard cancels the timer,
+  including when its lock screen appears. A service Custom Tab that reports visibility
+  through its session extends the visit until the tab hides. Browsers without callbacks
+  use the activity stop time.
+  - Use the same exact or inexact elapsed-realtime alarms as idle-off. Persist the deadline
+    and VPN network handle across process death. A reboot or replaced VPN session ends the cycle.
+  - At delivery, verify the selected VPN transport and the current visit. A scheduled ON
+    session or quick timer takes precedence. Honor the idle notification’s Keep 30 min hold.
+    Idle-off and leave-off have independent deadlines. A disconnect clears both timers.
+  - Hard (default) requests a disconnect and records the time away in the event log.
+    Guided providers use the existing notification to open the VPN app. Safe posts one
+    notification per departure with Turn off and Keep on. Keeping the VPN on or dismissing
+    the prompt leaves it connected. The next visit and departure start a new cycle.
 - **Quick timers**: "on for 30 min / 1 h / 2 h" from Home, the notification and
   a Quick Settings tile: connect now, arm a hard off at the end regardless of
   activity.
@@ -302,7 +319,7 @@ certificate pins, service notes and suggestion exclusions. Share uses a read-onl
 
 Import validates the document and previews service, check and custom-theme counts. Replace all
 restores the entire config. Enabling app lock through restore requires local authentication.
-Merge preserves device settings and current order, appends links by unique URL and App
+Merge preserves device settings (including the local idle and leave timers) and current order, appends links by unique URL and App
 services by package and profile serial, combines pins and
 schedules, and resolves incoming group/check references. Up to ten checks fit. Matching custom
 theme IDs retain their local definition and incoming name collisions receive a numeric suffix.

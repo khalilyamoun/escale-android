@@ -88,7 +88,8 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit,
 
 @Composable
 fun <T> ChoiceField(label: String, options: List<T>, value: T, labelFor: @Composable (T) -> String,
-                    onChange: (T) -> Unit, modifier: Modifier = Modifier, detail: String? = null) {
+                    onChange: (T) -> Unit, modifier: Modifier = Modifier, detail: String? = null,
+                    menuHelp: String? = null) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = true }
@@ -114,6 +115,8 @@ fun <T> ChoiceField(label: String, options: List<T>, value: T, labelFor: @Compos
             if (detail != null) SettingDescription(detail)
         }
         DropdownMenu(expanded, { expanded = false }) {
+            if (menuHelp != null) SettingDescription(menuHelp,
+                Modifier.widthIn(max = 280.dp).padding(horizontal = 12.dp, vertical = 8.dp))
             options.forEach { option ->
                 DropdownMenuItem(text = { Text(labelFor(option)) },
                     modifier = Modifier.semantics { selected = option == value },

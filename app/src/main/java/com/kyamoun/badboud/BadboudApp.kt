@@ -1,7 +1,9 @@
 package com.kyamoun.badboud
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.os.Bundle
 import com.kyamoun.badboud.automation.AlarmScheduler
 import com.kyamoun.badboud.automation.AutomationEngine
 import com.kyamoun.badboud.automation.NotificationHelper
@@ -9,6 +11,9 @@ import com.kyamoun.badboud.launcher.AppCatalog
 import com.kyamoun.badboud.data.UsageHistory
 import com.kyamoun.badboud.data.ProbeHistory
 import com.kyamoun.badboud.domain.ItemKind
+import com.kyamoun.badboud.domain.LeaveVisibility
+import com.kyamoun.badboud.domain.VpnProviderId
+import com.kyamoun.badboud.ui.service.ServiceTabs
 import com.kyamoun.badboud.data.ConfigStore
 import com.kyamoun.badboud.data.FaviconCache
 import com.kyamoun.badboud.data.FlameImporter
@@ -24,18 +29,46 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class BadboudApp : Application() {
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     lateinit var services: Deferred<AppServices>
         private set
+    private val visibility = LeaveVisibility()
+    private val visibilityUpdates = Mutex()
+    private var createdActivities = 0
+    internal val serviceTabs: ServiceTabs by lazy {
+        ServiceTabs(this, onTab = { id, visible ->
+            dispatchVisibility(visibility.tabVisibility(id, visible, System.currentTimeMillis()))
+            if (!visible) releaseTabsIfClosed()
+        }, onDisconnected = {
+            dispatchVisibility(visibility.browserDisconnected(System.currentTimeMillis()))
+        })
+    }
 
     override fun onCreate() {
         super.onCreate()
-        services = scope.async(Dispatchers.IO) { AppServices(this@BadboudApp) }
+        services = scope.async(Dispatchers.IO) { AppServices(this@BadboudApp) { visibility.current } }
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) = activityVisibility(started = true)
+            override fun onActivityStopped(activity: Activity) = activityVisibility(false, activity.isChangingConfigurations)
+            override fun onActivityCreated(activity: Activity, state: Bundle?) { createdActivities++ }
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) {
+                createdActivities--
+                if (activity.isFinishing) releaseTabsIfClosed()
+            }
+        })
+        scope.launch {
+            services.await().configStore.config.map {
+                it.automation.afterLeave.minutes > 0 && it.vpn.required && it.vpn.provider != VpnProviderId.None
+            }.distinctUntilChanged().collect { enabled -> serviceTabs.setEnabled(enabled) }
+        }
     }
-
-    private var startedActivities = 0
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -48,22 +81,36 @@ class BadboudApp : Application() {
         }
     }
 
-    fun setForeground(visible: Boolean) {
-        val before = startedActivities
-        startedActivities = (startedActivities + if (visible) 1 else -1).coerceAtLeast(0)
-        if ((before > 0) == (startedActivities > 0)) return
+    private fun activityVisibility(started: Boolean, changingConfigurations: Boolean = false) {
+        val before = visibility.activityVisible
+        val now = System.currentTimeMillis()
+        val change = if (started) visibility.activityStarted(now) else visibility.activityStopped(changingConfigurations, now)
+        dispatchVisibility(change, visibility.activityVisible.takeIf { it != before })
+    }
+
+    private fun releaseTabsIfClosed() {
+        if (createdActivities == 0 && visibility.current?.visible != true) serviceTabs.release()
+    }
+
+    private fun dispatchVisibility(change: LeaveVisibility.Change?, activityVisible: Boolean? = null) {
+        if (change == null && activityVisible == null) return
         scope.launch {
-            val ready = services.await()
-            if (visible) ready.automation.onForeground() else {
-                ready.automation.onBackground()
-                ready.configStore.flushOrder()
+            // Preserve callback order even when the first activity starts and stops during cold startup.
+            visibilityUpdates.withLock {
+                val ready = services.await()
+                if (activityVisible == true) ready.automation.onForeground()
+                if (change != null) ready.automation.onLeaveVisibilityChanged(change)
+                if (activityVisible == false) {
+                    ready.automation.onBackground()
+                    ready.configStore.flushOrder()
+                }
             }
         }
     }
 }
 
 /** Application-owned objects survive activity recreation, with no DI framework. */
-class AppServices(val context: Context) {
+class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.Change?) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val configStore = ConfigStore(context)
     val stateStore = StateStore(context)
@@ -92,7 +139,7 @@ class AppServices(val context: Context) {
     val notifications = NotificationHelper(context)
     val scheduler = AlarmScheduler(context, configStore, stateStore, vpnMonitor)
     val automation = AutomationEngine(
-        context, configStore, stateStore, vpnMonitor, vpnRegistry, notifications, scheduler, scope
+        context, configStore, stateStore, vpnMonitor, vpnRegistry, notifications, scheduler, scope, leaveVisibility
     )
 }
 
