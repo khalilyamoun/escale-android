@@ -14,6 +14,7 @@ import com.kyamoun.badboud.ui.theme.TextAction
 internal fun MissingAppDialog(services: AppServices, service: Service, onDismiss: () -> Unit,
                              onRemove: () -> Unit, report: (String) -> Unit) {
     val context = LocalContext.current
+    val unavailable = stringResource(R.string.launcher_action_unavailable)
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text(service.name) },
         text = { Text(stringResource(R.string.service_not_installed)) },
@@ -21,7 +22,7 @@ internal fun MissingAppDialog(services: AppServices, service: Service, onDismiss
             TextAction(onClick = {
                 onDismiss()
                 if (!services.launcherApps.install(context, service))
-                    report(context.getString(R.string.launcher_action_unavailable))
+                    report(unavailable)
             }) { Text(stringResource(R.string.service_install)) }
         },
         dismissButton = {

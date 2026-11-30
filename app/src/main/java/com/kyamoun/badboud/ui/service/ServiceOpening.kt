@@ -55,6 +55,7 @@ internal fun serviceOpening(
     val catalog = services.launcherApps
     val failed = stringResource(R.string.service_open_failed)
     val noApp = stringResource(R.string.native_unavailable)
+    val unpauseHint = stringResource(R.string.service_unpause_hint)
     val timedOut = stringResource(R.string.vpn_open_timeout)
     var pending by rememberSaveable(stateSaver = pendingSaver) { mutableStateOf<PendingOpen?>(null) }
     var generation by rememberSaveable { mutableLongStateOf(0L) }
@@ -78,7 +79,7 @@ internal fun serviceOpening(
         when (status) {
             AppStatus.NotInstalled -> missing = service.id
             AppStatus.WorkPaused -> if (!catalog.requestUnpause(service))
-                report(context.getString(R.string.service_unpause_hint))
+                report(unpauseHint)
             else -> report(noApp)
         }
     }
