@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_kind">Service type</string>
-    <string name="service_kind_link">Link</string>
+    <string name="service_kind_link">Web service</string>
     <string name="service_kind_app">App</string>
     <string name="service_app_unavailable">This app no longer has an available launcher entry.</string>
     <string name="reachability_url">Reachability URL (optional)</string>

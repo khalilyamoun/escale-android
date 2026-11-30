@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -44,7 +45,6 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
     var iconUrl by rememberSaveable { mutableStateOf(original?.iconUrl.orEmpty()) }
     var picker by rememberSaveable { mutableStateOf(false) }
     var linkAppPicker by rememberSaveable { mutableStateOf(false) }
-    var choosingKind by rememberSaveable { mutableStateOf(original == null && sharedUrl == null) }
     var touched by rememberSaveable { mutableStateOf(false) }
     var previewUrl by remember { mutableStateOf<String?>(null) }
     var permissionRevision by remember { mutableIntStateOf(0) }
@@ -58,22 +58,15 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
 
     if (picker) {
         ServiceAppPicker(services, draftId, onPick = { app ->
-            if (choosingKind || name.isBlank() || !manualName || (isApp && name == selected?.label)) {
+            if (appPackage == null || name.isBlank() || !manualName || (isApp && name == selected?.label)) {
                 name = app.name
                 manualName = false
             }
             kind = ServiceKind.App
             appPackage = app.appPackage
             appUserSerial = app.appUserSerial
-            choosingKind = false
             picker = false
         }, onDismiss = { picker = false })
-    }
-    if (choosingKind) {
-        if (!picker) ChooseServiceKind({ choice ->
-            if (choice == ServiceKind.App) picker = true else choosingKind = false
-        }, onCancel)
-        return
     }
     val previewOverride by produceState<String?>(null, iconUrl) {
         if (validWebUrl(iconUrl)) {
@@ -102,19 +95,25 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
         }
     }
     FormColumn {
-        ChoiceField(stringResource(R.string.service_kind), ServiceKind.entries, kind,
-            { choice -> stringResource(if (choice == ServiceKind.Link) R.string.service_kind_link else R.string.service_kind_app) },
-            { choice ->
-                if (choice == ServiceKind.App && !isApp) picker = true
-                if (choice == ServiceKind.Link && isApp) {
+        PrimaryTabRow(selectedTabIndex = if (isApp) 1 else 0, containerColor = Color.Transparent) {
+            Tab(selected = !isApp, onClick = {
+                if (isApp) {
                     kind = ServiceKind.Link
                     appPackage = null
                     appUserSerial = null
                     manualName = name.isNotBlank()
                 }
-            })
+            }, text = { Text(stringResource(R.string.service_kind_link)) })
+            Tab(selected = isApp, onClick = {
+                if (!isApp) {
+                    kind = ServiceKind.App
+                    if (appPackage.isNullOrBlank()) picker = true
+                }
+            }, text = { Text(stringResource(R.string.service_kind_app)) })
+        }
         if (isApp) {
-            ActionRow(selected?.label ?: appPackage.orEmpty(), appPackage?.takeIf { selected != null }) { picker = true }
+            ActionRow(selected?.label ?: appPackage?.ifBlank { null } ?: stringResource(R.string.choose_app),
+                appPackage?.takeIf { selected != null }) { picker = true }
         }
         OutlinedTextField(url, { url = it; touched = true },
             label = { Text(stringResource(if (isApp) R.string.reachability_url else R.string.url)) },

@@ -15,21 +15,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
-import com.kyamoun.badboud.ui.components.ActionRow
 import com.kyamoun.badboud.ui.launcher.AppImage
 import com.kyamoun.badboud.ui.theme.TextAction
 import kotlinx.coroutines.launch
-
-@Composable
-internal fun ChooseServiceKind(onChoose: (ServiceKind) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.add_service)) },
-        text = {
-            Column {
-                ActionRow(stringResource(R.string.service_kind_link)) { onChoose(ServiceKind.Link) }
-                ActionRow(stringResource(R.string.service_kind_app)) { onChoose(ServiceKind.App) }
-            }
-        }, confirmButton = { TextAction(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
-}
 
 @Composable
 internal fun ServiceAppPicker(services: AppServices, draftId: String, onPick: (Service) -> Unit, onDismiss: () -> Unit) {
