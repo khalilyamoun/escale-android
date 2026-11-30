@@ -13,6 +13,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.kyamoun.badboud.ui.components.SectionHeading
+import com.kyamoun.badboud.ui.components.FormDialog
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
@@ -80,17 +82,16 @@ internal fun homeSuggestions(services: AppServices, config: Config, history: Map
     } }
     menu?.let { item ->
         val label = if (item.kind == ItemKind.App) appsById[item.id]?.label else servicesById[item.id]?.name
-        AlertDialog(onDismissRequest={ menu=null },title={ Text(label.orEmpty()) },
+        FormDialog(onDismissRequest={ menu=null },title={ Text(label.orEmpty()) },
             confirmButton={ TextAction(onClick={ menu=null; onBlock(item.key) }) { Text(stringResource(R.string.usage_block)) } },
             dismissButton={ TextAction(onClick={ menu=null }) { Text(stringResource(R.string.cancel)) } })
     }
     return {
-        if (visible.isNotEmpty()) Column {
-            if (options.showTitle) Text(stringResource(R.string.usage_suggestions),Modifier.padding(vertical=8.dp),
-                style=MaterialTheme.typography.titleSmall)
+        if (visible.isNotEmpty()) Column(Modifier.padding(top = 16.dp, bottom = 8.dp)) {
+            if (options.showTitle) SectionHeading(stringResource(R.string.usage_suggestions), Modifier.padding(bottom = 8.dp))
             LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(visible,key={ it.key }) { item ->
-                    val tile = Modifier.width(80.dp).combinedClickable(onClick={
+                    val tile = Modifier.combinedClickable(onClick={
                         if (item.kind==ItemKind.Service) servicesById[item.id]?.let(onOpen)
                         else appsById[item.id]?.let { if (!openDrawerApp(services,it)) onAppFailure() }
                     }, onLongClick={

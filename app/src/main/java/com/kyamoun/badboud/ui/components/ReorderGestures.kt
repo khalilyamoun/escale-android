@@ -187,7 +187,6 @@ internal fun Modifier.lifted(drag: OrderDrag, key: String, slots: () -> List<Ord
         translationY = drag.pointer.y - drag.grab.y - origin.y
         scaleX = 1.025f
         scaleY = 1.025f
-        shadowElevation = 4.dp.toPx()
         shape = outline
     }.background(MaterialTheme.colorScheme.surfaceVariant, outline)
 }

@@ -1,4 +1,6 @@
 <resources>
+    <!-- The window is drawn before the saved Compose theme is available. -->
+    <color name="window_graphite">#17181A</color>
     <color name="launcher_background">#17181B</color>
     <color name="mark_cobalt">#2D5BE3</color>
 </resources>

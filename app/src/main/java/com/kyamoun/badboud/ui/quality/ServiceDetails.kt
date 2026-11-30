@@ -9,7 +9,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyamoun.badboud.AppServices
@@ -56,19 +58,21 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
         initialValue = services.automation.isSelectedVpnConnected())
     val canConnect = !vpnBusy && shouldConnectBeforeOpen(config.vpn, service, selectedVpnConnected, explicit = true)
     ModalBottomSheet(onDismissRequest=onDismiss,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=8.dp),
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 ServiceIcon(services,service,theme.theme.iconStyle, app = app)
                 Column(Modifier.weight(1f)) {
-                    Text(service.name,style=MaterialTheme.typography.titleLarge)
+                    Text(service.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     if (isApp) {
-                        Text(service.appPackage.orEmpty(),style=MaterialTheme.typography.bodySmall,color=theme.colors.textMuted)
+                        EndpointText(service.appPackage.orEmpty())
                         appStatus.unavailableLabel()?.let { Text(it,style=MaterialTheme.typography.labelMedium) }
                     } else {
-                        Text(service.url,Modifier.clickable(onClickLabel=stringResource(R.string.copy_url)) { onAction(ServiceCommand.Copy) }
-                            .padding(vertical=4.dp),maxLines=1,overflow=TextOverflow.MiddleEllipsis,
-                            style=MaterialTheme.typography.bodySmall,color=theme.colors.textMuted)
+                        Box(Modifier.fillMaxWidth().clickable(role = Role.Button,
+                            onClickLabel = stringResource(R.string.copy_url)) { onAction(ServiceCommand.Copy) }
+                            .heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                            EndpointText(service.url)
+                        }
                     }
                 }
             }
@@ -84,7 +88,7 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                 ) + vpnDetails)
             }
             if (service.url.isNotBlank()) {
-                if (isApp) Text(service.url, style=MaterialTheme.typography.bodySmall, color=theme.colors.textMuted)
+                if (isApp) EndpointText(service.url)
                 ServiceDiagnostics(service,config.connectionQuality,series,now,onCertificate)
             }
             val last = series?.takeIf { it.url == service.url }?.samples?.lastOrNull()
@@ -103,8 +107,11 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                 DetailValue(R.string.last_opened,counts?.last?.let { relative(now,it) } ?: dash)
             ) + if (isApp) emptyList() else vpnDetails)
             if (service.notes.isNotBlank()) {
-                Text(stringResource(R.string.service_notes),style=MaterialTheme.typography.labelMedium,color=theme.colors.textMuted)
-                Text(service.notes,style=MaterialTheme.typography.bodyMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.service_notes), style = MaterialTheme.typography.labelMedium,
+                        color = theme.colors.textMuted)
+                    Text(service.notes, style = MaterialTheme.typography.bodyMedium)
+                }
             }
             HorizontalDivider()
             Column {

@@ -4,9 +4,9 @@ object BuiltInThemes {
     private fun palette(dark: Boolean, background: String, surface: String, raised: String, outline: String,
                         text: String, muted: String, accent: String, onAccent: String): ThemeColors {
         return if (dark) ThemeColors(background, surface, raised, outline, text, muted, accent, onAccent,
-            "#71CB7B", "#B6CA65", "#E8BC54", "#F59552", "#F16E71", "#FF989A", "#93959D", "#E2AD56")
+            "#71CB7B", "#B6CA65", "#E4D458", "#F59552", "#F16E71", "#FF989A", "#93959D", "#E2AD56")
         else ThemeColors(background, surface, raised, outline, text, muted, accent, onAccent,
-            "#32803B", "#728329", "#977219", "#AB5419", "#B63842", "#AF2937", "#70717B")
+            "#32803B", "#728329", "#80751C", "#AB5419", "#B63842", "#AF2937", "#70717B")
     }
 
     val all = listOf(

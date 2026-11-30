@@ -75,8 +75,10 @@ internal fun ThemeContent(theme: Theme, wallpaper: Boolean = false, content: @Co
     val scheme = remember(ui, wallpaper) { scheme(ui, wallpaper) }
     val type = remember(theme.fontFamily) { typeFor(theme.fontFamily) }
     val shapes = remember(theme.shape) {
-        val corner = RoundedCornerShape(theme.shape.cornerRadiusDp.dp)
-        Shapes(extraSmall = corner, small = corner, medium = corner, large = corner, extraLarge = corner)
+        val radius = theme.shape.cornerRadiusDp
+        val control = RoundedCornerShape(radius.dp)
+        val panel = RoundedCornerShape(if (radius == 0) 0.dp else (radius + 8).coerceAtMost(20).dp)
+        Shapes(extraSmall = control, small = control, medium = control, large = panel, extraLarge = panel)
     }
     CompositionLocalProvider(LocalTheme provides ui) {
         MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes, content = content)
@@ -84,9 +86,10 @@ internal fun ThemeContent(theme: Theme, wallpaper: Boolean = false, content: @Co
 }
 
 private fun scheme(theme: UiTheme, wallpaper: Boolean): ColorScheme = with(theme.colors) {
-    val base = if (wallpaper) background.copy(alpha = .76f) else background
-    val panel = if (wallpaper) surface.copy(alpha = .90f) else surface
-    val raised = if (wallpaper) surfaceRaised.copy(alpha = .95f) else surfaceRaised
+    // Keep labels and 8 dp quality marks readable over either extreme of an sRGB wallpaper.
+    val base = if (wallpaper) background.copy(alpha = if (theme.theme.isDark) .88f else .92f) else background
+    val panel = if (wallpaper) surface.copy(alpha = .92f) else surface
+    val raised = if (wallpaper) surfaceRaised.copy(alpha = .98f) else surfaceRaised
     (if (theme.theme.isDark) darkColorScheme() else lightColorScheme()).copy(
         primary = accent, onPrimary = onAccent, primaryContainer = raised, onPrimaryContainer = text,
         secondary = textMuted, onSecondary = background, secondaryContainer = raised, onSecondaryContainer = text,
@@ -95,7 +98,8 @@ private fun scheme(theme: UiTheme, wallpaper: Boolean): ColorScheme = with(theme
         surfaceBright = raised, surfaceDim = base, onSurfaceVariant = textMuted, surfaceTint = accent.copy(alpha = 0f),
         surfaceContainerLowest = base, surfaceContainerLow = panel, surfaceContainer = panel,
         surfaceContainerHigh = raised, surfaceContainerHighest = raised, inverseSurface = text,
-        inverseOnSurface = background, inversePrimary = accent, outline = textMuted, outlineVariant = outline,
+        inverseOnSurface = background, inversePrimary = if (Contrast.ratio(theme.theme.colors.accent, theme.theme.colors.text) >= 4.5)
+            accent else background, outline = textMuted, outlineVariant = outline,
         error = unreachable, onError = if (theme.theme.isDark) background else onAccent,
         errorContainer = raised, onErrorContainer = text,
         scrim = if (theme.theme.isDark) background else text,

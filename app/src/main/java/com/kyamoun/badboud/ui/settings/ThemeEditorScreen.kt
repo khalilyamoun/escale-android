@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -18,10 +19,12 @@ import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
+import com.kyamoun.badboud.ui.theme.LocalTheme
 import com.kyamoun.badboud.ui.theme.ThemeContent
 import java.util.UUID
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: List<Service>, onAppearance: ((Appearance) -> Appearance) -> Unit) {
     val darkSystem = isSystemInDarkTheme()
@@ -59,12 +62,13 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
     ThemeContent(controls) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val stickyPreview = maxHeight >= 440.dp
+                val stickyPreview = maxHeight >= 480.dp * LocalDensity.current.fontScale
                 val previewHeight = maxHeight * .45f
                 Column {
                     if (stickyPreview) Box(Modifier.widthIn(max = 720.dp).align(Alignment.CenterHorizontally)
                         .fillMaxWidth().heightIn(max = previewHeight).verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp)) { HomePreview(services, preview, directory) }
+                        .padding(horizontal = if (controls.density == ThemeDensity.Compact) 16.dp else 20.dp,
+                            vertical = 8.dp)) { HomePreview(services, preview, directory) }
                     FormColumn(Modifier.weight(1f)) {
                         if (!stickyPreview) HomePreview(services, preview, directory)
                         ThemeChoice(appearance, onAppearance)
@@ -76,17 +80,15 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
                                 SettingDescription(stringResource(R.string.help_custom_theme))
                             }
                         } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextAction(onClick = { editingName = true }) { Text(stringResource(R.string.theme_rename)) }
                                 TextAction(onClick = ::duplicate) { Text(stringResource(R.string.theme_duplicate)) }
                             }
-                            HorizontalDivider()
                             Section(stringResource(R.string.theme_palette)) {
                                 ToggleRow(stringResource(R.string.theme_dark), theme.isDark, { value -> edit { it.copy(isDark = value) } },
                                     detail = stringResource(R.string.help_theme_dark))
                                 ThemeColorEditor(theme) { role, hex -> edit { it.copy(colors = role.set(it.colors, hex)) } }
                             }
-                            HorizontalDivider()
                             Section(stringResource(R.string.appearance)) {
                                 val label = stringResource(R.string.theme_radius)
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -95,6 +97,10 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
                                 }
                                 Slider(state = radiusState, onValueChange = { radiusState.value = it },
                                     modifier = Modifier.semantics { contentDescription = label },
+                                    colors = SliderDefaults.colors(thumbColor = LocalTheme.current.actionText,
+                                        inactiveTrackColor = LocalTheme.current.colors.background,
+                                        inactiveTickColor = LocalTheme.current.colors.textMuted,
+                                        activeTickColor = LocalTheme.current.colors.onAccent),
                                     onValueChangeFinished = {
                                         val chosen = radiusState.value.roundToInt()
                                         edit { it.copy(shape = ThemeShape(chosen)) }
@@ -103,15 +109,13 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
                                 LayoutFields(theme, { value -> edit { it.copy(layout = value) } },
                                     { value -> edit { it.copy(columns = value) } })
                             }
-                            HorizontalDivider()
                             SuggestionsEditor(theme.suggestions) { transform ->
                                 edit { it.copy(suggestions = transform(it.suggestions)) }
                             }
-                            HorizontalDivider()
                             ActionRow(stringResource(R.string.theme_reset), stringResource(R.string.help_theme_reset)) {
                                 onAppearance { it.select(theme.baseThemeId ?: "graphite") }
                             }
-                            ActionRow(stringResource(R.string.delete)) { deleting = true }
+                            ActionRow(stringResource(R.string.settings_delete_theme), null, danger = true) { deleting = true }
                         }
                     }
                 }
@@ -121,7 +125,7 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
             edit { it.copy(name = value) }
             editingName = false
         }
-        if (deleting) AlertDialog(onDismissRequest = { deleting = false },
+        if (deleting) FormDialog(onDismissRequest = { deleting = false },
             title = { Text(stringResource(R.string.theme_delete_prompt, theme.name)) },
             confirmButton = { TextAction(onClick = {
                 deleting = false
@@ -129,7 +133,7 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
                     val next = if (current.selectedThemeId == theme.id) current.select(theme.baseThemeId ?: "graphite") else current
                     next.copy(customThemes = next.customThemes.filterNot { it.id == theme.id })
                 }
-            }) { Text(stringResource(R.string.delete)) } },
+            }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextAction(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } })
     }
 }
@@ -174,10 +178,11 @@ private fun SuggestionsEditor(settings: SuggestionLayout, edit: ((SuggestionLayo
 private fun RenameTheme(appearance: Appearance, theme: Theme, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by rememberSaveable(theme.id) { mutableStateOf(theme.name) }
     val taken = (BuiltInThemes.all + appearance.customThemes).any { it.id != theme.id && it.name.equals(name.trim(), true) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.theme_rename)) },
+    FormDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.theme_rename)) },
         text = {
-            OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true,
-                isError = taken, supportingText = if (!taken) null else ({ Text(stringResource(R.string.theme_name_taken)) }))
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.name)) }, singleLine = true,
+                isError = taken, supportingText = if (!taken) null else ({ Text(stringResource(R.string.theme_name_taken)) }),
+                colors = fieldColors())
         },
         confirmButton = { TextAction(onClick = { onSave(name.trim()) }, enabled = name.isNotBlank() && !taken) {
             Text(stringResource(R.string.save))

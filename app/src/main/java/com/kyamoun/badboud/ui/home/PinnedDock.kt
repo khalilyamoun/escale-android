@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,7 +31,8 @@ internal fun PinnedDock(
     onEditing: (Boolean) -> Unit, onDragging: (Boolean) -> Unit,
     onOpen: (Service) -> Unit, onServiceMenu: (Service) -> Unit, qualityIndicator: @Composable (Service) -> Unit,
 ) {
-    val apps by services.launcherApps.apps.collectAsStateWithLifecycle()
+    val inventory by services.launcherApps.inventory.collectAsStateWithLifecycle()
+    val apps = inventory.apps
     val available = remember(apps) { apps.associateBy { usageKey(ItemKind.App, it.id) } }
     val directory = remember(config.services) { config.services.associateBy { usageKey(ItemKind.Service, it.id) } }
     val pins = remember(config.pinnedApps) { config.pinnedApps.associateBy { usageKey(ItemKind.App, it.id) } }
@@ -81,15 +81,15 @@ internal fun PinnedDock(
         preview = null
         onDragging(false)
     }, horizontal = true, rtl = rtl)
-    val up = stringResource(R.string.order_up)
-    val down = stringResource(R.string.order_down)
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text(stringResource(R.string.order_dock), style = MaterialTheme.typography.titleMedium)
-        LazyRow(Modifier.fillMaxWidth().then(gestures), state = state, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val up = stringResource(R.string.home_dock_move_earlier)
+    val down = stringResource(R.string.home_dock_move_later)
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeading(stringResource(R.string.order_dock))
+        LazyRow(Modifier.fillMaxWidth().then(gestures), state = state, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(displayed, key = { _, id -> id }) { index, id ->
                 val app = available[id]
                 val service = directory[id]
-                Column(Modifier.width(76.dp).then(if (drag.source == id) Modifier else Modifier.animateItem())
+                Column((if (drag.source == id) Modifier else Modifier.animateItem())
                     .lifted(drag, id, slots)
                     .moveSemantics({ details(id) }, up, down,
                         if (index > 0) ({ nudge(id, -1) }) else null,
@@ -103,12 +103,21 @@ internal fun PinnedDock(
                         }
                     }, horizontalAlignment = Alignment.CenterHorizontally) {
                     when {
-                        app != null -> LauncherAppTile(services, app, Modifier.fillMaxWidth())
-                        service != null -> SmallServiceTile(services, service, config.appearance.iconStyle, Modifier.fillMaxWidth()) {
+                        app != null -> LauncherAppTile(services, app)
+                        service != null -> SmallServiceTile(services, service, config.appearance.iconStyle, Modifier) {
                             qualityIndicator(service)
                         }
-                        else -> Text(pins[id]?.packageName.orEmpty(), Modifier.padding(4.dp), maxLines = 2,
-                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                        else -> {
+                            val pin = pins[id]
+                            val status = when {
+                                !inventory.loaded -> R.string.drawer_loading_apps
+                                pin != null && pin.profileSerial in inventory.pausedSerials -> R.string.service_work_paused
+                                else -> R.string.service_not_installed
+                            }
+                            ShortcutTile(pin?.packageName.orEmpty(), status = stringResource(status)) {
+                                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { LineIcon(LineGlyph.App) }
+                            }
+                        }
                     }
                 }
             }
@@ -120,7 +129,7 @@ internal fun PinnedDock(
     val pin = pins[id]
     val index = order.indexOf(id)
     val dismiss = { selected = null }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(app?.label ?: service?.name ?: pin?.packageName.orEmpty()) },
+    FormDialog(onDismissRequest = dismiss, title = { Text(app?.label ?: service?.name ?: pin?.packageName.orEmpty()) },
         text = { Column {
             if (moveMenu) {
                 MenuAction(up, index > 0) { nudge(id, -1); dismiss() }
@@ -128,7 +137,7 @@ internal fun PinnedDock(
             } else {
                 if (app != null) {
                     MenuAction(stringResource(R.string.launcher_app_info)) { dismiss(); outcome(services.launcherApps.appInfo(app)) }
-                    MenuAction(stringResource(R.string.launcher_uninstall)) { dismiss(); outcome(services.launcherApps.uninstall(context, app)) }
+                    MenuAction(stringResource(R.string.launcher_uninstall), danger = true) { dismiss(); outcome(services.launcherApps.uninstall(context, app)) }
                 }
                 MenuAction(stringResource(R.string.order_move)) { moveMenu = true }
                 MenuAction(stringResource(R.string.unpin_from_home)) {

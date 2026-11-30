@@ -1,16 +1,18 @@
 package com.kyamoun.badboud.ui.quality
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
+import com.kyamoun.badboud.ui.components.FormDialog
 import com.kyamoun.badboud.ui.theme.TextAction
 
 @Composable
@@ -43,25 +45,38 @@ fun ProbeCertificateControl(service: Service, last: Probe?, onChange: (ProbeCert
             pendingHash = candidate.sha256
         }) { Text(stringResource(if (pin == null) R.string.q_trust_leaf else R.string.q_replace_leaf)) }
     }
-    if (pin != null) TextAction(onClick = { onChange(null) }) { Text(stringResource(R.string.q_forget_leaf)) }
+    if (pin != null) TextAction(onClick = { onChange(null) }) {
+        Text(stringResource(R.string.q_forget_leaf), color = MaterialTheme.colorScheme.error)
+    }
     val origin = pendingOrigin ?: return
     val hash = pendingHash ?: return
     val offered = ProbeCertificate(origin,hash,probeOrigin(service.url) ?: return)
     fun close() { pendingHash = null; pendingOrigin = null }
-    AlertDialog(onDismissRequest = ::close,
+    FormDialog(onDismissRequest = ::close,
         title = { Text(stringResource(R.string.q_trust_leaf_question)) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(origin)
-            if (pin != null) {
-                Text(stringResource(R.string.q_previous_fingerprint), style = MaterialTheme.typography.labelMedium)
-                Text(pin.sha256.chunked(2).joinToString(":"),style = MaterialTheme.typography.bodySmall)
+        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SelectionContainer {
+                Text(origin, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
             }
-            Text(stringResource(R.string.q_new_fingerprint), style = MaterialTheme.typography.labelMedium)
-            Text(hash.chunked(2).joinToString(":"),style = MaterialTheme.typography.bodySmall)
+            if (pin != null) {
+                Fingerprint(stringResource(R.string.q_previous_fingerprint), pin.sha256)
+            }
+            Fingerprint(stringResource(R.string.q_new_fingerprint), hash)
             Text(stringResource(R.string.q_pin_scope),style = MaterialTheme.typography.bodyMedium)
         } }, confirmButton = {
             TextAction(enabled = offered == candidate && canTrust, onClick = { close(); onChange(offered) }) {
                 Text(stringResource(R.string.q_trust_leaf))
             }
         }, dismissButton = { TextAction(onClick = ::close) { Text(stringResource(R.string.cancel)) } })
+}
+
+@Composable
+private fun Fingerprint(label: String, hash: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SelectionContainer {
+            Text(hash.chunked(2).joinToString(":"), style = MaterialTheme.typography.bodySmall.copy(
+                textDirection = TextDirection.Ltr))
+        }
+    }
 }

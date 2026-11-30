@@ -3,7 +3,7 @@
     <string name="q_measure">Probe service URLs</string>
     <string name="q_limit_ms">Median below (ms)</string>
     <string name="q_limit_loss">Max loss (%)</string>
-    <string name="q_invalid">Use increasing latency limits and loss limits from 0 to 100%.</string>
+    <string name="q_invalid">Latency limits must increase from 1 to 60,000 ms. Loss limits must stay the same or increase from 0 to 100%.</string>
     <string name="q_very_good">Very good</string>
     <string name="q_good">Good</string>
     <string name="q_average">Average</string>

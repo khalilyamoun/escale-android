@@ -12,6 +12,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import com.kyamoun.badboud.ui.home.ShortcutTile
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -29,9 +32,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyamoun.badboud.ui.theme.TextAction
+import com.kyamoun.badboud.ui.components.EmptyState
+import com.kyamoun.badboud.ui.components.EndpointText
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
+import com.kyamoun.badboud.ui.components.fieldColors
 import com.kyamoun.badboud.domain.DrawerApp
 import com.kyamoun.badboud.domain.Service
 import com.kyamoun.badboud.domain.AppStatus
@@ -53,28 +58,30 @@ internal fun AppImage(services: AppServices, app: DrawerApp, iconSize: Dp = 40.d
             value = services.launcherApps.icon(app, density, size)
         }
     }
-    Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+    // Preserve the launcher silhouette and profile badge while keeping status colors distinct.
+    val profile = if (app.otherProfile) stringResource(R.string.other_profile_app) else null
+    Box(Modifier.size(iconSize).clearAndSetSemantics {
+        if (profile != null) contentDescription = profile
+    }, contentAlignment = Alignment.Center) {
         val image = icon
-        if (image == null) Text(app.label.take(1), style = MaterialTheme.typography.titleMedium)
-        else Image(image.asImageBitmap(), contentDescription = if (app.otherProfile)
-            stringResource(R.string.other_profile_app) else null, modifier = Modifier.fillMaxSize())
+        if (image == null) {
+            val initial = app.label.let { if (it.isEmpty()) "" else it.substring(0, it.offsetByCodePoints(0, 1)) }
+            Text(initial, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+        } else Image(image.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize())
     }
 }
 
 @Composable
 fun LauncherAppTile(services: AppServices, app: DrawerApp, modifier: Modifier = Modifier) {
-    Column(modifier.widthIn(min = 56.dp, max = 96.dp).padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AppImage(services, app)
-        Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
-    }
+    ShortcutTile(app.label, modifier) { AppImage(services, app) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AppDrawer(services: AppServices, pinned: List<PinnedApp>, allowPin: Boolean,
                        onClose: () -> Unit, onAddService: (Service) -> Unit) {
-    val apps by services.launcherApps.apps.collectAsStateWithLifecycle()
+    val inventory by services.launcherApps.inventory.collectAsStateWithLifecycle()
+    val apps = inventory.apps
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -90,31 +97,45 @@ internal fun AppDrawer(services: AppServices, pinned: List<PinnedApp>, allowPin:
     fun launchFirst() { results.firstOrNull()?.let { outcome(openDrawerApp(services, it)) } }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.app_drawer), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                IconButton(onClick = onClose) { LineIcon(LineGlyph.Back, description = stringResource(R.string.close)) }
-            }
-            OutlinedTextField(query, { query = it; scope.launch { scroll.scrollToItem(0) } },
-                label = { Text(stringResource(R.string.search)) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { launchFirst() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent {
-                    if (it.key == Key.Enter || it.key == Key.NumPadEnter) {
-                        if (it.type == KeyEventType.KeyUp) launchFirst()
-                        true
-                    } else false
-                })
-            if (query.isNotBlank() && results.isEmpty()) Text(stringResource(R.string.no_matching_apps),
-                Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LazyColumn(state = scroll, modifier = Modifier.fillMaxSize()) {
-                items(results, key = { it.id }) { app ->
-                    Row(Modifier.fillMaxWidth().combinedClickable(
-                        onClick = { outcome(openDrawerApp(services, app)) }, onLongClick = { selected = app.id }
-                    ).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        AppImage(services, app)
-                        Text(app.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 20.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(onClick = onClose) {
+                        LineIcon(LineGlyph.Back, description = stringResource(R.string.back))
+                    }
+                    OutlinedTextField(query, { query = it; scope.launch { scroll.scrollToItem(0) } },
+                        label = { Text(stringResource(R.string.drawer_search_apps)) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { launchFirst() }),
+                        modifier = Modifier.weight(1f).focusRequester(focus).onPreviewKeyEvent {
+                            if (it.key == Key.Enter || it.key == Key.NumPadEnter) {
+                                if (it.type == KeyEventType.KeyUp) launchFirst()
+                                true
+                            } else false
+                        },
+                        colors = fieldColors())
+                }
+                LazyColumn(state = scroll, modifier = Modifier.fillMaxSize()) {
+                    if (results.isEmpty()) item {
+                        EmptyState(stringResource(when {
+                            !inventory.loaded -> R.string.drawer_loading_apps
+                            query.isBlank() -> R.string.drawer_no_available_apps
+                            else -> R.string.no_matching_apps
+                        }))
+                    }
+                    items(results, key = { it.id }) { app ->
+                        Row(Modifier.fillMaxWidth().combinedClickable(
+                            onClick = { outcome(openDrawerApp(services, app)) }, onLongClick = { selected = app.id }
+                        ).heightIn(min = 56.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            AppImage(services, app)
+                            Column(Modifier.weight(1f)) {
+                                Text(app.label, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyLarge)
+                                if (query.isNotBlank()) EndpointText(app.pin.packageName)
+                            }
+                        }
                     }
                 }
             }

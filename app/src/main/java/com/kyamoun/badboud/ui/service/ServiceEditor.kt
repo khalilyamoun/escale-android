@@ -7,11 +7,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kyamoun.badboud.ui.theme.LocalTheme
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
@@ -94,52 +95,55 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
         }
     }
     FormColumn {
-        PrimaryTabRow(selectedTabIndex = if (isApp) 1 else 0, containerColor = Color.Transparent) {
-            Tab(selected = !isApp, onClick = {
+        val selectedTab = if (isApp) 1 else 0
+        PrimaryTabRow(selectedTabIndex = selectedTab, containerColor = MaterialTheme.colorScheme.background,
+            contentColor = LocalTheme.current.actionText, indicator = {
+                TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(selectedTab, true),
+                    color = LocalTheme.current.actionText)
+            }) {
+            ServiceTab(!isApp, stringResource(R.string.service_kind_link)) {
                 if (isApp) {
                     kind = ServiceKind.Link
                     appPackage = null
                     appUserSerial = null
                     manualName = name.isNotBlank()
                 }
-            }, text = { Text(stringResource(R.string.service_kind_link)) })
-            Tab(selected = isApp, onClick = {
+            }
+            ServiceTab(isApp, stringResource(R.string.service_kind_app)) {
                 if (!isApp) {
                     kind = ServiceKind.App
                     if (appPackage.isNullOrBlank()) picker = true
                 }
-            }, text = { Text(stringResource(R.string.service_kind_app)) })
+            }
         }
         if (isApp) {
             ActionRow(selected?.label ?: appPackage?.ifBlank { null } ?: stringResource(R.string.choose_app),
                 appPackage?.takeIf { selected != null }) { picker = true }
         }
-        OutlinedTextField(url, { url = it; touched = true },
-            label = { Text(stringResource(if (isApp) R.string.reachability_url else R.string.url)) },
-            supportingText = if (isApp) {
-                { SettingDescription(stringResource(R.string.reachability_url_help)) }
-            } else null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = MaterialTheme.typography.bodySmall.fontFamily),
-            isError = touched && url.isNotBlank() && !validWebUrl(url), modifier = Modifier.fillMaxWidth())
+        ServiceAddressField(url, { url = it; touched = true },
+            label = stringResource(if (isApp) R.string.reachability_url else R.string.url),
+            help = if (isApp) stringResource(R.string.reachability_url_help) else null,
+            invalid = touched && url.isNotBlank() && !validWebUrl(url))
         if (validWebUrl(url)) LocalNetworkAccess { permissionRevision++ }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (isApp) {
-                ServiceIcon(services, appPreview, config.appearance.iconStyle, app = selected)
-            } else previewUrl?.let { address ->
-                ServiceIcon(services, Service(draftId, name, address, iconUrl = previewOverride),
-                    config.appearance.iconStyle, permissionRevision)
-            }
-            OutlinedTextField(name, { name = it; manualName = true }, label = { Text(stringResource(R.string.name)) },
-                singleLine = true, modifier = Modifier.weight(1f))
-        }
-        HorizontalDivider()
+        OutlinedTextField(name, { name = it; manualName = true }, label = { Text(stringResource(R.string.name)) },
+            trailingIcon = if (isApp || previewUrl != null) {
+                {
+                    if (isApp) ServiceIcon(services, appPreview, config.appearance.iconStyle, app = selected)
+                    else previewUrl?.let { address ->
+                        ServiceIcon(services, Service(draftId, name, address, iconUrl = previewOverride),
+                            config.appearance.iconStyle, permissionRevision)
+                    }
+                }
+            } else null,
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            colors = fieldColors())
         Column {
             ChoiceField(stringResource(R.string.group), listOf<String?>(null) + config.groups.map { it.id } + newGroupId,
                 groupId, { id -> if (id == newGroupId) stringResource(R.string.new_group)
                     else config.groups.find { it.id == id }?.name ?: stringResource(R.string.none) }, { groupId = it })
             if (groupId == newGroupId) OutlinedTextField(newGroup, { newGroup = it },
-                label = { Text(stringResource(R.string.new_group)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                label = { Text(stringResource(R.string.new_group)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                colors = fieldColors())
             ToggleRow(stringResource(R.string.needs_vpn), needsVpn, { needsVpn = it },
                 detail = stringResource(R.string.help_service_vpn))
             if (!isApp || url.isNotBlank()) ToggleRow(stringResource(R.string.q_measure), probeEnabled, { probeEnabled = it },
@@ -148,13 +152,12 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                 checkId, { id -> config.checks.find { it.id == id }?.name ?: stringResource(R.string.none) },
                 { checkId = it }, detail = stringResource(R.string.help_linked_check))
         }
-        if (!isApp) OutlinedTextField(iconUrl, { iconUrl = it }, label = { Text(stringResource(R.string.icon_url)) },
-            supportingText = { SettingDescription(stringResource(R.string.help_service_icon)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true,
-            isError = iconUrl.isNotBlank() && !validWebUrl(iconUrl), modifier = Modifier.fillMaxWidth())
+        if (!isApp) ServiceAddressField(iconUrl, { iconUrl = it }, label = stringResource(R.string.icon_url),
+            help = stringResource(R.string.help_service_icon), invalid = iconUrl.isNotBlank() && !validWebUrl(iconUrl))
         OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.service_notes)) },
             supportingText = { SettingDescription(stringResource(R.string.notes_hint)) }, minLines = 2, maxLines = 4,
-            modifier = Modifier.fillMaxWidth())
+            modifier = Modifier.fillMaxWidth(),
+            colors = fieldColors())
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (onDelete != null) TextAction(onClick = onDelete) {
                 Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
@@ -173,4 +176,29 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                 }) { Text(stringResource(R.string.save)) }
         }
     }
+}
+
+@Composable
+private fun ServiceTab(selected: Boolean, label: String, onSelect: () -> Unit) {
+    Tab(selected = selected, onClick = onSelect, selectedContentColor = LocalTheme.current.actionText,
+        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
+        Text(label, Modifier.fillMaxWidth().heightIn(min = 48.dp).wrapContentHeight()
+            .padding(horizontal = 8.dp, vertical = 8.dp), style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun ServiceAddressField(
+    value: String, onChange: (String) -> Unit, label: String, help: String?, invalid: Boolean,
+) {
+    val message = if (invalid) stringResource(R.string.service_url_format) else help
+    OutlinedTextField(value, onChange, label = { Text(label) }, isError = invalid,
+        supportingText = if (message != null) {
+            { Text(message, style = MaterialTheme.typography.labelMedium) }
+        } else null,
+        textStyle = endpointInputStyle(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        singleLine = true, modifier = Modifier.fillMaxWidth(),
+        colors = fieldColors())
 }

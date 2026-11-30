@@ -173,3 +173,73 @@ Standalone Kotlin 2.4.21 compiled the final application against the 58 cached re
 - Start a VPN-based ad blocker, then try the Tailscale Connect test and a VPN-only service. Verify the installed receiver's primary and alternate actions. With idle-off disabled, start a guided quick timer, leave for the provider and kill the Badboud process. Check the network wakeup and original hard-off deadline during inexact alarm delivery.
 - With the device unlocked and Badboud locked, tap the tile, cancel, rotate and unlock. Confirm the original action executes once. Repeat with an expired background grace period and on both sides of API 34. From the launcher's manual Unlock page, Back should return to public Home.
 - Edit notes in one task while moving or deleting the service in the other. Try a second finger during a cross-group drag and edge scroll. Check that a redirect to an unreachable host reports the destination error and that disabling every probe leaves the history file's timestamp stable.
+
+## Unslop verification
+
+Checked in Compose source. Each box covers the named screen or state. Visual and interaction checks that require Android are listed below.
+
+### Entry and setup
+
+- [x] Startup and configuration recovery. The mark, Retry and public Home actions share a scrollable surface that fits short windows.
+- [x] Lock and public Home. Manual Unlock, authentication errors, Apps, phone and emergency actions can wrap and scroll.
+- [x] Setup 1 of 4, VPN access. The step description sits under the heading with the provider, test and permission controls.
+- [x] Setup 2 of 4, services. Add and import share one action list, followed by layout choices and one labeled Home preview.
+- [x] Setup 3 of 4, health checks. The short introduction scrolls with the optional checks and count.
+- [x] Setup 4 of 4, automation. The description, overnight example and no-provider state use the same form spacing. Back, Skip and Finish share a wrapping footer.
+
+### Dashboard and launcher
+
+- [x] Home grid, grouped and ungrouped. Columns fit the available width and font size, names have two lines, and hosts keep both ends visible.
+- [x] Home list, grouped and ungrouped. Service names, hosts, app availability and quality marks align, with rules only between entries.
+- [x] Compact Home, grouped and ungrouped. Rows keep a 48 dp minimum and grow for names and unavailable-app labels.
+- [x] Empty Home, empty groups and edit mode. The directory has a shared empty state. Group targets, move menus, destinations and Undo remain available.
+- [x] Home toolbar, status, banners, timer and overflow. Labeled icons and a second toolbar row make room at large text sizes. The VPN panel scrolls with the directory in short windows.
+- [x] Service search. Search, empty directory, no matches and results have distinct states, with separate 48 dp open and details targets.
+- [x] App drawer, locked and unlocked. Loading, empty inventory and no matches have separate messages. Profiles, package search and the keyboard action share a width-limited layout.
+- [x] Dock. App and service shortcuts use scalable labels, with an unavailable-pin fallback, reorder actions and a distinct uninstall action.
+- [x] Suggestions. Both placements share the dock’s shortcut treatment. An empty row takes no space and the exclusion menu scrolls.
+- [x] Drawer app details. Loading, unavailable metadata, public metadata and unlocked usage/pin controls use one adaptive key/value grid.
+- [x] Keyboard shortcuts, share status, pending VPN open and storage error. The toolbar keeps each action accessible, waiting has Cancel, and the storage message uses error text.
+
+### Services
+
+- [x] Add and edit Web service, including shared URLs. The first tab leads with the URL, exposes format errors, and shows the favicon beside the name.
+- [x] Add and edit App service. The second tab includes profile selection and an optional probe URL. Both tabs keep group, health, notes and save controls.
+- [x] Service and VPN app pickers. Search, loading, no matches, empty inventory and selection feedback share scrollable results and 48 dp rows.
+- [x] Web service details. The mono URL keeps both ends visible, has a full-height copy target and shares the facts layout with App details.
+- [x] Probe diagnostics and certificate trust. Disabled, waiting, reachable and failed probes have explicit text. The history has a spoken summary. The trust dialog exposes the full selectable origin and fingerprint.
+- [x] App service details. The package, profile, version, VPN, usage and optional linked check reflow. Unavailable actions and removal are visually distinct.
+- [x] Missing app, paused profile, removal and Undo. Install and Remove remain separate actions. The confirmation scrolls and Undo uses a legible snackbar action.
+
+### Health and VPN
+
+- [x] Health list, empty, refreshing, up/down/unknown and full quota. The header scrolls with the list, URLs use middle ellipsis and Add check disables at ten.
+- [x] Health editor and reorder menu. Add and edit have separate titles, full-width fields and visible validation. Delete and the exact move actions retain their own targets.
+- [x] VPN provider, tests, guided confirmation, permissions and failure. Test controls wrap. Confirmation and timer permission explanations can scroll with their actions.
+- [x] Schedule list, empty, active, disabled and reorder. The shared section heading and empty message lead into Add schedule.
+- [x] Schedule editor. The time field explains its format and the weekday grid reduces its column count as text grows. Delete stays distinct.
+- [x] Idle-off. Off, presets, custom time, hard/safe and device traffic use shared setting rows. An invalid custom interval shows the permitted range.
+- [x] Quick timers. Duration choices wrap. The active deadline sits under the explanation, and the Home menu exposes the same three durations.
+- [x] Event log. Each result sits with its timestamp and latency. Spacing separates events and the empty list has a single message.
+
+### Settings and imports
+
+- [x] Settings index, groups and group editing. Related settings share headings, short descriptions and full-width actions. Names wrap in the add/rename dialog.
+- [x] Appearance, including System. The preview uses Home entries, quality marks and the same grid sizing as the directory.
+- [x] Theme editor. Palette swatches wrap and announce selection. The preview joins the scroll area in short windows. Rename, duplicate, reset, contrast warnings and deletion stay accessible.
+- [x] Connection quality. Threshold fields stack when needed. Tier names use Home’s green through red marks, flat red cross and hollow unknown ring.
+- [x] Security and local network access. Lock, delay, missing credentials and permission explanations use shared rows with space for their descriptions.
+- [x] Launcher settings. The page distinguishes reading the Home role from the actual default. The chooser, wallpaper and bar options retain their explanations.
+- [x] Privacy. Usage access, grant and revoke states retain their descriptions. Clear history and its confirmation use error ink.
+- [x] Backup and share. Export, Share and Import are full-width actions. Reading, invalid-file and write errors remain visible through a dialog or snackbar.
+- [x] Import preview. Labeled counts reflow, Merge and Replace all wrap, and the destructive replace action retains the app-lock authentication path.
+- [x] Flame import. The source, loading, error/VPN action, empty and selectable results use one scroll area with mono middle-ellipsized URLs.
+- [x] About. The version uses tabular type and Source code uses the standard action row.
+
+### Verification and device checks
+
+The standalone Kotlin 2.4.21 compiler checked the changed files in bounded batches with the Compose compiler plugin, cached release libraries and SDK 37.2. AAPT2 compiled and linked the resources. All three existing theme JVM tests passed. The two detail sheets use the pinned Material 3 version’s deprecated bottom-sheet state helper. Gradle packaging, release shrinking and lint await the maintainer build.
+
+Across the ten built-in palettes, primary, muted, warning and error text have a minimum measured contrast of 4.97:1 on the three opaque surfaces. The lowest label contrast after compositing each wallpaper surface over black and white is 4.67:1. Text on filled accent buttons reaches at least 5.65:1. Quality marks reach 3.28:1 on opaque surfaces and 3.08:1 in the wallpaper calculation. These figures use enabled, steady-state sRGB colors. User-defined palettes retain their editable colors and the contrast warning.
+
+Device checks cover every screen. Compare 1.3× and 2.0× text in portrait, short landscape and tablet split-screen, particularly with the keyboard open over search, pickers and editors. Check RTL navigation, TalkBack order and drag/Undo in all three Home layouts. Check the monochrome work-profile badges, wallpaper and system bars, pressed and disabled states, biometric cancellation, and returns from VPN, launcher-role, usage-access and document pickers.

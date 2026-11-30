@@ -9,25 +9,34 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
-import kotlin.math.max
+
+/** Honor the configured count while each tile has room for a touch target and a readable name. */
+internal fun dashboardGridColumns(availableWidth: Dp, preferred: Int, fontScale: Float): Int {
+    val gap = 12.dp
+    val minTile = 60.dp + 96.dp * (fontScale - 1f).coerceAtLeast(0f)
+    val fitting = ((availableWidth + gap) / (minTile + gap)).toInt().coerceIn(1, 5)
+    val wideCount = (availableWidth / 216.dp).toInt()
+    return maxOf(preferred, wideCount).coerceIn(1, fitting)
+}
 
 @Composable
 internal fun HomeGrid(
-    services: AppServices, config: Config, results: Map<String, HealthResult>, editing: Boolean,
+    services: AppServices, config: Config, editing: Boolean,
     onEditOrder: (Boolean) -> Unit, onOpen: (Service) -> Unit, onMenu: (Service) -> Unit,
     onMoveMenu: (Service) -> Unit, onUndo: (() -> Unit) -> Unit,
     qualityIndicator: @Composable (Service) -> Unit, lanRevision: Int,
     suggestionsTop: @Composable () -> Unit, suggestionsAboveDock: @Composable () -> Unit,
-    onDragging: (Boolean) -> Unit,
+    statusHeader: (@Composable () -> Unit)?, onDragging: (Boolean) -> Unit,
 ) {
     val moves = remember(services) { HomeMoves(services) }
     val drag = remember { OrderDrag() }
@@ -110,13 +119,13 @@ internal fun HomeGrid(
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         val grid = display.appearance.layout == Layout.Grid
-        val columns = if (grid) max(display.appearance.columns, (maxWidth.value / 216).toInt()).coerceIn(2, 5) else 1
+        val columns = if (grid) dashboardGridColumns(maxWidth, display.appearance.columns, LocalDensity.current.fontScale) else 1
         LazyVerticalGrid(GridCells.Fixed(columns), state = state, modifier = Modifier.fillMaxSize().then(gestures),
             contentPadding = PaddingValues(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (statusHeader != null) item(key = "status", span = { GridItemSpan(maxLineSpan) }) { statusHeader() }
             item(key = "suggestions-top", span = { GridItemSpan(maxLineSpan) }) { suggestionsTop() }
             if (display.services.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(R.string.no_services), Modifier.padding(vertical = 16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                EmptyState(stringResource(R.string.no_services))
             }
             groups.forEach { (groupId, label) ->
                 val members = when {
@@ -135,10 +144,10 @@ internal fun HomeGrid(
                                 if (index < display.groups.lastIndex) ({ moves.nudgeGroup(groupId, 1, onUndo) }) else null)
                             .then(if (editing) Modifier.clickable { menuGroup(groupId) } else Modifier)
                         Row(base.fillMaxWidth().lifted(drag, key, slots).then(actions)
-                            .heightIn(min = if (editing) 48.dp else 40.dp).padding(top = 8.dp),
+                            .heightIn(min = 48.dp).padding(top = 12.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                            SectionHeading(label, Modifier.weight(1f))
                             if (editing && groupId != null) LineIcon(LineGlyph.Drag)
                             Text((if (grouped) members.size else display.services.count { it.groupId == groupId }).toString(), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -154,9 +163,9 @@ internal fun HomeGrid(
                             if (index < members.lastIndex) ({ moves.nudgeService(service.id, 1) }) else null,
                             if (display.groups.isNotEmpty()) groupAction to { moveDestination = service.id } else null)
                         .clickable { if (editing) onMoveMenu(service) else onOpen(service) }) {
-                        ServiceEntry(services, service, display.appearance, results[service.checkId]?.up, editing,
+                        ServiceEntry(services, service, display.appearance, editing,
                             lanRevision, qualityIndicator)
-                        HorizontalDivider()
+                        if (!grid && index < members.lastIndex) HorizontalDivider()
                     }
                 }
             }
@@ -172,7 +181,7 @@ internal fun HomeGrid(
     selectedGroup?.let { group ->
         val index = config.groups.indexOf(group)
         val dismiss = { groupMenu = null }
-        AlertDialog(onDismissRequest = dismiss, title = { Text(group.name) }, text = {
+        FormDialog(onDismissRequest = dismiss, title = { Text(group.name, maxLines = 2, overflow = TextOverflow.Ellipsis) }, text = {
             Column {
                 if (chooseMove) {
                     MenuAction(up, index > 0) { moves.nudgeGroup(group.id, -1, onUndo); dismiss() }

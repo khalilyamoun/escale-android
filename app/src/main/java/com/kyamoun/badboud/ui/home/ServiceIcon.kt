@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyamoun.badboud.AppServices
@@ -50,17 +53,17 @@ internal fun AppStatus?.unavailableLabel(): String? = when (this) {
 
 @Composable
 internal fun ServiceIcon(services: AppServices, service: Service, style: IconStyle, lanRevision: Int = 0,
-                         sample: Boolean = false, app: DrawerApp? = null) {
+                         sample: Boolean = false, app: DrawerApp? = null, unavailable: Boolean = false) {
     val ui = LocalTheme.current
     val iconSize = if (ui.compact) 24.dp else 28.dp
     if (service.kind == ServiceKind.App) {
-        Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(iconSize).alpha(if (unavailable) .6f else 1f), contentAlignment = Alignment.Center) {
             if (app != null) AppImage(services, app, iconSize)
             else LineIcon(LineGlyph.App)
             if (service.needsVpn) {
-                // Leave the lower-right launcher profile badge visible.
+                // Android draws its own profile badge near the bottom of the app icon.
                 CompositionLocalProvider(LocalContentColor provides ui.colors.text) {
-                    LineIcon(LineGlyph.Vpn, Modifier.align(Alignment.BottomStart).size(13.dp)
+                    LineIcon(LineGlyph.Vpn, Modifier.align(Alignment.TopStart).size(16.dp)
                         .background(ui.colors.surfaceRaised, CircleShape).padding(1.dp),
                         description = stringResource(R.string.needs_vpn))
                 }
@@ -87,15 +90,14 @@ internal fun ServiceIcon(services: AppServices, service: Service, style: IconSty
                 colorFilter = ColorFilter.tint(if (style == IconStyle.FaviconTinted) ui.colors.accent else ui.colors.textMuted))
         } else if (favicon && image != null) {
             val tint = remember(style, ui.colors.accent) {
-                if (style == IconStyle.FaviconTinted) tinted(ui.colors.accent)
-                else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+                if (style == IconStyle.FaviconTinted) tinted(ui.colors.accent) else null
             }
             Image(image.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(.85f), colorFilter = tint)
         } else {
             val initial = remember(service.name) {
                 service.name.trim().let { if (it.isEmpty()) "" else it.substring(0, it.offsetByCodePoints(0, 1)).uppercase(java.util.Locale.ROOT) }
             }
-            Text(initial, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+            Text(initial, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall, maxLines = 1,
                 color = if (style == IconStyle.MonogramOutline) ui.colors.textMuted else ui.colors.text)
         }
     }
@@ -108,14 +110,26 @@ internal fun SmallServiceTile(
 ) {
     val inventory = serviceInventory(services, service)
     val unavailable = inventory?.status(service).unavailableLabel()
-    Column(modifier.alpha(if (unavailable == null) 1f else .65f).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    ShortcutTile(service.name, modifier, unavailable) {
         Box(Modifier.size(width = 48.dp, height = 40.dp), contentAlignment = Alignment.Center) {
-            ServiceIcon(services, service, style, app = inventory?.appFor(service))
+            ServiceIcon(services, service, style, app = inventory?.appFor(service), unavailable = unavailable != null)
             Box(Modifier.align(Alignment.TopEnd)) { quality() }
         }
-        Text(service.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
-        if (unavailable != null) Text(unavailable, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+internal fun ShortcutTile(label: String, modifier: Modifier = Modifier, status: String? = null,
+                          icon: @Composable () -> Unit) {
+    val width = 80.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Column(modifier.width(width).heightIn(min = 48.dp).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        icon()
+        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (status == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        if (status != null) Text(status, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

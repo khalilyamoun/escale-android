@@ -67,7 +67,8 @@ fun ProviderPanel(services: AppServices, vpn: VpnConfig, onChange: ((VpnConfig) 
             },
                 label = { Text(stringResource(if (vpn.provider == VpnProviderId.WireGuard) R.string.tunnel_name else R.string.profile_name)) },
                 supportingText = { SettingDescription(stringResource(R.string.help_vpn_profile)) },
-                singleLine = true,modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused })
+                singleLine = true,modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+                colors = fieldColors())
         }
         if (vpn.provider == VpnProviderId.WireGuard) WireGuardPermission()
         if (vpn.provider == VpnProviderId.Other) {
@@ -104,7 +105,10 @@ fun AutomationPanel(services: AppServices, automation: Automation, showScheduleE
             }
         },label = { Text(stringResource(R.string.minutes)) },singleLine = true,
             isError = (customMinutes.toIntOrNull() ?: 0) !in 1..10080,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),modifier = Modifier.fillMaxWidth())
+            supportingText = if ((customMinutes.toIntOrNull() ?: 0) !in 1..10080)
+                ({ Text(stringResource(R.string.custom_idle_range)) }) else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),modifier = Modifier.fillMaxWidth(),
+            colors = fieldColors())
         ChoiceField(stringResource(R.string.idle_mode),IdleMode.entries.toList(),idle.mode,
             { if (it == IdleMode.Hard) stringResource(R.string.hard) else stringResource(R.string.safe) },
             { mode -> onChange { it.copy(idleOff = it.idleOff.copy(mode = mode)) } }, detail = stringResource(R.string.help_idle_mode))
@@ -114,7 +118,7 @@ fun AutomationPanel(services: AppServices, automation: Automation, showScheduleE
     }
     ToggleRow(stringResource(R.string.suggest_vpn),automation.suggestVpn,{ suggest -> onChange { it.copy(suggestVpn = suggest) } },
         detail = stringResource(R.string.help_suggest_vpn))
-    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    Spacer(Modifier.height(12.dp))
     ScheduleList(automation.schedules, showScheduleExample, { id, index ->
         services.scope.launch {
             services.configStore.reorder { current ->
@@ -166,35 +170,36 @@ fun AutomationPermissions(services: AppServices) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnConfig) -> VpnConfig) -> Unit,
                      onAutomation: ((Automation) -> Automation) -> Unit, busy: Boolean,
                      onConnect: () -> Unit, onDisconnect: () -> Unit, onTimer: (Int) -> Unit) {
     val runtime by services.stateStore.state.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
+    val logDate = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale) }
     FormColumn {
         Section(stringResource(R.string.vpn)) {
             ProviderPanel(services,config.vpn,onVpnConfig)
-            if (config.vpn.required && config.vpn.provider != VpnProviderId.None) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onConnect,enabled = !busy, shape = MaterialTheme.shapes.small) {
+            if (config.vpn.required && config.vpn.provider != VpnProviderId.None) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onConnect, enabled = !busy, shape = MaterialTheme.shapes.small) {
                     Text(stringResource(R.string.connect))
                 }
-                OutlinedButton(onClick = onDisconnect,enabled = !busy, shape = MaterialTheme.shapes.small) {
+                TextAction(onClick = onDisconnect, enabled = !busy) {
                     Text(stringResource(R.string.disconnect))
                 }
             }
         }
         if (config.vpn.required && config.vpn.provider != VpnProviderId.None) {
-            HorizontalDivider()
             Section(stringResource(R.string.quick_timer)) {
                 SettingDescription(stringResource(R.string.help_quick_timer))
                 runtime.quickOffAt?.let { deadline ->
                     Text(stringResource(R.string.until_time, DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(deadline))),
                         style = MaterialTheme.typography.bodySmall)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(30,60,120).forEach { minutes ->
-                        TextAction(onClick = { onTimer(minutes) }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                        TextAction(onClick = { onTimer(minutes) }, enabled = !busy) {
                             Text(stringResource(when(minutes) {
                                 60 -> R.string.one_hour
                                 120 -> R.string.two_hours
@@ -204,12 +209,10 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
                     }
                 }
             }
-            HorizontalDivider()
             Section(stringResource(R.string.automation)) { AutomationPanel(services, config.automation, onChange = onAutomation) }
         }
-        HorizontalDivider()
         Section(stringResource(R.string.event_log)) {
-            if (runtime.logs.isEmpty()) Text(stringResource(R.string.no_events),color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (runtime.logs.isEmpty()) EmptyState(stringResource(R.string.no_events))
             runtime.logs.forEach { event ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -219,10 +222,9 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
                         Text(stringResource(R.string.latency_ms,event.latencyMs),style = MaterialTheme.typography.bodySmall)
                     }
                     Text(event.result, style = MaterialTheme.typography.bodyMedium)
-                    Text(DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT, locale).format(Date(event.time)),
+                    Text(logDate.format(Date(event.time)),
                         style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                HorizontalDivider()
             }
         }
     }

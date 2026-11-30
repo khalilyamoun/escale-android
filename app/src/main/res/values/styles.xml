@@ -3,8 +3,9 @@
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#151619</item>
-        <item name="android:colorAccent">#2D5BE3</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="android:windowBackground">@color/window_graphite</item>
+        <item name="android:colorAccent">@color/mark_cobalt</item>
     </style>
     <style name="Theme.Badboud.Home" parent="Theme.Badboud">
         <item name="android:windowShowWallpaper">true</item>

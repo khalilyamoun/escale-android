@@ -2,6 +2,8 @@ package com.kyamoun.badboud.ui.quality
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -43,7 +45,7 @@ fun QualityIndicator(service: Service, settings: QualitySettings, series: ProbeS
 }
 
 @Composable
-private fun QualityMark(level: QualityLevel, description: String) {
+internal fun QualityMark(level: QualityLevel, description: String? = null) {
     val colors = LocalTheme.current.colors
     val ink = when(level) {
         QualityLevel.VeryGood -> colors.qualityVeryGood; QualityLevel.Good -> colors.qualityGood
@@ -51,13 +53,14 @@ private fun QualityMark(level: QualityLevel, description: String) {
         QualityLevel.VeryBad -> colors.qualityVeryBad; QualityLevel.Unreachable -> colors.unreachable
         QualityLevel.Unknown -> colors.statusUnknown
     }
-    Canvas(Modifier.size(if (level == QualityLevel.Unreachable) 10.dp else 8.dp)
-        .semantics { contentDescription = description }) {
+    val semantics = if (description == null) Modifier else Modifier.semantics { contentDescription = description }
+    Canvas(Modifier.size(8.dp).then(semantics)) {
         val width = 1.5.dp.toPx()
         when(level) {
             QualityLevel.Unreachable -> {
-                drawLine(ink,Offset(width,width),Offset(size.width-width,size.height-width),width)
-                drawLine(ink,Offset(size.width-width,width),Offset(width,size.height-width),width)
+                val inset = width / 2
+                drawLine(ink, Offset(inset, inset), Offset(size.width - inset, size.height - inset), width)
+                drawLine(ink, Offset(size.width - inset, inset), Offset(inset, size.height - inset), width)
             }
             QualityLevel.Unknown -> drawCircle(ink,size.minDimension/2-width/2,style = Stroke(width))
             else -> drawCircle(ink)
@@ -74,19 +77,31 @@ private fun QualityMark(level: QualityLevel, description: String) {
         else -> stringResource(R.string.q_days_ago,minutes/1440)
     }
 }
-@Composable internal fun Sparkline(samples: List<Probe>) {
-    val colors = LocalTheme.current.colors
-    Canvas(Modifier.fillMaxWidth().height(48.dp)) {
-        val peak = (samples.mapNotNull { it.latencyMs }.maxOrNull() ?: 1L).coerceAtLeast(1)
+@Composable
+internal fun Sparkline(samples: List<Probe>) {
+    val theme = LocalTheme.current
+    val latencies = remember(samples) { samples.mapNotNull { it.latencyMs } }
+    val peak = latencies.maxOrNull()
+    val description = if (peak == null) stringResource(R.string.probe_chart_no_responses, samples.size)
+        else stringResource(R.string.probe_chart_description, latencies.size, samples.size, peak)
+    if (peak != null) Text(stringResource(R.string.probe_chart_peak, peak),
+        style = MaterialTheme.typography.bodySmall, color = theme.colors.textMuted)
+    Canvas(Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = description }) {
+        val inset = 2.dp.toPx()
+        val baseline = size.height - inset
+        drawLine(theme.colors.outline, Offset(inset, baseline), Offset(size.width - inset, baseline), 1.dp.toPx())
         var previous: Offset? = null
-        samples.forEachIndexed { i,p ->
-            val x = 2.dp.toPx() + (size.width-4.dp.toPx()) * i / (samples.size-1).coerceAtLeast(1)
-            if (p.latencyMs == null) {
-                drawLine(colors.unreachable,Offset(x,size.height-6.dp.toPx()),Offset(x,size.height),2.dp.toPx())
+        samples.forEachIndexed { i, probe ->
+            val x = inset + (size.width - 2 * inset) * i / (samples.size - 1).coerceAtLeast(1)
+            val latency = probe.latencyMs
+            if (latency == null) {
+                drawLine(theme.colors.unreachable, Offset(x, baseline - 4.dp.toPx()), Offset(x, baseline), 2.dp.toPx())
                 previous = null
             } else {
-                val point = Offset(x,2.dp.toPx() + (size.height-4.dp.toPx()) * (1f-p.latencyMs.toFloat()/peak))
-                previous?.let { drawLine(colors.accent,it,point,1.5.dp.toPx()) } ?: drawCircle(colors.accent,1.5.dp.toPx(),point)
+                val fraction = latency.toFloat() / (peak ?: 1L).coerceAtLeast(1L)
+                val point = Offset(x, baseline - (baseline - inset) * fraction)
+                previous?.let { drawLine(theme.actionText, it, point, 1.5.dp.toPx()) }
+                    ?: drawCircle(theme.actionText, 1.5.dp.toPx(), point)
                 previous = point
             }
         }

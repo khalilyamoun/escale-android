@@ -23,6 +23,7 @@ internal fun <T> OrderedRows(
     editing: Boolean, onEditing: (Boolean) -> Unit,
     onEdit: (T) -> Unit, onMove: (String, Int) -> Unit,
     modifier: Modifier = Modifier, onMoved: ((String, Int) -> Unit)? = null, onDragging: (Boolean) -> Unit = {},
+    header: (@Composable () -> Unit)? = null,
     content: @Composable (T) -> Unit,
 ) {
     val state = rememberLazyListState()
@@ -39,7 +40,7 @@ internal fun <T> OrderedRows(
     }
     val selectedItem = items.firstOrNull { key(it) == selected }
     BackHandler(editing && selectedItem == null) { onEditing(false) }
-    val gestures = Modifier.orderGestures(drag, state, slots, { true }, { onEditing(true) }, select,
+    val gestures = Modifier.orderGestures(drag, state, slots, { id -> items.any { key(it) == id } }, { onEditing(true) }, select,
         { _ ->
             onDragging(true)
             order = items.map(key)
@@ -64,6 +65,7 @@ internal fun <T> OrderedRows(
     val earlier = stringResource(R.string.order_up)
     val later = stringResource(R.string.order_down)
     LazyColumn(modifier.then(gestures), state = state) {
+        if (header != null) item { header() }
         itemsIndexed(shown, key = { _, item -> key(item) }) { index, item ->
             val id = key(item)
             Column(Modifier.fillMaxWidth().then(if (drag.source == id) Modifier else Modifier.animateItem())
@@ -71,16 +73,17 @@ internal fun <T> OrderedRows(
                 .moveSemantics({ select(id) }, earlier, later,
                     if (index > 0) ({ nudge(id, index, index - 1) }) else null,
                     if (index < items.lastIndex) ({ nudge(id, index, index + 1) }) else null)
-                .clickable { if (editing) select(id) else onEdit(item) }) {
+                .clickable { if (editing) select(id) else onEdit(item) }.heightIn(min = 48.dp),
+                verticalArrangement = Arrangement.Center) {
                 content(item)
-                HorizontalDivider()
+
             }
         }
     }
     val item = selectedItem ?: return
     val index = items.indexOf(item)
     val dismiss = { selected = null }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(label(item)) }, text = {
+    FormDialog(onDismissRequest = dismiss, title = { Text(label(item)) }, text = {
         Column {
             if (choosingMove) {
                 MenuAction(earlier, index > 0) { nudge(key(item), index, index - 1); dismiss() }
@@ -91,12 +94,4 @@ internal fun <T> OrderedRows(
             }
         }
     }, confirmButton = { TextAction(onClick = dismiss) { Text(stringResource(R.string.cancel)) } })
-}
-
-@Composable
-internal fun MenuAction(label: String, enabled: Boolean = true, action: () -> Unit) {
-    TextAction(enabled = enabled, onClick = action, modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 8.dp)) {
-        Text(label, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
-    }
 }

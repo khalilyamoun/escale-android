@@ -2,10 +2,9 @@ package com.kyamoun.badboud.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -20,11 +19,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.R
+import com.kyamoun.badboud.ui.components.endpointInputStyle
+import com.kyamoun.badboud.ui.components.fieldColors
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.ChoiceField
+import com.kyamoun.badboud.ui.theme.LocalTheme
 import com.kyamoun.badboud.ui.theme.themeColor
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ThemeColorEditor(theme: Theme, onChange: (ThemeColorRole, String) -> Unit) {
     var role by rememberSaveable { mutableStateOf(ThemeColorRole.Accent) }
@@ -39,28 +42,34 @@ internal fun ThemeColorEditor(theme: Theme, onChange: (ThemeColorRole, String) -
         val hex = "#" + candidate.trim().removePrefix("#").uppercase(Locale.ROOT)
         if (Contrast.isHex(hex)) onChange(role, hex)
     }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !valid,
+        textStyle = endpointInputStyle(),
         label = { Text(stringResource(R.string.theme_hex)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
         supportingText = if (valid) null else ({ Text(stringResource(R.string.theme_hex_invalid)) }),
-        trailingIcon = { Swatch(selected) })
-    val swatches = remember(role) {
-        val palette = BuiltInThemes.all.map { role.read(it.colors) }.distinct()
-        // Quality colors share calibrated light/dark scales. Offer adjacent hues for those tokens.
-        (palette + BuiltInThemes.all.first().colors.let { colors ->
-            if (role in ThemeColorRole.VeryGood..ThemeColorRole.Unreachable) {
-                listOf(colors.qualityVeryGood, colors.qualityGood, colors.qualityAverage, colors.qualityBad, colors.unreachable)
-            } else listOf(colors.text, colors.accent, colors.background)
-        }).distinct()
+        trailingIcon = { Swatch(selected) },
+        colors = fieldColors())
+    val swatches = remember(role, selected) {
+        val base = BuiltInThemes.byId.getValue("graphite").colors
+        val related = if (role in ThemeColorRole.VeryGood..ThemeColorRole.VeryBad) {
+            listOf(base.qualityVeryGood, base.qualityGood, base.qualityAverage, base.qualityBad, base.qualityVeryBad, base.unreachable)
+        } else listOf(base.text, base.accent, base.background)
+        (BuiltInThemes.all.map { role.read(it.colors) } + related + selected).distinctBy { it.uppercase(Locale.ROOT) }
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        for (hex in swatches) Box(Modifier.size(48.dp).clickable(role = Role.Button) {
-            entry = hex
-            onChange(role, hex)
-        }.semantics { contentDescription = hex }, contentAlignment = Alignment.Center) { Swatch(hex) }
+    FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+        for (hex in swatches) {
+            val chosen = selected.equals(hex, ignoreCase = true)
+            Box(Modifier.size(48.dp).selectable(selected = chosen, role = Role.RadioButton, onClick = {
+                entry = hex
+                onChange(role, hex)
+            }).semantics { contentDescription = hex }, contentAlignment = Alignment.Center) {
+                if (chosen) Box(Modifier.size(28.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape))
+                Swatch(hex)
+            }
+        }
     }
     val contrast = remember(theme.colors) { Contrast.minimumTextContrast(theme.colors) }
     if (contrast < 4.5) Text(stringResource(R.string.theme_contrast_warning, contrast),
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        style = MaterialTheme.typography.labelMedium, color = LocalTheme.current.colors.warning)
 }
 
 @Composable

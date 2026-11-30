@@ -18,4 +18,10 @@
     <string name="local_auth_unavailable">Device authentication unavailable.</string>
     <string name="launcher_dialer">Dialer</string>
     <string name="launcher_emergency">Emergency</string>
+    <string name="drawer_search_apps">Search apps</string>
+    <string name="drawer_loading_apps">Loading apps…</string>
+    <string name="drawer_loading_details">Loading app details…</string>
+    <string name="drawer_no_available_apps">No apps available</string>
+    <string name="home_dock_move_earlier">Move earlier</string>
+    <string name="home_dock_move_later">Move later</string>
 </resources>

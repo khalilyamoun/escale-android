@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
+import com.kyamoun.badboud.ui.components.FormDialog
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
@@ -79,7 +80,7 @@ internal fun vpnActions(services: AppServices, report: (String) -> Unit,
         val label = if (vpn.provider in setOf(VpnProviderId.WireGuard, VpnProviderId.OpenVpnAndroid) &&
             !vpn.tunnelName.isNullOrBlank()) "$provider (${vpn.tunnelName})" else provider
         fun dismiss() { dismissedGuide = guide.startedAt; cancel() }
-        AlertDialog(onDismissRequest = ::dismiss,
+        FormDialog(onDismissRequest = ::dismiss,
             title = { Text(stringResource(R.string.confirm_provider_title, label)) },
             text = { Text(stringResource(R.string.confirm_provider_detail)) },
             confirmButton = { TextAction(onClick = {
@@ -135,7 +136,7 @@ internal fun vpnActions(services: AppServices, report: (String) -> Unit,
             pendingTimer = minutes
         else runTimer(minutes)
     }
-    if (pendingTimer != null) AlertDialog(onDismissRequest = { pendingTimer = null },
+    if (pendingTimer != null) FormDialog(onDismissRequest = { pendingTimer = null },
         title = { Text(stringResource(R.string.quick_timer)) },
         text = { Text(stringResource(R.string.notification_reason)) },
         confirmButton = { TextAction(onClick = {

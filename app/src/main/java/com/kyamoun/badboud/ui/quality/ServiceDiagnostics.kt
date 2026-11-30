@@ -2,7 +2,7 @@ package com.kyamoun.badboud.ui.quality
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,39 +35,45 @@ internal fun ServiceDiagnostics(
     val status = when {
         !enabled -> stringResource(R.string.q_disabled)
         last == null -> stringResource(R.string.q_waiting)
-        last.httpCode != null -> stringResource(R.string.q_reachable_http,last.httpCode)
-        else -> stringResource(R.string.q_failed,probeErrorText(last.error))
+        else -> levelName(stats.level)
     }
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        QualityIndicator(service,settings,series)
-        Text(levelName(stats.level),style=MaterialTheme.typography.titleSmall)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        QualityIndicator(service, settings, series)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(status, style = MaterialTheme.typography.titleSmall)
+            if (enabled && last != null) {
+                val result = last.httpCode?.let { stringResource(R.string.q_reachable_http, it) }
+                    ?: probeErrorText(last.error)
+                Text(result, style = MaterialTheme.typography.bodyMedium, color = theme.colors.textMuted)
+            }
+        }
     }
-    Text(status,style=MaterialTheme.typography.bodyMedium)
-    ProbeCertificateControl(service,last,onCertificate)
+    ProbeCertificateControl(service, last, onCertificate)
+    if (last == null) return
     DetailGrid(buildList {
-        add(DetailValue(R.string.q_last_ms,ms(last?.latencyMs)))
+        add(DetailValue(R.string.q_last_ms,ms(last.latencyMs)))
         add(DetailValue(R.string.q_median,ms(stats.median)))
         add(DetailValue(R.string.q_p95,ms(stats.p95)))
         add(DetailValue(R.string.q_jitter,ms(stats.jitter)))
         add(DetailValue(R.string.q_success10,stats.success10?.let { stringResource(R.string.q_percent,it.roundToInt()) } ?: dash))
         add(DetailValue(R.string.q_success50,stats.success50?.let { stringResource(R.string.q_percent,it.roundToInt()) } ?: dash))
-        add(DetailValue(R.string.q_last_checked,last?.let { relative(now,it.time) } ?: dash))
+        add(DetailValue(R.string.q_last_checked,relative(now,last.time)))
         add(DetailValue(R.string.q_last_change,series?.takeIf { it.url==service.url }?.let { relative(now,it.changedAt) } ?: dash))
-        add(DetailValue(R.string.q_route,last?.let {
-            stringResource(R.string.q_desc,stringResource(if(it.route.vpn) R.string.q_via_vpn else R.string.q_direct),
-                stringResource(when(it.route.network) {
+        add(DetailValue(R.string.q_route,with(last.route) {
+            stringResource(R.string.q_desc,stringResource(if(vpn) R.string.q_via_vpn else R.string.q_direct),
+                stringResource(when(network) {
                     LinkNetwork.Wifi -> R.string.q_wifi; LinkNetwork.Cellular -> R.string.q_cellular
                     LinkNetwork.None -> R.string.offline; LinkNetwork.Other -> R.string.q_other
                 }))
-        } ?: dash))
-        add(DetailValue(R.string.q_ip,last?.ip ?: dash))
-        add(DetailValue(R.string.http_code,last?.httpCode?.toString() ?: dash))
-        val days = last?.certificateExpires?.let { Math.floorDiv(it-now,86_400_000L) }
+        }))
+        add(DetailValue(R.string.q_ip,last.ip ?: dash))
+        add(DetailValue(R.string.http_code,last.httpCode?.toString() ?: dash))
+        val days = last.certificateExpires?.let { Math.floorDiv(it-now,86_400_000L) }
         if (days!=null) add(DetailValue(R.string.q_cert,stringResource(R.string.q_days,days),days<14))
     })
-    if (samples.isNotEmpty()) {
-        Text(stringResource(R.string.latency_history),style=MaterialTheme.typography.labelMedium,color=theme.colors.textMuted)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.latency_history), style = MaterialTheme.typography.labelMedium,
+            color = theme.colors.textMuted)
         Sparkline(samples)
     }
-    HorizontalDivider()
 }

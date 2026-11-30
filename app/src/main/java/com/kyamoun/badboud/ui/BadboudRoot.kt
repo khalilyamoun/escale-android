@@ -36,6 +36,8 @@ import com.kyamoun.badboud.ui.service.*
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.Alignment
 import com.kyamoun.badboud.ui.settings.*
@@ -178,7 +180,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
         }
         true
     }.focusRequester(homeFocus).focusable(screen==Screen.Home),topBar = {
-        TopAppBar(title = { Text(when(screen) {
+        DashboardBar(title = when(screen) {
             Screen.Home -> stringResource(R.string.app_name)
             Screen.Setup -> stringResource(R.string.setup_step,setupStep + 1)
             Screen.Service -> stringResource(if (editingService) R.string.edit_service else R.string.add_service)
@@ -190,14 +192,19 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
             Screen.Launcher -> stringResource(R.string.launcher_options_title)
             Screen.Privacy -> stringResource(R.string.usage_privacy)
             Screen.Quality -> stringResource(R.string.q_title)
-        }) },navigationIcon = {
-            if (screen != Screen.Home && screen != Screen.Setup) IconButton(onClick = goBack) { LineIcon(LineGlyph.Back,description = stringResource(R.string.back)) }
-        },actions = {
+        }, onBack = goBack.takeIf { screen != Screen.Home && screen != Screen.Setup },
+            homeActionCount = if (screen == Screen.Home) (if (editOrder) 5 else 4) else 0) { compact ->
             if (screen == Screen.Home || (launcherMode && screen == Screen.Setup)) {
-                TextAction(onClick=onOpenDrawer) { Text(stringResource(R.string.home_apps)) }
+                if (compact) IconButton(onClick = onOpenDrawer) {
+                    LineIcon(LineGlyph.Apps, description = stringResource(R.string.home_apps))
+                } else TextAction(onClick = onOpenDrawer) { Text(stringResource(R.string.home_apps)) }
             }
             if (screen == Screen.Home) {
-                if (editOrder) TextAction(onClick={ editOrder=false }) { Text(stringResource(R.string.done)) }
+                if (editOrder) {
+                    if (compact) IconButton(onClick = { editOrder = false }) {
+                        LineIcon(LineGlyph.Check, description = stringResource(R.string.done))
+                    } else TextAction(onClick = { editOrder = false }) { Text(stringResource(R.string.done)) }
+                }
                 IconButton(onClick={ search=true }) { LineIcon(LineGlyph.Search,description=stringResource(R.string.search_services)) }
                 IconButton(onClick = ::addService) { LineIcon(LineGlyph.Add,description = stringResource(R.string.add_service)) }
                 Box {
@@ -213,22 +220,28 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                     }
                 }
             }
-        })
+        }
     },snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (screen == Screen.Health ||
-                (screen == Screen.Home && (config.checks.isNotEmpty() || config.services.any { it.url.isNotBlank() }))) {
-                LocalNetworkAccess { lanRevision++; refresh() }
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            // A permission explanation and a pending VPN open can appear together in a short window.
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().heightIn(max = maxHeight * .45f)
+                    .verticalScroll(rememberScrollState())) {
+                    if (screen == Screen.Health ||
+                        (screen == Screen.Home && (config.checks.isNotEmpty() || config.services.any { it.url.isNotBlank() }))) {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { LocalNetworkAccess { lanRevision++; refresh() } }
+                    }
+                    if (storageError != null) Surface(color = MaterialTheme.colorScheme.errorContainer) {
+                        Text(stringResource(R.string.storage_recovery),Modifier.fillMaxWidth().padding(12.dp),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    }
+                    if (opener.waiting) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Text(stringResource(R.string.vpn_open_wait),Modifier.weight(1f),style=MaterialTheme.typography.labelMedium)
+                        TextAction(onClick=opener.cancel) { Text(stringResource(R.string.cancel)) }
+                    }
+                    if (vpnActions.busy) LoadingLine()
+                }
             }
-            if (storageError != null) Surface(color = MaterialTheme.colorScheme.errorContainer) {
-                Text(stringResource(R.string.storage_recovery),Modifier.fillMaxWidth().padding(12.dp),
-                    style = MaterialTheme.typography.bodySmall)
-            }
-            if (opener.waiting) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text(stringResource(R.string.vpn_open_wait),Modifier.weight(1f),style=MaterialTheme.typography.labelMedium)
-                TextAction(onClick=opener.cancel) { Text(stringResource(R.string.cancel)) }
-            }
-            if (vpnActions.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Box(Modifier.weight(1f)) {
                 when(screen) {
                     Screen.Home -> {
@@ -290,10 +303,9 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                                 current.copy(groups=moveItem(current.groups,id,index,Group::id))
                             } }
                         }, onGroupUndo=::undoMove, extraSettings = {
-                            ActionRow(stringResource(R.string.launcher_options_title)) { screen=Screen.Launcher }
-                            ActionRow(stringResource(R.string.q_title)) { screen=Screen.Quality }
-                            ActionRow(stringResource(R.string.usage_privacy)) { screen=Screen.Privacy }
-                            HorizontalDivider()
+                            ActionRow(stringResource(R.string.launcher_options_title), stringResource(R.string.settings_launcher_help)) { screen=Screen.Launcher }
+                            ActionRow(stringResource(R.string.q_title), stringResource(R.string.settings_quality_help)) { screen=Screen.Quality }
+                            ActionRow(stringResource(R.string.usage_privacy), stringResource(R.string.settings_privacy_help)) { screen=Screen.Privacy }
                         })
                     Screen.Appearance -> ThemeEditorScreen(services,config.appearance,config.services) { change ->
                         update { it.copy(appearance=change(it.appearance)) }
@@ -366,7 +378,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
     }
     config.services.find { it.id==moving }?.let { service -> MoveServiceDialog(services,config,service,{ moving=null },::undoMove) }
     config.services.find { it.id==deleting }?.let { service ->
-        AlertDialog(onDismissRequest = { deleting = null },title = { Text(stringResource(R.string.delete_service,service.name)) },
+        FormDialog(onDismissRequest = { deleting = null },title = { Text(stringResource(R.string.delete_service,service.name)) },
             confirmButton = { TextAction(onClick = {
                 scope.launch {
                     var removed: DeletedService? = null

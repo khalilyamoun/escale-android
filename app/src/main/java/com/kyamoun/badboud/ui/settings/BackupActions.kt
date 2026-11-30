@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,11 +12,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.net.toUri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
+import com.kyamoun.badboud.ui.components.LoadingLine
 import com.kyamoun.badboud.domain.*
+import com.kyamoun.badboud.ui.components.DetailGrid
+import com.kyamoun.badboud.ui.components.FormDialog
+import com.kyamoun.badboud.ui.components.DetailValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,6 +96,12 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
         }
     }
 
+    if (previewUri != null && preview == null) {
+        FormDialog(onDismissRequest = { previewUri = null },
+            title = { Text(stringResource(R.string.settings_reading_backup)) },
+            text = { LoadingLine() },
+            confirmButton = { TextAction(onClick = { previewUri = null }) { Text(stringResource(R.string.cancel)) } })
+    }
     preview?.let { backup ->
         fun save(merge: Boolean) {
             scope.launch {
@@ -97,15 +109,19 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
                     .fold({ previewUri = null; report(imported) }, { report(importError) })
             }
         }
-        AlertDialog(onDismissRequest = { previewUri = null }, title = { Text(stringResource(R.string.restore_backup)) },
-            text = { Column {
-                Text(stringResource(R.string.import_inventory,backup.services.size,backup.checks.size,backup.appearance.customThemes.size))
-                Text(stringResource(R.string.import_scope))
+        FormDialog(onDismissRequest = { previewUri = null }, title = { Text(stringResource(R.string.restore_backup)) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                DetailGrid(listOf(
+                    DetailValue(R.string.services, backup.services.size.toString()),
+                    DetailValue(R.string.health_checks, backup.checks.size.toString()),
+                    DetailValue(R.string.settings_custom_themes, backup.appearance.customThemes.size.toString()),
+                ))
+                Text(stringResource(R.string.import_scope), style = MaterialTheme.typography.bodyMedium)
             } }, confirmButton = { TextAction(onClick = {
                 if (backup.security.enabled && !store.config.value.security.enabled) {
                     if (deviceSecure) authenticate { save(false) } else report(credentialNeeded)
                 } else save(false)
-            }) { Text(stringResource(R.string.replace_all)) } }, dismissButton = {
+            }) { Text(stringResource(R.string.replace_all), color = MaterialTheme.colorScheme.error) } }, dismissButton = {
                 TextAction(onClick = { save(true) }) { Text(stringResource(R.string.merge_backup)) }
             })
     }

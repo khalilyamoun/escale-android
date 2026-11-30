@@ -151,4 +151,10 @@
         <item quantity="one">%d service down</item>
         <item quantity="other">%d services down</item>
     </plurals>
+    <string name="edit_check">Edit check</string>
+    <string name="edit_schedule">Edit schedule</string>
+    <string name="no_schedules">No schedules</string>
+    <string name="schedule_time_hint">Use 24-hour time, for example 22:00</string>
+    <string name="custom_idle_range">Enter 1 to 10,080 minutes</string>
+    <string name="check_timeout_range">Enter 250 to 60,000 ms</string>
 </resources>

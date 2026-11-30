@@ -7,7 +7,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.R
@@ -25,16 +24,15 @@ fun SettingsScreen(config: Config, version: String, onAppearance: ((Appearance) 
                    extraSettings: @Composable () -> Unit) {
     FormColumn {
         Section(stringResource(R.string.appearance)) {
-            ActionRow(stringResource(R.string.theme), onAppearanceEditor)
+            ActionRow(stringResource(R.string.theme), stringResource(R.string.settings_theme_help), onAppearanceEditor)
             ToggleRow(stringResource(R.string.show_groups), config.appearance.showGroups,
                 { show -> onAppearance { it.copy(showGroups = show) } }, stringResource(R.string.help_show_groups))
         }
-        HorizontalDivider()
         Section(stringResource(R.string.groups)) {
             SettingDescription(stringResource(R.string.help_manage_groups))
+            if (config.groups.isEmpty()) EmptyState(stringResource(R.string.settings_no_groups))
             GroupManager(config.groups, onGroups, onGroupReorder, onGroupUndo)
         }
-        HorizontalDivider()
         Section(stringResource(R.string.security_section)) {
             ToggleRow(stringResource(R.string.app_lock_label), lockEnabled, onLockChange,
                 detail = stringResource(if (deviceSecure) R.string.help_lock else R.string.secure_screen_required), enabled = deviceSecure)
@@ -43,18 +41,13 @@ fun SettingsScreen(config: Config, version: String, onAppearance: ((Appearance) 
                 onLockDelayChange, detail = stringResource(R.string.help_lock_delay))
             LocalNetworkAccess()
         }
-        HorizontalDivider()
-        extraSettings()
+        Section(stringResource(R.string.settings_dashboard)) { extraSettings() }
         Section(stringResource(R.string.backup)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { ActionRow(stringResource(R.string.export_json), onExport) }
-                TextAction(onClick = onShare) { Text(stringResource(R.string.theme_share_config)) }
-            }
-            SettingDescription(stringResource(R.string.theme_history_local))
+            ActionRow(stringResource(R.string.export_json), stringResource(R.string.theme_history_local), onExport)
+            ActionRow(stringResource(R.string.theme_share_config), onShare)
             ActionRow(stringResource(R.string.import_json), stringResource(R.string.help_import_config), onImport)
             ActionRow(stringResource(R.string.import_flame), stringResource(R.string.help_import_flame), onFlame)
         }
-        HorizontalDivider()
         Section(stringResource(R.string.about)) {
             Text(stringResource(R.string.version, version), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -77,7 +70,7 @@ private fun GroupManager(groups: List<Group>, onChange: ((List<Group>) -> List<G
         Modifier.fillMaxWidth().heightIn(max = 360.dp), onMoved = { id, original -> onUndo { onReorder(id, original) } }) { group ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(group.name, Modifier.weight(1f).padding(vertical = 12.dp),
-                maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                style = MaterialTheme.typography.bodyMedium)
             TextAction(onClick = { onChange { current -> current.filterNot { it.id == group.id } } }) {
                 Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
             }
@@ -86,9 +79,10 @@ private fun GroupManager(groups: List<Group>, onChange: ((List<Group>) -> List<G
     ActionRow(stringResource(R.string.add_group)) { adding = true }
     if (adding || selected != null) {
         var name by rememberSaveable(selected?.id) { mutableStateOf(selected?.name.orEmpty()) }
-        AlertDialog(onDismissRequest = { adding = false; selectedId = null },
-            title = { Text(stringResource(R.string.group)) },
-            text = { OutlinedTextField(name,{ name = it },label = { Text(stringResource(R.string.name)) },singleLine = true) },
+        FormDialog(onDismissRequest = { adding = false; selectedId = null },
+            title = { Text(stringResource(if (selected == null) R.string.add_group else R.string.settings_rename_group)) },
+            text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.name)) },singleLine = true,
+                colors = fieldColors()) },
             confirmButton = { TextAction(enabled = name.isNotBlank(),onClick = {
                 val insert = selected == null
                 val group = Group(selected?.id ?: UUID.randomUUID().toString(),name.trim())

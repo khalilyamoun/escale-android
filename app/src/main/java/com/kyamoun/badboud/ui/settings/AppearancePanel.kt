@@ -9,8 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyamoun.badboud.data.ProbeSeries
 import com.kyamoun.badboud.ui.quality.QualityIndicator
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.AppServices
@@ -19,6 +19,7 @@ import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.ChoiceField
 import com.kyamoun.badboud.ui.components.ToggleRow
 import com.kyamoun.badboud.ui.home.ServiceEntry
+import com.kyamoun.badboud.ui.home.dashboardGridColumns
 import com.kyamoun.badboud.ui.theme.LocalTheme
 import com.kyamoun.badboud.ui.theme.ThemeContent
 
@@ -80,13 +81,8 @@ internal fun HomePreview(services: AppServices, theme: Theme, realServices: List
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = ui.colors.background,
             border = androidx.compose.foundation.BorderStroke(1.dp, ui.colors.outline)) {
             Column(Modifier.padding(if (ui.compact) 8.dp else 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.services), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
-                        color = ui.colors.text)
-                    Text("VPN", style = MaterialTheme.typography.bodySmall, color = ui.colors.textMuted)
-                    Switch(checked = true, onCheckedChange = null)
-                }
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                Text(stringResource(R.string.settings_home_preview), style = MaterialTheme.typography.titleSmall,
+                    color = ui.colors.text)
                 val appearance = Appearance(layoutOverride = theme.layout, columnsOverride = theme.columns,
                     iconStyleOverride = theme.iconStyle)
                 val history by services.probes.history.collectAsStateWithLifecycle()
@@ -100,18 +96,21 @@ internal fun HomePreview(services: AppServices, theme: Theme, realServices: List
                     QualityIndicator(service,config.connectionQuality,series,checks[service.checkId])
                 }
                 if (theme.layout == Layout.Grid) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(if (ui.compact) 8.dp else 12.dp)) {
-                        repeat(theme.columns) { index ->
-                            Box(Modifier.weight(1f)) {
-                                entries.getOrNull(index)?.let { service ->
-                                    ServiceEntry(services, service, appearance, up = null, editing = false, qualityIndicator = indicator, sample = samples)
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val columns = dashboardGridColumns(maxWidth, theme.columns, LocalDensity.current.fontScale)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            repeat(columns) { index ->
+                                Box(Modifier.weight(1f)) {
+                                    entries.getOrNull(index)?.let { service ->
+                                        ServiceEntry(services, service, appearance, editing = false, qualityIndicator = indicator, sample = samples)
+                                    }
                                 }
                             }
                         }
                     }
                 } else {
                     entries.take(2).forEach { service ->
-                        ServiceEntry(services, service, appearance, up = null, editing = false, qualityIndicator = indicator, sample = samples)
+                        ServiceEntry(services, service, appearance, editing = false, qualityIndicator = indicator, sample = samples)
                     }
                 }
             }

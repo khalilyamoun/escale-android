@@ -30,13 +30,18 @@ internal fun AppDetailsSheet(services: AppServices, app: DrawerApp, allowPin: Bo
                              onDismiss: ()->Unit, onInfo: ()->Unit, onUninstall: ()->Unit,
                              onAddService: ()->Unit, onPin: ()->Unit) {
     val config by services.configStore.config.collectAsStateWithLifecycle()
-    val details by produceState<InstalledAppDetails?>(null,app.id,app.iconRevision) { value=services.launcherApps.details(app) }
+    var details by remember(app.id, app.iconRevision) { mutableStateOf<InstalledAppDetails?>(null) }
+    var loading by remember(app.id, app.iconRevision) { mutableStateOf(true) }
+    LaunchedEffect(app.id, app.iconRevision) {
+        details = services.launcherApps.details(app)
+        loading = false
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val last by produceState<Long?>(null, app.id, allowPin, config.privacy.includeExternal, lifecycle) {
         value = null
         if (allowPin) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val external = config.privacy.includeExternal
-            if (external) services.usage.snapshot(true, services.launcherApps.apps.value)
+            if (external) services.usage.snapshot(true, services.launcherApps.inventory.value.apps)
             value = services.usage.counts(ItemKind.App, app.id, external).last
         }
     }
@@ -50,12 +55,13 @@ internal fun AppDetailsSheet(services: AppServices, app: DrawerApp, allowPin: Bo
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
                 AppImage(services,app)
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(app.label,style=MaterialTheme.typography.titleLarge)
-                    Text(app.pin.packageName,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    EndpointText(app.pin.packageName)
                 }
             }
-            DetailGrid(buildList {
+            if (loading) EmptyState(stringResource(R.string.drawer_loading_details))
+            else DetailGrid(buildList {
                 add(DetailValue(R.string.app_version,details?.version ?: missing))
                 add(DetailValue(R.string.app_apk_size,details?.apkBytes?.let { Formatter.formatFileSize(context,it) } ?: missing))
                 add(DetailValue(R.string.app_installed,date(details?.installed)))
@@ -66,8 +72,8 @@ internal fun AppDetailsSheet(services: AppServices, app: DrawerApp, allowPin: Bo
             Column {
                 if (allowPin) SheetAction(R.string.drawer_add_service, LineGlyph.Add, onClick = onAddService)
                 SheetAction(R.string.launcher_app_info,LineGlyph.Info,onClick=onInfo)
-                SheetAction(R.string.launcher_uninstall,LineGlyph.Delete,onClick=onUninstall)
                 if(allowPin) SheetAction(if(pinned) R.string.unpin_from_home else R.string.pin_dock,LineGlyph.Pin,onClick=onPin)
+                SheetAction(R.string.launcher_uninstall, LineGlyph.Delete, danger = true, onClick = onUninstall)
             }
         }
     }

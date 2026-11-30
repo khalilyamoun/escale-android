@@ -4,6 +4,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -20,7 +21,7 @@ import kotlinx.coroutines.withContext
 fun PrivacySettings(services: AppServices, prefs: UsagePreferences, onExternal: (Boolean)->Unit, report:(String)->Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var confirm by remember { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
     var granted by remember { mutableStateOf(false) }
     var resume by remember { mutableIntStateOf(0) }
     val failed = stringResource(R.string.usage_failed)
@@ -39,12 +40,13 @@ fun PrivacySettings(services: AppServices, prefs: UsagePreferences, onExternal: 
             if (it && !granted) requestAccess()
         }, detail = stringResource(R.string.help_usage_access))
         if (prefs.includeExternal && !granted) ActionRow(stringResource(R.string.usage_grant),::requestAccess)
-        ActionRow(stringResource(R.string.usage_clear), stringResource(R.string.help_clear_history)) { confirm = true }
+        ActionRow(stringResource(R.string.usage_clear), stringResource(R.string.help_clear_history),
+            danger = true) { confirm = true }
     }
-    if (confirm) AlertDialog(onDismissRequest={ confirm=false },title={ Text(stringResource(R.string.usage_clear_question)) },
+    if (confirm) FormDialog(onDismissRequest={ confirm=false },title={ Text(stringResource(R.string.usage_clear_question)) },
         confirmButton={ TextAction(onClick={
             confirm=false
             scope.launch { runCatching { services.usage.clear() }.onFailure { report(failed) } }
-        }) { Text(stringResource(R.string.usage_clear)) } },
+        }) { Text(stringResource(R.string.usage_clear), color = MaterialTheme.colorScheme.error) } },
         dismissButton={ TextAction(onClick={ confirm=false }) { Text(stringResource(R.string.cancel)) } })
 }

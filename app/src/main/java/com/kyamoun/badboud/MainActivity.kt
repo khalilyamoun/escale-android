@@ -12,20 +12,13 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.WindowCompat
@@ -47,6 +40,7 @@ import com.kyamoun.badboud.domain.launcherNavigation
 import com.kyamoun.badboud.domain.shouldAutoPromptNow
 import com.kyamoun.badboud.domain.sharedLink
 import com.kyamoun.badboud.ui.BadboudRoot
+import com.kyamoun.badboud.ui.EntryScreen
 import com.kyamoun.badboud.ui.LockScreen
 import com.kyamoun.badboud.ui.automation.ForegroundVpnRequests
 import com.kyamoun.badboud.ui.launcher.AppDrawer
@@ -105,13 +99,8 @@ open class MainActivity : FragmentActivity() {
                 BackHandler(enabled = homeHost && !drawerOpen) { /* Stay at public Home. */ }
                 // Show a safe first frame while the application reads the config and histories on IO.
                 BadboudTheme(remember { Appearance() }) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center) {
-                            Image(painterResource(R.drawable.ic_badboud), stringResource(R.string.app_name),
-                                Modifier.size(64.dp), colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary))
-                            if (homeHost) PublicLauncherActions(::openDrawer)
-                        }
+                    EntryScreen {
+                        if (homeHost) PublicLauncherActions(::openDrawer)
                     }
                 }
             } else {
@@ -138,16 +127,13 @@ open class MainActivity : FragmentActivity() {
                                 })
                             unavailable -> {
                                 BackHandler(enabled = homeHost) { /* Stay at public Home. */ }
-                                Surface(Modifier.fillMaxSize()) {
-                                    Column(Modifier.safeDrawingPadding().padding(24.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center) {
-                                        Text(stringResource(R.string.config_unavailable))
-                                        TextAction(onClick = { lifecycleScope.launch { ready.configStore.retryLoad() } }) {
-                                            Text(stringResource(R.string.retry))
-                                        }
-                                        if (homeHost) PublicLauncherActions(::openDrawer)
+                                EntryScreen(showMark = false) {
+                                    Text(stringResource(R.string.config_unavailable), style = MaterialTheme.typography.bodyLarge,
+                                        textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
+                                    TextAction(onClick = { lifecycleScope.launch { ready.configStore.retryLoad() } }) {
+                                        Text(stringResource(R.string.retry))
                                     }
+                                    if (homeHost) PublicLauncherActions(::openDrawer)
                                 }
                             }
                             locked -> {

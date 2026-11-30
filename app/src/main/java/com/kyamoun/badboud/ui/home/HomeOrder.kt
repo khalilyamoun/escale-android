@@ -1,17 +1,15 @@
 package com.kyamoun.badboud.ui.home
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.kyamoun.badboud.ui.theme.TextAction
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
+import com.kyamoun.badboud.ui.components.FormDialog
 import com.kyamoun.badboud.ui.components.MenuAction
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -76,8 +74,8 @@ fun MoveServiceDialog(
     val siblings = if (config.appearance.showGroups) config.services.filter { it.groupId == service.groupId }
         else config.services
     val index = siblings.indexOfFirst { it.id == service.id }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(service.name) }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+    FormDialog(onDismissRequest = onDismiss, title = { Text(service.name) }, text = {
+        Column {
             if (!destinations) {
                 MenuAction(stringResource(R.string.order_up), index > 0) {
                     moves.nudgeService(service.id, -1); onDismiss()
