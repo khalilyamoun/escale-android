@@ -44,7 +44,6 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
     var appUserSerial by rememberSaveable { mutableStateOf(original?.appUserSerial) }
     var iconUrl by rememberSaveable { mutableStateOf(original?.iconUrl.orEmpty()) }
     var picker by rememberSaveable { mutableStateOf(false) }
-    var linkAppPicker by rememberSaveable { mutableStateOf(false) }
     var touched by rememberSaveable { mutableStateOf(false) }
     var previewUrl by remember { mutableStateOf<String?>(null) }
     var permissionRevision by remember { mutableIntStateOf(0) }
@@ -149,14 +148,6 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                 checkId, { id -> config.checks.find { it.id == id }?.name ?: stringResource(R.string.none) },
                 { checkId = it }, detail = stringResource(R.string.help_linked_check))
         }
-        if (!isApp) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(appPackage.orEmpty(), { appPackage = it }, label = { Text(stringResource(R.string.android_package)) },
-                    supportingText = { SettingDescription(stringResource(R.string.help_service_package)) },
-                    singleLine = true, modifier = Modifier.weight(1f))
-                TextAction(onClick = { linkAppPicker = true }) { Text(stringResource(R.string.choose)) }
-            }
-        }
         if (!isApp) OutlinedTextField(iconUrl, { iconUrl = it }, label = { Text(stringResource(R.string.icon_url)) },
             supportingText = { SettingDescription(stringResource(R.string.help_service_icon)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true,
@@ -176,11 +167,10 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                     val group = if (groupId == newGroupId) config.groups.firstOrNull { it.name.equals(newGroup.trim(), true) }
                         ?: Group(newGroupId, newGroup.trim()) else null
                     onSave(Service(draftId, name.trim(), url.trim(), group?.id ?: groupId,
-                        iconUrl.trim().takeIf { !isApp && it.isNotEmpty() }, appPackage?.trim()?.ifBlank { null },
+                        iconUrl.trim().takeIf { !isApp && it.isNotEmpty() }, appPackage?.trim()?.ifBlank { null }?.takeIf { isApp },
                         checkId, needsVpn, probeEnabled, kind = kind, appUserSerial = appUserSerial,
                         notes = notes.trim(), probeCertificate = original?.probeCertificate?.takeIf { it.matches(url.trim()) }), group)
                 }) { Text(stringResource(R.string.save)) }
         }
     }
-    if (linkAppPicker) AppPickerDialog(false, { appPackage = it; linkAppPicker = false }, { linkAppPicker = false })
 }

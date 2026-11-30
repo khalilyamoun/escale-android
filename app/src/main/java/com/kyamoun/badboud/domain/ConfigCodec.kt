@@ -60,8 +60,13 @@ object ConfigCodec {
             1 -> migrateAppearance(document)
             else -> throw IllegalArgumentException("Unsupported configuration schema: $version")
         }
-        return validate(json.decodeFromJsonElement<Config>(current))
+        return validate(linksWithAppsBecomeApps(json.decodeFromJsonElement<Config>(current)))
     }
+
+    /** Older links could name an Android app to open instead of the URL; that is an App service now. */
+    private fun linksWithAppsBecomeApps(config: Config): Config = config.copy(services = config.services.map {
+        if (it.kind == ServiceKind.Link && !it.appPackage.isNullOrBlank()) it.copy(kind = ServiceKind.App) else it
+    })
 
     @Serializable
     private data class LegacyAppearance(

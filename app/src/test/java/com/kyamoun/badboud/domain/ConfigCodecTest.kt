@@ -12,7 +12,7 @@ class ConfigCodecTest {
         val config = Config(
             vpn = VpnConfig(true, VpnProviderId.WireGuard, "home"),
             groups = listOf(Group("media", "Media")),
-            services = listOf(Service("jellyfin", "Jellyfin", "https://media.example.test", "media", appPackage = "org.jellyfin.mobile", checkId = "server", needsVpn = false)),
+            services = listOf(Service("jellyfin", "Jellyfin", "https://media.example.test", "media", appPackage = "org.jellyfin.mobile", kind = ServiceKind.App, checkId = "server", needsVpn = false)),
             checks = listOf(HealthCheck("server", "Server", "http://10.0.0.1:3000/health", 2_500, "any")),
             appearance = Appearance(selectedThemeId = "sand", layoutOverride = Layout.Compact, columnsOverride = 5, showGroups = false),
             automation = Automation(

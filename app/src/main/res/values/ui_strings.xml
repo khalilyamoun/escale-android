@@ -8,7 +8,6 @@
     <string name="add_service">Add service</string>
     <string name="allow_exact_alarms">Allow precise timing</string>
     <string name="allow_notifications">Allow notifications</string>
-    <string name="android_package">Android app</string>
     <string name="any_status">Any HTTP response</string>
     <string name="appearance">Appearance</string>
     <string name="automation">Automation</string>
@@ -17,7 +16,6 @@
     <string name="banner_unresponsive">VPN on, server not responding</string>
     <string name="cancel">Cancel</string>
     <string name="cannot_open_app">Cannot open app</string>
-    <string name="choose">Choose</string>
     <string name="choose_app">Choose app</string>
     <string name="choose_vpn_app">Choose VPN app</string>
     <string name="close">Close</string>

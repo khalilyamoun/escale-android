@@ -10,14 +10,15 @@ class AppServiceTest {
     private val app = Service("app", "Photos", kind = ServiceKind.App, appPackage = "app.alextran.immich")
     private val link = Service("link", "Photo server", "https://photos.lan")
 
-    @Test fun legacyDocumentsPreserveLinkDefaultsAndPackageOverrides() {
+    @Test fun legacyLinksWithAPackageBecomeAppServices() {
         for (version in listOf(1, 2)) {
             val config = ConfigCodec.decode("""{"schemaVersion":$version,"services":[
                 {"id":"a","name":"Photos","url":"https://photos.lan","appPackage":"app.alextran.immich"},
                 {"id":"b","name":"Library","url":"https://books.lan"}
             ]}""")
             assertEquals(ConfigCodec.CURRENT_SCHEMA, config.schemaVersion)
-            assertEquals(listOf(ServiceKind.Link, ServiceKind.Link), config.services.map { it.kind })
+            assertEquals(listOf(ServiceKind.App, ServiceKind.Link), config.services.map { it.kind })
+            assertEquals("https://photos.lan", config.services[0].url)
             assertEquals(listOf(app.appPackage, null), config.services.map { it.appPackage })
             assertTrue(config.services.all { it.appUserSerial == null })
             assertEquals(config, ConfigCodec.decode(ConfigCodec.encode(config)))
@@ -32,7 +33,7 @@ class AppServiceTest {
         val nullEndpoint = json.replace("\"kind\":\"App\"", "\"kind\":\"App\",\"url\":null")
         assertEquals(app, ConfigCodec.decode(nullEndpoint).services.single())
         assertThrows(IllegalArgumentException::class.java) {
-            ConfigCodec.decode(nullEndpoint.replace("\"kind\":\"App\"", "\"kind\":\"Link\""))
+            ConfigCodec.decode("""{"schemaVersion":2,"services":[{"id":"x","name":"X","kind":"Link","url":null}]}""")
         }
         val work = app.copy(appUserSerial = 14L, url = link.url)
         val config = Config(services = listOf(work))

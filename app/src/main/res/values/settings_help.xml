@@ -43,6 +43,5 @@
     <string name="help_service_vpn">Marks this service as needing the VPN when you open it.</string>
     <string name="help_service_probe">Measures this URL for the quality indicator on Home.</string>
     <string name="help_linked_check">Shows the result of this health check in service details.</string>
-    <string name="help_service_package">Opens the installed Android app for this service.</string>
     <string name="help_service_icon">Overrides the site icon with an image from this URL.</string>
 </resources>

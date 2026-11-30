@@ -112,7 +112,7 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                 val commands = if (isApp) listOf(ServiceCommand.Open, ServiceCommand.AppInfo, ServiceCommand.Edit,
                     ServiceCommand.Move, ServiceCommand.Pin, ServiceCommand.Block, ServiceCommand.Delete)
                 else ServiceCommand.entries.filter {
-                    it != ServiceCommand.AppInfo && (it != ServiceCommand.App || !service.appPackage.isNullOrBlank())
+                    it != ServiceCommand.AppInfo && it != ServiceCommand.App
                 }
                 commands.forEach { cmd ->
                     val label = when {

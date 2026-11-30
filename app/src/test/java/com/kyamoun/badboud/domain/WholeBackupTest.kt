@@ -36,7 +36,7 @@ class WholeBackupTest {
     private val config = Config(
         vpn=VpnConfig(true,VpnProviderId.WireGuard,"wg0","net.example",connectBeforeOpen=true),
         groups=listOf(Group("g","Storage")), services=listOf(Service("s","Files","https://lab/files","g",
-            "https://lab/icon","net.files","c",false,false,
+            "https://lab/icon",null,"c",false,false,
             probeCertificate=ProbeCertificate("https://lab","AB".repeat(32)),notes="Rack 2")),checks=listOf(HealthCheck("c","NAS","https://lab",800,"any")),
         appearance=Appearance(theme.id,listOf(theme),false,Layout.Compact,5,IconStyle.MonogramOutline),
         automation=Automation(listOf(VpnSchedule("cron",VpnAction.Off,"04:22",setOf(DayOfWeek.SUNDAY),false)),

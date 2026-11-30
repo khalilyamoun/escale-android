@@ -13,8 +13,7 @@ import kotlinx.coroutines.withContext
 internal suspend fun resolveLink(context: Context, service: Service, target: ServiceTarget): Intent? =
     withContext(Dispatchers.IO) {
         runCatching {
-            if (target == ServiceTarget.Browser) browserIntent(context, service.url)
-            else service.appPackage?.let(context.packageManager::getLaunchIntentForPackage)
+            if (target == ServiceTarget.Browser) browserIntent(context, service.url) else null
         }.getOrNull()
     }
 
