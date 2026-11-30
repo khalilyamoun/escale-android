@@ -98,9 +98,12 @@ data class IdleOff(
 )
 
 @Serializable
-data class LeaveOff(val minutes: Int = 0, val mode: IdleMode = IdleMode.Hard) {
+data class LeaveOff(val seconds: Int? = null, val mode: IdleMode = IdleMode.Hard) {
+    /** Null is off; 0 turns the VPN off as soon as Badboud leaves the foreground. */
+    val enabled: Boolean get() = seconds != null
+
     companion object {
-        val minuteChoices = listOf(0, 1, 5, 10)
+        val choices = listOf(null, 0, 30, 60, 300, 600)
     }
 }
 

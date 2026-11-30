@@ -34,7 +34,7 @@ class ConfigCodecTest {
         assertEquals(2, migrated.appearance.columns)
         assertTrue(migrated.services.single().needsVpn)
         assertFalse(migrated.automation.idleOff.enabled)
-        assertEquals(LeaveOff(0, IdleMode.Hard), migrated.automation.afterLeave)
+        assertEquals(LeaveOff(null, IdleMode.Hard), migrated.automation.afterLeave)
         assertEquals(AppLock(), migrated.security)
         assertEquals(migrated, ConfigCodec.decode(ConfigCodec.encode(migrated)))
     }
@@ -42,16 +42,27 @@ class ConfigCodecTest {
     @Test fun olderSchemaTwoAutomationKeepsItsIdleSettingsAndDefaultsLeaveTimerToOff() {
         val config = ConfigCodec.decode("""{"schemaVersion":2,"automation":{"idleOff":{"enabled":true,"minutes":45,"mode":"Safe"}}}""")
         assertEquals(IdleOff(true, 45, IdleMode.Safe), config.automation.idleOff)
-        assertEquals(LeaveOff(0, IdleMode.Hard), config.automation.afterLeave)
+        assertEquals(LeaveOff(null, IdleMode.Hard), config.automation.afterLeave)
     }
 
-    @Test fun leaveTimerAcceptsOnlyItsFourDelaysOnImport() {
+    @Test fun leaveTimerAcceptsOnlyItsDelaysOnImportAndMigratesPreviewMinutes() {
         fun decode(minutes: Int) = ConfigCodec.decode(
             """{"schemaVersion":2,"automation":{"afterLeave":{"minutes":$minutes}}}"""
         ).automation.afterLeave
+        fun decodeSeconds(seconds: Int) = ConfigCodec.decode(
+            """{"schemaVersion":2,"automation":{"afterLeave":{"seconds":$seconds,"mode":"Safe"}}}"""
+        ).automation.afterLeave
 
-        for (minutes in listOf(0, 1, 5, 10)) assertEquals(LeaveOff(minutes, IdleMode.Hard), decode(minutes))
+        assertEquals(LeaveOff(null, IdleMode.Hard), decode(0))
+        for (minutes in listOf(1, 5, 10)) assertEquals(LeaveOff(minutes * 60, IdleMode.Hard), decode(minutes))
         for (minutes in listOf(-1, 2, 15)) expectInvalid { decode(minutes) }
+        for (seconds in listOf(0, 30, 60, 300, 600)) {
+            val leave = decodeSeconds(seconds)
+            assertEquals(LeaveOff(seconds, IdleMode.Safe), leave)
+            val config = Config(automation = Automation(afterLeave = leave))
+            assertEquals(config, ConfigCodec.decode(ConfigCodec.encode(config)))
+        }
+        for (seconds in listOf(-1, 1, 45, 900)) expectInvalid { decodeSeconds(seconds) }
     }
 
     @Test fun unknownFieldsAreIgnoredButUnknownSchemaIsRejected() {

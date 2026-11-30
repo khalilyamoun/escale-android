@@ -117,12 +117,17 @@ fun AutomationPanel(services: AppServices, automation: Automation, showScheduleE
             stringResource(R.string.device_traffic_detail))
     }
     val leave = automation.afterLeave
-    ChoiceField(stringResource(R.string.turn_off_after_leaving), LeaveOff.minuteChoices, leave.minutes,
-        { minutes -> if (minutes == 0) stringResource(R.string.off) else stringResource(R.string.timer_minutes, minutes) },
-        { minutes -> onChange { it.copy(afterLeave = it.afterLeave.copy(minutes = minutes)) } },
+    ChoiceField(stringResource(R.string.turn_off_after_leaving), LeaveOff.choices, leave.seconds,
+        { seconds -> when {
+            seconds == null -> stringResource(R.string.off)
+            seconds == 0 -> stringResource(R.string.leave_immediately)
+            seconds < 60 -> stringResource(R.string.timer_seconds, seconds)
+            else -> stringResource(R.string.timer_minutes, seconds / 60)
+        } },
+        { seconds -> onChange { it.copy(afterLeave = it.afterLeave.copy(seconds = seconds)) } },
         detail = stringResource(R.string.help_after_leaving),
         menuHelp = stringResource(R.string.help_after_leaving_apps))
-    if (leave.minutes > 0) {
+    if (leave.enabled) {
         ChoiceField(stringResource(R.string.leave_timer_mode), IdleMode.entries, leave.mode,
             { mode -> stringResource(if (mode == IdleMode.Hard) R.string.hard else R.string.safe) },
             { mode -> onChange { it.copy(afterLeave = it.afterLeave.copy(mode = mode)) } })
@@ -139,7 +144,7 @@ fun AutomationPanel(services: AppServices, automation: Automation, showScheduleE
         }
     }) { change -> onChange { it.copy(schedules = change(it.schedules)) } }
     val runtime by services.stateStore.state.collectAsStateWithLifecycle()
-    if (idle.enabled || leave.minutes > 0 || automation.schedules.any { it.enabled } || runtime.quickOffAt != null) {
+    if (idle.enabled || leave.enabled || automation.schedules.any { it.enabled } || runtime.quickOffAt != null) {
         AutomationPermissions(services)
     }
 }

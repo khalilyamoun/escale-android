@@ -236,7 +236,7 @@ class AutomationEngine(
         val config = configStore.config.value
         val state = stateStore.state.value
         val disabled = !config.vpn.required || config.vpn.provider == VpnProviderId.None
-        if (config.automation.afterLeave.minutes == 0 && state.leaveCycle != null) leave.clear()
+        if (!config.automation.afterLeave.enabled && state.leaveCycle != null) leave.clear()
         if (disabled || changedProvider || state.pendingChange?.vpn?.sameTunnelAs(config.vpn) == false ||
             state.verifiedVpn?.sameTunnelAs(config.vpn) == false) {
             commands.supersede()
@@ -339,7 +339,7 @@ class AutomationEngine(
                 else {
                     val until = now + 30 * 60_000L
                     stateStore.update { it.copy(lastActivity = now, pendingPrompt = false, lastPromptAt = null,
-                        keepUntil = until, leaveHoldUntil = until.takeIf { configStore.config.value.automation.afterLeave.minutes > 0 }) }
+                        keepUntil = until, leaveHoldUntil = until.takeIf { configStore.config.value.automation.afterLeave.enabled }) }
                     notifications.cancelPrompt()
                     stateStore.log("Notification", "Keep VPN", context.getString(R.string.idle_rearmed))
                 }

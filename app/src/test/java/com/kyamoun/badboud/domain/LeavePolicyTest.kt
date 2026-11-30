@@ -9,7 +9,7 @@ import org.junit.Test
 class LeavePolicyTest {
     private val minute = 60_000L
     private val leftAt = 12_345L
-    private val setting = LeaveOff(5)
+    private val setting = LeaveOff(300)
     private val due = LeaveInput(
         now = leftAt + 5 * minute, setting = setting, deadline = LeavePolicy.deadline(leftAt, setting),
         selectedVpnConnected = true, foreground = false, scheduledSession = false, quickTimer = false,
@@ -19,8 +19,13 @@ class LeavePolicyTest {
 
     @Test fun savedDeadlineSurvivesEarlyAndLateDelivery() {
         for (minutes in listOf(1, 5, 10)) {
-            assertEquals(leftAt + minutes * minute, LeavePolicy.deadline(leftAt, LeaveOff(minutes)))
+            assertEquals(leftAt + minutes * minute, LeavePolicy.deadline(leftAt, LeaveOff(minutes * 60)))
         }
+        assertEquals(leftAt, LeavePolicy.deadline(leftAt, LeaveOff(0)))
+        assertEquals(leftAt + 30_000L, LeavePolicy.deadline(leftAt, LeaveOff(30)))
+        val immediate = LeaveOff(0)
+        assertEquals(LeaveDecision.TurnOff, LeavePolicy.decide(due.copy(now = leftAt, setting = immediate,
+            deadline = LeavePolicy.deadline(leftAt, immediate))))
         assertNull(LeavePolicy.deadline(leftAt, LeaveOff()))
         assertEquals(LeaveDecision.Wait, LeavePolicy.decide(due.copy(now = due.now - 1)))
         assertEquals(LeaveDecision.TurnOff, LeavePolicy.decide(due))

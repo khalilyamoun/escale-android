@@ -30,7 +30,7 @@ enum class LeaveDecision { Clear, Wait, Prompt, TurnOff }
 
 object LeavePolicy {
     fun deadline(leftAt: Long, setting: LeaveOff): Long? =
-        if (setting.minutes > 0) leftAt + setting.minutes * 60_000L else null
+        setting.seconds?.let { leftAt + it * 1_000L }
 
     fun alarmAt(deadline: Long?, keepUntil: Long?): Long? =
         deadline?.let { maxOf(it, keepUntil ?: it) }
@@ -40,7 +40,7 @@ object LeavePolicy {
             return LeaveDecision.Wait
         }
         val due = alarmAt(input.deadline, input.keepUntil) ?: return LeaveDecision.Clear
-        if (input.setting.minutes == 0 || input.foreground || !input.selectedVpnConnected ||
+        if (!input.setting.enabled || input.foreground || !input.selectedVpnConnected ||
             input.scheduledSession || input.quickTimer) return LeaveDecision.Clear
         if (answer?.keepOn == true) return LeaveDecision.Clear
         if (input.now < due) return LeaveDecision.Wait

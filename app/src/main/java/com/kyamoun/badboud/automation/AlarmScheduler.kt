@@ -63,7 +63,7 @@ class AlarmScheduler(
             state.keepUntil ?: (maxOf(state.lastActivity, state.lastPromptAt ?: 0L) + idle.minutes * 60_000L)
         } else null
         set(ACTION_IDLE, "idle", idleDeadline)
-        val leaveDeadline = if (enabled && config.automation.afterLeave.minutes > 0 &&
+        val leaveDeadline = if (enabled && config.automation.afterLeave.enabled &&
             state.leaveCycle?.promptAt == null && state.pendingChange == null) {
             LeavePolicy.alarmAt(state.leaveCycle?.deadline, state.leaveProtectedUntil)
         } else null

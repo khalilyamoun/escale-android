@@ -60,7 +60,18 @@ object ConfigCodec {
             1 -> migrateAppearance(document)
             else -> throw IllegalArgumentException("Unsupported configuration schema: $version")
         }
-        return validate(linksWithAppsBecomeApps(json.decodeFromJsonElement<Config>(current)))
+        return validate(linksWithAppsBecomeApps(json.decodeFromJsonElement<Config>(leaveMinutesToSeconds(current))))
+    }
+
+    /** Preview builds stored the leave timer as {"minutes": 0|1|5|10}, where 0 meant off. */
+    private fun leaveMinutesToSeconds(document: JsonObject): JsonObject {
+        val automation = document["automation"] as? JsonObject ?: return document
+        val leave = automation["afterLeave"] as? JsonObject ?: return document
+        if ("minutes" !in leave || "seconds" in leave) return document
+        val minutes = (leave["minutes"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+            ?: throw IllegalArgumentException("Invalid leave timer delay")
+        val migrated = leave - "minutes" + if (minutes == 0) emptyMap() else mapOf("seconds" to JsonPrimitive(minutes * 60L))
+        return JsonObject(document + ("automation" to JsonObject(automation + ("afterLeave" to JsonObject(migrated)))))
     }
 
     /** Older links could name an Android app to open instead of the URL; that is an App service now. */
@@ -96,7 +107,7 @@ object ConfigCodec {
         config.appearance.validate()
         validateAdditionalSettings(config)
         require(config.automation.idleOff.minutes in 1..10_080) { "Idle minutes must be between 1 and 10080" }
-        require(config.automation.afterLeave.minutes in LeaveOff.minuteChoices) { "Invalid leave timer delay" }
+        require(config.automation.afterLeave.seconds in LeaveOff.choices) { "Invalid leave timer delay" }
         require(config.security.afterMinutes in setOf(0, 1, 5, 15)) { "Invalid app lock delay" }
         requireUnique(config.groups.map { it.id }, "group")
         requireUnique(config.services.map { it.id }, "service")

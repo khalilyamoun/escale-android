@@ -65,7 +65,7 @@ class BadboudApp : Application() {
         })
         scope.launch {
             services.await().configStore.config.map {
-                it.automation.afterLeave.minutes > 0 && it.vpn.required && it.vpn.provider != VpnProviderId.None
+                it.automation.afterLeave.enabled && it.vpn.required && it.vpn.provider != VpnProviderId.None
             }.distinctUntilChanged().collect { enabled -> serviceTabs.setEnabled(enabled) }
         }
     }

@@ -34,9 +34,9 @@ class NotificationHelper(private val context: Context) {
             .build())
     }
 
-    fun leavePrompt(minutes: Int, promptAt: Long): Boolean =
+    fun leavePrompt(reason: String, promptAt: Long): Boolean =
         post(LEAVE_PROMPT_ID, base(context.getString(R.string.leave_prompt_title))
-            .setContentText(context.getString(R.string.left_badboud_reason, minutes))
+            .setContentText(reason)
             .addAction(action(context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_LEAVE_DISCONNECT, promptAt = promptAt))
             .addAction(action(context.getString(R.string.keep_on_action), AlarmScheduler.ACTION_LEAVE_KEEP, promptAt = promptAt))
             .build())

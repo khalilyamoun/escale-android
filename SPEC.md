@@ -96,7 +96,7 @@ Automation {
   schedules: List<VpnSchedule>          // e.g. ON 22:00, OFF 14:00, days of week
   idleOff: IdleOff { enabled, minutes: 30|60|120|custom, mode: Hard|Safe,
                      countDeviceTraffic: Boolean = false }
-  afterLeave: LeaveOff { minutes: 0|1|5|10 = 0, mode: Hard|Safe = Hard }
+  afterLeave: LeaveOff { seconds: null|0|30|60|300|600 = null (off), mode: Hard|Safe = Hard }  // preview "minutes" migrates on import
   suggestVpn: Boolean = true
 }
 VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
@@ -282,7 +282,7 @@ changes.
     answered, ask again after another idle period (no stacking: replace the
     same notification id).
   - Skip it all while a scheduled session is active.
-- **Turn off after leaving Badboud** offers Off (default), 1 min, 5 min and 10 min.
+- **Turn off after leaving Badboud** offers Off (default), Immediately, 30 s, 1 min, 5 min and 10 min.
   Start the timer when the last activity stops, including screen-off, closing the app,
   swiping it away or opening another app from the dashboard or home launcher. Rotation
   and theme changes preserve the visit. Starting either dashboard cancels the timer,

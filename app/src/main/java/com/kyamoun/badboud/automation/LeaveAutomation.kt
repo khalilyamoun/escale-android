@@ -69,8 +69,12 @@ internal class LeaveAutomation(
             edge == visibility() && current.automation.afterLeave == setting && current.vpn.sameTunnelAs(config.vpn) &&
                 eligible(handle)
         }
-        val elapsedMinutes = setting.minutes + (now - cycle.deadline).coerceAtLeast(0) / 60_000L
-        val reason = context.getString(R.string.left_badboud_reason, elapsedMinutes)
+        val elapsed = (setting.seconds ?: 0) + (now - cycle.deadline).coerceAtLeast(0) / 1_000L
+        val reason = when {
+            elapsed < 5 -> context.getString(R.string.left_badboud_now)
+            elapsed < 60 -> context.getString(R.string.left_badboud_seconds, elapsed.toInt())
+            else -> context.getString(R.string.left_badboud_reason, (elapsed / 60).toInt())
+        }
         if (decision == LeaveDecision.TurnOff) {
             commands.start(false, reason, stillDue = stillDue)
         } else {
@@ -79,7 +83,7 @@ internal class LeaveAutomation(
                 clear()
                 return
             }
-            val posted = notifications.leavePrompt(elapsedMinutes.toInt(), now)
+            val posted = notifications.leavePrompt(reason, now)
             states.log(reason, context.getString(R.string.leave_ask_action), context.getString(
                 if (posted) R.string.idle_waiting_answer else R.string.idle_notification_unavailable))
         }
@@ -88,7 +92,7 @@ internal class LeaveAutomation(
     fun mayRetry(change: PendingChange): Boolean {
         val edge = visibility()
         if (edge?.visible == true || (edge != null && edge.at >= change.startedAt)) return false
-        return configs.config.value.automation.afterLeave.minutes > 0 &&
+        return configs.config.value.automation.afterLeave.enabled &&
             change.initialHandle?.let(::eligible) == true
     }
 

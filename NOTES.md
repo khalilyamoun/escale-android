@@ -26,7 +26,7 @@ remain for the maintainer.
 
 ### Leave timer device checks
 
-- Try 1, 5 and 10 minutes with Home, Back, a Recents swipe and screen-off. Return just
+- Try Immediately, 30 s, 1, 5 and 10 minutes with Home, Back, a Recents swipe and screen-off. Return just
   before expiry with app lock enabled. Rotate, change theme and switch system dark mode
   with one or both dashboard tasks visible.
 - Open a service in a reporting Custom Tab. Wait past the delay, cover the tab, return
