@@ -2,8 +2,12 @@ package com.kyamoun.escale
 
 import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
+import androidx.core.content.ContextCompat
 import com.kyamoun.escale.automation.AlarmScheduler
 import com.kyamoun.escale.automation.AutomationEngine
 import com.kyamoun.escale.automation.NotificationHelper
@@ -54,6 +58,12 @@ class EscaleApp : Application() {
     override fun onCreate() {
         super.onCreate()
         services = scope.async(Dispatchers.IO) { AppServices(this@EscaleApp) { visibility.current } }
+        // Locking the phone ends a visit to an app opened from Escale. Only a running process can hear it.
+        ContextCompat.registerReceiver(this, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                scope.launch { services.await().automation.onScreenOff() }
+            }
+        }, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) = activityVisibility(started = true)
             override fun onActivityStopped(activity: Activity) = activityVisibility(false, activity.isChangingConfigurations)

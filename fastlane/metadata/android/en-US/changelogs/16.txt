@@ -1,0 +1,1 @@
+An app opened from Escale keeps the VPN on while you use it. The timer for turning the VPN off after leaving starts when you lock the phone or come back to Escale, and a notification lets you turn the VPN off sooner.

@@ -44,6 +44,14 @@ class NotificationHelper(private val context: Context) {
             .addAction(action(setupId, context.getString(R.string.keep_on_action), AlarmScheduler.ACTION_LEAVE_KEEP, promptAt = promptAt))
             .build())
 
+    /** Shown while an app opened from Escale keeps the VPN on. */
+    fun appVisit(setupId: String, name: String): Boolean =
+        post(APP_VISIT_ID, base(context.getString(R.string.app_visit_title, name))
+            .setContentText(context.getString(R.string.app_visit_text))
+            .setSilent(true).setOngoing(true).setAutoCancel(false)
+            .addAction(action(setupId, context.getString(R.string.vpn_turn_off), AlarmScheduler.ACTION_APP_VISIT_OFF))
+            .build())
+
     fun turnedOff(setupId: String, setupName: String?, minutes: Int) {
         cancelPrompt()
         post(OFF_ID, base(context.getString(R.string.idle_off_title, minutes)).setSubText(setupName)
@@ -78,6 +86,7 @@ class NotificationHelper(private val context: Context) {
     fun cancelLeavePrompt() = manager.cancel(LEAVE_PROMPT_ID)
     fun cancelGuided() = manager.cancel(GUIDED_ID)
     fun cancelOff() = manager.cancel(OFF_ID)
+    fun cancelAppVisit() = manager.cancel(APP_VISIT_ID)
     fun cancelStatus() { manager.cancel(STATUS_ID); manager.cancel(GUIDED_ID) }
 
     private fun base(title: String): NotificationCompat.Builder =
@@ -120,5 +129,6 @@ class NotificationHelper(private val context: Context) {
         private const val GUIDED_ID = 102
         private const val OFF_ID = 103
         private const val LEAVE_PROMPT_ID = 104
+        private const val APP_VISIT_ID = 105
     }
 }

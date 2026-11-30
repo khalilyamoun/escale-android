@@ -65,3 +65,18 @@ object LeavePolicy {
         }
     }
 }
+
+/** An app opened from Escale is part of the visit until Escale is visible again or the screen turns off. */
+@Serializable
+data class AppVisit(val setupId: String, val name: String, val vpnHandle: Long)
+
+object AppVisitPolicy {
+    /** Only a VPN service on the owning setup's live tunnel needs protecting from the leave timer. */
+    fun start(setup: Setup, ownerSetupId: String?, service: Service, vpnHandle: Long?): AppVisit? =
+        if (service.kind == ServiceKind.App && service.needsVpn && vpnHandle != null && ownerSetupId == setup.id &&
+            setup.automation.afterLeave.enabled && setup.vpn.required && setup.vpn.provider != VpnProviderId.None)
+            AppVisit(setup.id, service.name, vpnHandle) else null
+
+    fun holds(visit: AppVisit?, setupId: String, vpnHandle: Long?): Boolean =
+        visit != null && visit.setupId == setupId && vpnHandle != null && visit.vpnHandle == vpnHandle
+}

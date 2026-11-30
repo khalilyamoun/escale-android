@@ -150,6 +150,7 @@ class AlarmScheduler(
         const val ACTION_LEAVE_DISCONNECT = "com.kyamoun.escale.LEAVE_DISCONNECT"
         const val ACTION_LEAVE_KEEP = "com.kyamoun.escale.LEAVE_KEEP"
         const val ACTION_QUICK = "com.kyamoun.escale.QUICK"
+        const val ACTION_APP_VISIT_OFF = "com.kyamoun.escale.APP_VISIT_OFF"
         const val EXTRA_SETUP_ID = "setup_id"
         const val EXTRA_MINUTES = "minutes"
         const val EXTRA_PROMPT = "prompt"

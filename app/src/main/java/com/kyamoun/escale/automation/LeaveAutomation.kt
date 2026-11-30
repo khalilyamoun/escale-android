@@ -6,6 +6,8 @@ import com.kyamoun.escale.data.ConfigStore
 import com.kyamoun.escale.data.PendingChange
 import com.kyamoun.escale.data.StateStore
 import com.kyamoun.escale.domain.allowsLeaveRetry
+import com.kyamoun.escale.domain.AppVisit
+import com.kyamoun.escale.domain.AppVisitPolicy
 import com.kyamoun.escale.domain.LeaveAnswer
 import com.kyamoun.escale.domain.LeaveCycle
 import com.kyamoun.escale.domain.LeaveDecision
@@ -53,12 +55,37 @@ internal class LeaveAutomation(
         lastEdge = edge
         if (!visible && !departing) return
         if (states.state.value.pendingChange?.fromLeave == true) commands.supersede()
-        val deadline = if (departing && setup.vpn.required && setup.vpn.provider != VpnProviderId.None)
+        // Coming back to Escale ends an app visit; leaving into an app opened from Escale continues it.
+        val held = departing && AppVisitPolicy.holds(states.state.value.appVisit, setup.id, selectedHandle())
+        val deadline = if (departing && !held && setup.vpn.required && setup.vpn.provider != VpnProviderId.None)
             LeavePolicy.deadline(at, setup.automation.afterLeave) else null
         val cycle = deadline?.let { LeaveCycle(it, monitor.currentVpnState().vpnHandle) }
-        states.update { it.copy(leaveCycle = cycle) }
+        states.update { it.copy(leaveCycle = cycle, appVisit = it.appVisit.takeIf { held }) }
         notifications.cancelLeavePrompt()
     }
+
+    /** Called before Escale launches the app, while Escale is still visible. */
+    suspend fun startAppVisit(visit: AppVisit) {
+        states.update { it.copy(appVisit = visit, leaveCycle = null) }
+        notifications.cancelLeavePrompt()
+        notifications.appVisit(visit.setupId, visit.name)
+    }
+
+    suspend fun endAppVisit() {
+        if (states.state.value.appVisit != null) states.update { it.copy(appVisit = null) }
+    }
+
+    /** Locking the phone ends the visit: the leave timer counts from now. */
+    suspend fun onScreenOff(now: Long) {
+        val visit = states.state.value.appVisit ?: return
+        val setup = owner()
+        val handle = selectedHandle()
+        val deadline = if (setup != null && !visible(setup.id) && AppVisitPolicy.holds(visit, setup.id, handle))
+            LeavePolicy.deadline(now, setup.automation.afterLeave) else null
+        states.update { it.copy(appVisit = null, leaveCycle = deadline?.let { at -> LeaveCycle(at, handle) } ?: it.leaveCycle) }
+    }
+
+    fun appVisitHolds(setupId: String): Boolean = AppVisitPolicy.holds(states.state.value.appVisit, setupId, selectedHandle())
 
     suspend fun clear() {
         states.update { it.copy(leaveCycle = null) }
@@ -121,7 +148,7 @@ internal class LeaveAutomation(
 
     private fun eligible(handle: Long): Boolean {
         val state = states.state.value
-        return !state.scheduledSession && state.quickOffAt == null &&
+        return !state.scheduledSession && state.quickOffAt == null && state.appVisit == null &&
             (state.leaveProtectedUntil ?: 0L) <= System.currentTimeMillis() && selectedHandle() == handle
     }
 

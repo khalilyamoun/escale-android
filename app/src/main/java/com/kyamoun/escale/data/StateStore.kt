@@ -3,6 +3,7 @@ package com.kyamoun.escale.data
 import android.content.Context
 import com.kyamoun.escale.domain.WidgetVpnNotice
 import com.kyamoun.escale.domain.HOME_SETUP_ID
+import com.kyamoun.escale.domain.AppVisit
 import com.kyamoun.escale.domain.LeaveCycle
 import com.kyamoun.escale.domain.Setup
 import com.kyamoun.escale.domain.UNKNOWN_VPN_HANDLE
@@ -84,6 +85,8 @@ data class RuntimeState(
     val leaveHoldUntil: Long? = null,
     val widgetVpnNotice: WidgetVpnNotice? = null,
     val lastWidgetTapAt: Long? = null,
+    /** An app service opened from Escale; departures do not start the leave timer while it holds. */
+    val appVisit: AppVisit? = null,
 ) {
     val leaveProtectedUntil: Long? get() = keepUntil ?: leaveHoldUntil
 

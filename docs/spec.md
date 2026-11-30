@@ -345,6 +345,12 @@ changes.
   30 s, 1 min, 5 min and 10 min. Switching setups, screen-off, leaving for a native app or
   closing Escale starts the countdown. Returning cancels it. Rotation and theme changes
   preserve the visit. A Custom Tab with visibility callbacks extends the visit until the tab hides.
+  An app service that needs the VPN, opened from Escale on the owning setup's live tunnel, also
+  extends the visit: Android does not report when the user leaves another app, so the visit lasts
+  until Escale is visible again or the screen turns off, and the countdown starts then. A silent
+  notification, **VPN stays on for <app>**, offers **Turn off**. Screen-off is heard only while the
+  process runs; after process death the notification remains the way out. Apps opened from the
+  dock or app drawer are not services and do not extend the visit.
   The departure and network handle survive process death. A reboot or replaced VPN ends the cycle.
 - **Ask before turning off** applies to both idle and leave. Off requests turn-off immediately at
   expiry, through the provider’s guided action when necessary. On waits for an affirmative

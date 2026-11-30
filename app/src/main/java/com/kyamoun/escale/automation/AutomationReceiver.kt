@@ -33,7 +33,8 @@ class AutomationReceiver : BroadcastReceiver() {
     }
     private fun actionLabel(intent: Intent): Int = when (intent.action) {
         AlarmScheduler.ACTION_CONNECT -> R.string.vpn_turn_on
-        AlarmScheduler.ACTION_DISCONNECT, AlarmScheduler.ACTION_LEAVE_DISCONNECT, AlarmScheduler.ACTION_QUICK_OFF ->
+        AlarmScheduler.ACTION_DISCONNECT, AlarmScheduler.ACTION_LEAVE_DISCONNECT, AlarmScheduler.ACTION_QUICK_OFF,
+        AlarmScheduler.ACTION_APP_VISIT_OFF ->
             R.string.vpn_turn_off
         AlarmScheduler.ACTION_KEEP -> R.string.idle_ask_again
         AlarmScheduler.ACTION_LEAVE_KEEP -> R.string.keep_on_action

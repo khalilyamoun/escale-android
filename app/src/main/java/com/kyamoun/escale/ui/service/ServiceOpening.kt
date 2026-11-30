@@ -104,6 +104,7 @@ internal fun serviceOpening(
             report(timedOut)
             return true
         }
+        if (service.kind == ServiceKind.App) services.automation.startAppVisit(service, setupId)
         val ok = when (service.kind) {
             ServiceKind.App -> (resolvedApp ?: app?.second)?.let(catalog::open) == true
             ServiceKind.Link -> openLink(context, service.url, request.target, linkIntent)
@@ -116,6 +117,7 @@ internal fun serviceOpening(
         } else {
             onOpenFailed(service.needsVpn)
             if (service.kind == ServiceKind.App) {
+                services.automation.endAppVisit()
                 val (status, _) = catalog.resolveService(service)
                 if (active(requestId)) handleUnavailable(service, status)
             } else report(if (request.target == ServiceTarget.AndroidApp) noApp else failed)

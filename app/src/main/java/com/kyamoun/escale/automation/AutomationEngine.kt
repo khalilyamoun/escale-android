@@ -24,6 +24,7 @@ import com.kyamoun.escale.data.AutomationStorageException
 import com.kyamoun.escale.data.ConfigStore
 import com.kyamoun.escale.data.PendingChange
 import com.kyamoun.escale.data.StateStore
+import com.kyamoun.escale.domain.AppVisitPolicy
 import com.kyamoun.escale.domain.HOME_SETUP_ID
 import com.kyamoun.escale.domain.IdleDecision
 import com.kyamoun.escale.domain.IdleInput
@@ -31,6 +32,7 @@ import com.kyamoun.escale.domain.IdlePolicy
 import com.kyamoun.escale.domain.LeaveAnswer
 import com.kyamoun.escale.domain.LeaveVisibility
 import com.kyamoun.escale.domain.orderedVpnAlarms
+import com.kyamoun.escale.domain.Service
 import com.kyamoun.escale.domain.Setup
 import com.kyamoun.escale.domain.SetupVpnAlarm
 import com.kyamoun.escale.domain.ScheduleMath
@@ -117,6 +119,7 @@ class AutomationEngine(
                     val config = configStore.config.value
                     leave.syncVisibility()
                     val state = stateStore.state.value
+                    if (state.appVisit == null) notifications.cancelAppVisit()
                     vpnWakeup.setEnabled(config.setups.any { it.vpn.required && it.vpn.provider != VpnProviderId.None &&
                         it.automation.idleOff.enabled } || state.leaveCycle != null || state.pendingChange?.timerMinutes != null)
                     scheduler.reschedule()
@@ -238,6 +241,7 @@ class AutomationEngine(
                 lastActivity = if (sameSession) state.lastActivity else now,
                 leaveCycle = cycle,
                 leaveHoldUntil = state.leaveHoldUntil.takeUnless { newHandle },
+                appVisit = state.appVisit.takeUnless { newHandle },
                 quickOffAt = state.quickOffAt.takeUnless { newHandle && state.verifiedHandle != handle &&
                     state.pendingChange?.on != true },
                 trafficBytes = if (state.trafficAt == 0L || !sameSession) totalTraffic() else state.trafficBytes,
@@ -255,7 +259,7 @@ class AutomationEngine(
             stateStore.update { state -> state.copy(vpnNetworkHandle = null, vpnSessionStart = null, turnedOnByUs = false,
                 scheduledSession = state.scheduledSession && state.pendingChange?.on == true,
                 verifiedVpn = null, verifiedHandle = null,
-                leaveCycle = null, leaveHoldUntil = null,
+                leaveCycle = null, leaveHoldUntil = null, appVisit = null,
                 quickOffAt = state.quickOffAt.takeIf { state.pendingChange?.on == true },
                 pendingPrompt = false, lastPromptAt = null, keepUntil = null) }
             notifications.cancelPrompt()
@@ -298,6 +302,21 @@ class AutomationEngine(
     }
 
     private fun mayRetryLeave(change: PendingChange): Boolean = leave.mayRetry(change)
+
+    /** Call before launching an app service, so leaving Escale for it keeps the VPN on. */
+    suspend fun startAppVisit(service: Service, setupId: String) {
+        serialized {
+            val setup = configStore.config.value.setups.find { it.id == setupId } ?: return@serialized
+            AppVisitPolicy.start(setup, stateStore.state.value.ownerSetupId, service,
+                commands.selectedHandle(monitor.currentVpnState()))?.let { leave.startAppVisit(it) }
+        }
+    }
+
+    suspend fun endAppVisit() { serialized { leave.endAppVisit() } }
+
+    suspend fun onScreenOff() {
+        if (stateStore.state.value.appVisit != null) serialized { leave.onScreenOff(System.currentTimeMillis()) }
+    }
 
     /** Verified by Escale, or an already-connected tunnel that can only belong to the active setup. */
     val verifiedConnection = combine(configStore.config, monitor.state, stateStore.state) { config, network, state ->
@@ -436,6 +455,12 @@ class AutomationEngine(
                         LeaveAnswer(intent.getLongExtra(AlarmScheduler.EXTRA_PROMPT, -1), intent.action == AlarmScheduler.ACTION_LEAVE_KEEP)
                     leave.handle(now, answer)
                 }
+            }
+            AlarmScheduler.ACTION_APP_VISIT_OFF -> {
+                val setup = owner() ?: return@serialized
+                if (setup.id != targetId || !leave.appVisitHolds(setup.id)) return@serialized
+                leave.endAppVisit()
+                commands.start(false, context.getString(R.string.setup_trigger_notification), setupId = targetId)
             }
             AlarmScheduler.ACTION_CONNECT -> commands.start(true, context.getString(R.string.setup_trigger_notification), setupId = targetId)
             AlarmScheduler.ACTION_DISCONNECT, AlarmScheduler.ACTION_KEEP -> {

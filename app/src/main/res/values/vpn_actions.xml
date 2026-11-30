@@ -10,4 +10,6 @@
     <string name="service_vpn_unconfigured">Applies when you choose a VPN app for this setup.</string>
     <string name="service_vpn_app">Try to turn on the VPN before launching this app.</string>
     <string name="service_vpn_web">Follows “%1$s” for this setup.</string>
+    <string name="app_visit_title">VPN stays on for %1$s</string>
+    <string name="app_visit_text">Until you lock the phone or come back to Escale.</string>
 </resources>
