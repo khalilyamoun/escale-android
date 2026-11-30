@@ -16,41 +16,43 @@ import kotlinx.coroutines.launch
 
 /** Retains one user command through rotation. Activity launchers and callbacks stay with the current UI. */
 internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : ViewModel() {
-    data class Command(val on: Boolean, val minutes: Int?, val trigger: String = "Manual")
+    data class Command(val on: Boolean, val minutes: Int?, val trigger: String = "", val setupId: String? = null)
 
     sealed interface Step {
         data object Idle : Step
         data object Working : Step
         data class TunnelPermission(val command: Command, val launched: Boolean) : Step
-        data class Finished(val result: VpnResult) : Step
+        data class Finished(val result: VpnResult, val setupId: String?) : Step
     }
 
     private var canNotify = false
     private var services: AppServices? = null
     var step by mutableStateOf<Step>(saved.get<Boolean>("vpnOn")?.let {
-        Step.TunnelPermission(Command(it, saved.get<Int>("vpnMinutes"), saved.get<String>("vpnTrigger") ?: "Manual"),
+        Step.TunnelPermission(Command(it, saved.get<Int>("vpnMinutes"), saved.get<String>("vpnTrigger").orEmpty(), saved.get<String>("vpnSetupId")),
             saved.get<Boolean>("tunnelAsked") == true)
     } ?: Step.Idle)
         private set
 
-    fun request(app: AppServices, command: Command) {
+    fun request(app: AppServices, input: Command) {
         if (step != Step.Idle) return
+        val command = input.copy(setupId = input.setupId ?: app.configStore.config.value.activeSetupId)
         services = app
         step = Step.Working
         viewModelScope.launch {
             try {
                 app.configStore.awaitWrites()
-                if (app.configStore.config.value.vpn.provider == VpnProviderId.WireGuard && needsTunnelPermission(app.context)) {
+                if (app.configStore.config.value.setups.find { it.id == command.setupId }?.vpn?.provider == VpnProviderId.WireGuard && needsTunnelPermission(app.context)) {
                     saved["vpnOn"] = command.on
                     saved["vpnMinutes"] = command.minutes
                     saved["vpnTrigger"] = command.trigger
+                    saved["vpnSetupId"] = command.setupId
                     saved["tunnelAsked"] = false
                     step = Step.TunnelPermission(command, false)
                 } else dispatch(app, command)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                finish(VpnResult.Failed(failure.message ?: app.context.getString(R.string.save_failed)))
+                finish(VpnResult.Failed(failure.message ?: app.context.getString(R.string.save_failed)), command.setupId)
             }
         }
     }
@@ -68,6 +70,7 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
         saved.remove<Boolean>("vpnOn")
         saved.remove<Int>("vpnMinutes")
         saved.remove<String>("vpnTrigger")
+        saved.remove<String>("vpnSetupId")
         saved.remove<Boolean>("tunnelAsked")
         services = app
         step = Step.Working
@@ -77,18 +80,20 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
 
     private suspend fun dispatch(app: AppServices, command: Command) {
         val result = try {
-            if (command.minutes == null) app.automation.setVpn(command.on, command.trigger, foreground = true)
-            else app.automation.quickTimer(command.minutes, foreground = true)
+            val id = command.setupId ?: app.configStore.config.value.activeSetupId
+            val trigger = command.trigger.ifEmpty { app.context.getString(R.string.setup_trigger_manual) }
+            if (command.minutes == null) app.automation.setVpn(command.on, trigger, foreground = true, setupId = id)
+            else app.automation.quickTimer(command.minutes, foreground = true, setupId = id)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             VpnResult.Failed(failure.message ?: app.context.getString(R.string.vpn_action_failed))
         }
-        finish(result)
+        finish(result, command.setupId)
     }
 
-    private fun finish(result: VpnResult) {
-        step = Step.Finished(result)
+    private fun finish(result: VpnResult, setupId: String?) {
+        step = Step.Finished(result, setupId)
         notifyIfAway()
     }
 

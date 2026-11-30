@@ -11,7 +11,7 @@
     <string name="help_manage_groups">Removing a group moves its services to Ungrouped.</string>
     <string name="help_lock">Protects your services, VPN controls and settings with your screen lock.</string>
     <string name="help_lock_delay">Time you can spend away before Badboud asks you to unlock.</string>
-    <string name="help_import_config">Preview a backup, then merge it or replace your settings and services.</string>
+    <string name="help_import_config">Preview setups and settings before importing.</string>
     <string name="help_import_flame">Choose bookmarks to bring over from your Flame dashboard.</string>
     <string name="help_lan_access">Lets Badboud reach services on your local network.</string>
     <string name="help_custom_theme">Creates an editable copy of this theme.</string>
@@ -27,7 +27,7 @@
     <string name="help_immersive">Hides both system bars. Swipe from an edge to see them.</string>
     <string name="help_wallpaper">Shows your phone wallpaper behind the dashboard.</string>
     <string name="help_usage_access">Uses Android usage access to include those opens in suggestions.</string>
-    <string name="help_clear_history">Erases recorded opens. Items you hid from suggestions stay hidden.</string>
+    <string name="help_clear_history">Erases recorded opens in every setup.</string>
     <string name="help_quality_probes">Checks each service once a minute while Home is visible.</string>
     <string name="help_quality_limits">Limits use the last ten probes. Loss is the share that failed.</string>
     <string name="help_quality_bad">Meeting either limit gives a Bad rating here.</string>

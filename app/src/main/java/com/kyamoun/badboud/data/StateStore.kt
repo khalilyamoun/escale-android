@@ -1,7 +1,9 @@
 package com.kyamoun.badboud.data
 
 import android.content.Context
+import com.kyamoun.badboud.domain.HOME_SETUP_ID
 import com.kyamoun.badboud.domain.LeaveCycle
+import com.kyamoun.badboud.domain.Setup
 import com.kyamoun.badboud.domain.UNKNOWN_VPN_HANDLE
 import com.kyamoun.badboud.domain.VpnConfig
 import com.kyamoun.badboud.domain.VpnProviderId
@@ -24,6 +26,7 @@ data class AutomationEvent(
     val action: String,
     val result: String,
     val latencyMs: Long = 0,
+    val setupName: String? = null,
 )
 
 /** A dispatched command, or its guided fallback awaiting a connection. */
@@ -40,12 +43,17 @@ data class PendingChange(
     val initialHandle: Long? = UNKNOWN_VPN_HANDLE,
     val guided: Boolean = false,
     val fromLeave: Boolean = false,
+    val setupId: String = HOME_SETUP_ID,
+    val foreground: Boolean = false,
+    val setupName: String? = null,
 ) {
     val guidedTimer: Boolean get() = guided && timerMinutes != null
 }
 
 @Serializable
 data class RuntimeState(
+    val ownerSetupId: String? = HOME_SETUP_ID,
+    val ownerVpn: VpnConfig? = null,
     val lastActivity: Long = System.currentTimeMillis(),
     val vpnNetworkHandle: Long? = null,
     val vpnSessionStart: Long? = null,
@@ -72,6 +80,14 @@ data class RuntimeState(
     val leaveHoldUntil: Long? = null,
 ) {
     val leaveProtectedUntil: Long? get() = keepUntil ?: leaveHoldUntil
+
+    /** Replacing or adopting a live network retires every deadline belonging to the old session. */
+    fun forVpnSession(owner: Setup?, handle: Long?, now: Long, bytes: Long): RuntimeState = RuntimeState(
+        ownerSetupId = owner?.id, ownerVpn = owner?.vpn, vpnNetworkHandle = handle,
+        vpnSessionStart = now.takeIf { handle != null }, lastActivity = now,
+        trafficAt = now, trafficBytes = bytes, clockOffset = clockOffset, bootCount = bootCount,
+        logs = logs, setupComplete = setupComplete,
+    )
 
     fun verified(vpn: VpnConfig, handle: Long?, ownerUid: Int?): Boolean =
         vpn.required && handle != null && verifiedHandle == handle && verifiedVpn?.sameTunnelAs(vpn) == true &&
@@ -106,10 +122,10 @@ class StateStore(context: Context) {
         }
     }
 
-    suspend fun log(trigger: String, action: String, result: String, latencyMs: Long = 0) {
+    suspend fun log(trigger: String, action: String, result: String, latencyMs: Long = 0, setupName: String? = null) {
         update { previous ->
             previous.copy(logs = (listOf(AutomationEvent(
-                System.currentTimeMillis(), trigger, action, result, latencyMs,
+                System.currentTimeMillis(), trigger, action, result, latencyMs, setupName,
             )) + previous.logs).take(50))
         }
     }

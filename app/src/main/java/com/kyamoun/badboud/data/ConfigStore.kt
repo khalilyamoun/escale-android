@@ -39,15 +39,17 @@ class ConfigStore internal constructor(private val file: File) {
             val text = try {
                 Files.readAllBytes(file.toPath()).toString(Charsets.UTF_8)
             } catch (_: NoSuchFileException) {
-                return Config()
+                return Config.newInstall().also(::writeDocument)
             }
-            try {
-                ConfigCodec.decode(text)
+            val decoded = try {
+                ConfigCodec.decodeWithMigration(text)
             } catch (invalid: IllegalArgumentException) {
                 archiveInvalidFile()
                 _error.value = invalid.message ?: "Invalid configuration"
-                Config()
+                return Config.newInstall()
             }
+            if (decoded.migrated) writeDocument(decoded.config)
+            decoded.config
         } catch (failure: IOException) {
             _error.value = failure.message
             null
@@ -87,6 +89,15 @@ class ConfigStore internal constructor(private val file: File) {
         }
     }
 
+    /** A delayed action from either dashboard must still belong to the displayed setup. */
+    suspend fun updateActive(setupId: String, transform: (Config) -> Config) = update { current ->
+        if (current.activeSetupId == setupId) transform(current) else current
+    }
+
+    suspend fun reorderActive(setupId: String, transform: (Config) -> Config) = reorder { current ->
+        if (current.activeSetupId == setupId) transform(current) else current
+    }
+
     suspend fun replace(config: Config) = update { config }
 
     /** The UI previews slot changes locally and submits one atomic write on release. */
@@ -120,6 +131,13 @@ class ConfigStore internal constructor(private val file: File) {
     }
 
     private fun persist(config: Config) {
+        writeDocument(config)
+        pendingOrder = false
+        _config.value = config
+        _error.value = null
+    }
+
+    private fun writeDocument(config: Config) {
         // encode validates the same model and references as import.
         val encoded = ConfigCodec.encode(config)
         val temporary = File(file.parentFile, "config.json.tmp")
@@ -128,10 +146,7 @@ class ConfigStore internal constructor(private val file: File) {
                 stream.write(encoded.toByteArray(Charsets.UTF_8))
                 stream.fd.sync()
             }
-            check(temporary.renameTo(file)) { "Could not replace config.json" }
-            pendingOrder = false
-            _config.value = config
-            _error.value = null
+            if (!temporary.renameTo(file)) throw IOException("Could not replace config.json")
         } finally {
             temporary.delete()
         }

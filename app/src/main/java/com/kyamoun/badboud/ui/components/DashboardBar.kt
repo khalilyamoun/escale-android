@@ -15,6 +15,7 @@ import com.kyamoun.badboud.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DashboardBar(title: String, onBack: (() -> Unit)?, homeActionCount: Int,
+                          titleContent: (@Composable () -> Unit)? = null,
                           actions: @Composable RowScope.(compact: Boolean) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
@@ -22,7 +23,7 @@ internal fun DashboardBar(title: String, onBack: (() -> Unit)?, homeActionCount:
             val scale = LocalDensity.current.fontScale
             val compact = maxWidth < 420.dp * scale
             val separateActions = homeActionCount > 0 && maxWidth < 48.dp * homeActionCount + 100.dp * scale
-            val heading: @Composable () -> Unit = {
+            val heading: @Composable () -> Unit = titleContent ?: {
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             }
             if (separateActions) {

@@ -8,9 +8,9 @@ class WholeBackupTest {
     @Test fun mergingAnOlderScheduleKeepsLocalEditsAndOrder() {
         val off = VpnSchedule("off", VpnAction.Off, "08:00", enabled = false)
         val on = VpnSchedule("on")
-        val local = Config(automation = Automation(listOf(off, on)))
+        val local = Config().editSetup { it.copy(automation = Automation(listOf(off, on))) }
         val new = VpnSchedule("extra", VpnAction.On, "16:00")
-        val incoming = Config(automation = Automation(listOf(on.copy(id = "duplicate"), off.copy(enabled = true), new)))
+        val incoming = Config().editSetup { it.copy(automation = Automation(listOf(on.copy(id = "duplicate"), off.copy(enabled = true), new))) }
         val merged = mergeBackup(local, incoming)
         assertEquals(listOf(off, on, new), merged.automation.schedules)
         assertEquals(merged, mergeBackup(merged, incoming))
@@ -19,8 +19,13 @@ class WholeBackupTest {
     @Test fun distinctFragmentsKeepTheirOwnDockPinsWhenServiceIdsCollide() {
         val status = Service("page", "Status", "https://proxy/ui#status")
         val backups = status.copy(name = "Backups", url = "https://proxy/ui#backups")
-        val local = Config(services = listOf(status), dockOrder = listOf("Service:page"))
-        val incoming = local.copy(services = listOf(backups))
+        val local = Config().editSetup { setup ->
+            setup.copy(
+                services = listOf(status),
+                dockOrder = listOf("Service:page"),
+            )
+        }
+        val incoming = local.editSetup { it.copy(services = listOf(backups)) }
         val merged = mergeBackup(local, incoming)
         assertEquals(listOf(status.url, backups.url), merged.services.map { it.url })
         assertEquals(merged.services.map { "Service:${it.id}" }, merged.dockKeys())
@@ -34,15 +39,26 @@ class WholeBackupTest {
         suggestions=SuggestionLayout(SuggestionPosition.AboveDock,6,false))
     private val pin = PinnedApp("a.b","a.b.Main",12)
     private val config = Config(
-        vpn=VpnConfig(true,VpnProviderId.WireGuard,"wg0","net.example",connectBeforeOpen=true),
-        groups=listOf(Group("g","Storage")), services=listOf(Service("s","Files","https://lab/files","g",
-            "https://lab/icon",null,"c",false,false,
-            probeCertificate=ProbeCertificate("https://lab","AB".repeat(32)),notes="Rack 2")),checks=listOf(HealthCheck("c","NAS","https://lab",800,"any")),
-        appearance=Appearance(theme.id,listOf(theme),false,Layout.Compact,5,IconStyle.MonogramOutline),
-        automation=Automation(listOf(VpnSchedule("cron",VpnAction.Off,"04:22",setOf(DayOfWeek.SUNDAY),false)),
-            IdleOff(true,43,IdleMode.Hard,true),false,afterLeave=LeaveOff(300, IdleMode.Safe)), security=AppLock(true,15),
-        launcher=LauncherOptions(true,true,true),pinnedApps=listOf(pin),dockOrder=listOf("Service:s","App:${pin.id}"),privacy=UsagePreferences(true,setOf("Service:s","App:${pin.id}")),
-        connectionQuality=QualitySettings(false,100,200,350,900,2,11,25,45))
+        appearance = Appearance(theme.id, listOf(theme), false, Layout.Compact, 5, IconStyle.MonogramOutline),
+        security = AppLock(true, 15),
+        launcher = LauncherOptions(true, true, true),
+        pinnedApps = listOf(pin),
+        privacy = UsagePreferences(true, setOf("App:${pin.id}")),
+    ).editSetup { setup ->
+        setup.copy(
+            vpn=VpnConfig(true,VpnProviderId.WireGuard,"wg0","net.example",connectBeforeOpen=true),
+            groups=listOf(Group("g","Storage")),
+            services=listOf(Service("s","Files","https://lab/files","g",
+                "https://lab/icon",null,"c",false,false,
+                probeCertificate=ProbeCertificate("https://lab","AB".repeat(32)),notes="Rack 2")),
+            checks=listOf(HealthCheck("c","NAS","https://lab",800,"any")),
+            automation=Automation(listOf(VpnSchedule("cron",VpnAction.Off,"04:22",setOf(DayOfWeek.SUNDAY),false)),
+                IdleOff(true,43,IdleMode.Hard,true),false,afterLeave=LeaveOff(300, IdleMode.Safe)),
+            dockOrder=listOf("Service:s","App:${pin.id}"),
+            blockedServices=setOf("s"),
+            connectionQuality=QualitySettings(false,100,200,350,900,2,11,25,45),
+        )
+    }
 
     @Test fun completePortableConfigurationRoundTripsThroughStream() {
         val json = ConfigCodec.encode(config)
@@ -54,14 +70,19 @@ class WholeBackupTest {
 
     @Test fun mergeRemapsReferencesAndKeepsLocalPreferences() {
         val localTheme = theme.copy(id="other",name="lab")
-        val local = Config(groups=listOf(Group("g","Other")), services=listOf(Service("s","Other","https://different")),
-            checks=listOf(HealthCheck("c","Other","https://different")),appearance=Appearance(customThemes=listOf(localTheme)))
+        val local = Config(appearance=Appearance(customThemes=listOf(localTheme))).editSetup { setup ->
+            setup.copy(
+                groups=listOf(Group("g","Other")),
+                services=listOf(Service("s","Other","https://different")),
+                checks=listOf(HealthCheck("c","Other","https://different")),
+            )
+        }
         val merged = mergeBackup(local,config)
         val added = merged.services.last()
         assertEquals("g-2",added.groupId)
         assertEquals("c-2",added.checkId)
         assertEquals("s-2",added.id)
-        assertTrue("Service:s-2" in merged.privacy.blocked)
+        assertTrue("Service:s-2" in merged.blockedSuggestions)
         assertEquals("Lab (2)",merged.appearance.customThemes.last().name)
         assertEquals(local.security,merged.security)
         assertEquals(local.automation.afterLeave, merged.automation.afterLeave)
@@ -71,10 +92,13 @@ class WholeBackupTest {
     }
 
     @Test fun mergeCoalescesCanonicalServiceUrlsAndPinIds() {
-        val local=config.copy(services=listOf(config.services.single().copy(id="another",url="https://LAB:443/files/")))
+        val local = config.editSetup {
+            it.copy(services = listOf(it.services.single().copy(id = "another", url = "https://LAB:443/files/")),
+                dockOrder = emptyList(), blockedServices = emptySet())
+        }
         val merged=mergeBackup(local,config)
         assertEquals(1,merged.services.size)
         assertEquals(listOf(pin),merged.pinnedApps)
-        assertTrue("Service:another" in merged.privacy.blocked)
+        assertTrue("Service:another" in merged.blockedSuggestions)
     }
 }

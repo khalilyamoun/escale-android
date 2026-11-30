@@ -135,16 +135,17 @@ fun AutomationPanel(services: AppServices, automation: Automation, showScheduleE
     ToggleRow(stringResource(R.string.suggest_vpn),automation.suggestVpn,{ suggest -> onChange { it.copy(suggestVpn = suggest) } },
         detail = stringResource(R.string.help_suggest_vpn))
     Spacer(Modifier.height(12.dp))
+    val setupId = services.configStore.config.value.activeSetupId
     ScheduleList(automation.schedules, showScheduleExample, { id, index ->
         services.scope.launch {
-            services.configStore.reorder { current ->
-                current.copy(automation = current.automation.copy(
-                    schedules = moveItem(current.automation.schedules, id, index, VpnSchedule::id)))
+            services.configStore.reorderActive(setupId) { current ->
+                current.editSetup(setupId) { setup -> setup.copy(automation = setup.automation.copy(
+                    schedules = moveItem(setup.automation.schedules, id, index, VpnSchedule::id))) }
             }
         }
     }) { change -> onChange { it.copy(schedules = change(it.schedules)) } }
     val runtime by services.stateStore.state.collectAsStateWithLifecycle()
-    if (idle.enabled || leave.enabled || automation.schedules.any { it.enabled } || runtime.quickOffAt != null) {
+    if (idle.enabled || leave.enabled || automation.schedules.any { it.enabled } || (runtime.ownerSetupId == setupId && runtime.quickOffAt != null)) {
         AutomationPermissions(services)
     }
 }
@@ -199,6 +200,12 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
     FormColumn {
         Section(stringResource(R.string.vpn)) {
             ProviderPanel(services,config.vpn,onVpnConfig)
+            if (config.vpn.required && config.vpn.provider != VpnProviderId.None && config.setups.any {
+                it.id != config.activeSetupId && it.vpn.required && it.vpn.provider == config.vpn.provider
+            }) {
+                SettingDescription(stringResource(if (config.vpn.provider == VpnProviderId.Tailscale)
+                    R.string.shared_tailscale_provider else R.string.shared_vpn_provider))
+            }
             if (config.vpn.required && config.vpn.provider != VpnProviderId.None) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onConnect, enabled = !busy, shape = MaterialTheme.shapes.small) {
                     Text(stringResource(R.string.connect))
@@ -211,7 +218,7 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
         if (config.vpn.required && config.vpn.provider != VpnProviderId.None) {
             Section(stringResource(R.string.quick_timer)) {
                 SettingDescription(stringResource(R.string.help_quick_timer))
-                runtime.quickOffAt?.let { deadline ->
+                runtime.quickOffAt?.takeIf { runtime.ownerSetupId == config.activeSetupId }?.let { deadline ->
                     Text(stringResource(R.string.until_time, DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(deadline))),
                         style = MaterialTheme.typography.bodySmall)
                 }
@@ -235,7 +242,8 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.event_action,event.trigger,event.action), Modifier.weight(1f),
+                        val action = stringResource(R.string.event_action,event.trigger,event.action)
+                        Text(event.setupName?.let { stringResource(R.string.event_action, it, action) } ?: action, Modifier.weight(1f),
                             style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(R.string.latency_ms,event.latencyMs),style = MaterialTheme.typography.bodySmall)
                     }

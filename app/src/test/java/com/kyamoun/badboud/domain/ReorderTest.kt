@@ -15,7 +15,12 @@ class ReorderTest {
 
     private val groups = listOf(Group("a", "A"), Group("b", "B"), Group("c", "C"))
     private fun service(id: String, group: String?) = Service(id, id, "https://example.test/$id", groupId = group)
-    private val config = Config(groups = groups, services = listOf(service("1", "a"), service("2", "b"), service("3", "a")))
+    private val config = Config().editSetup { setup ->
+        setup.copy(
+            groups = groups,
+            services = listOf(service("1", "a"), service("2", "b"), service("3", "a")),
+        )
+    }
 
     @Test fun indexesClampAndStableIdsMoveOnce() {
         val end = moveItem(groups, "a", Int.MAX_VALUE, Group::id)
@@ -49,7 +54,7 @@ class ReorderTest {
         val changed = moveHomeSlot(moved, "service:1", "group:c")
         assertEquals("c", changed.services.find { it.id == "1" }?.groupId)
         val undo = ServicePosition.capture(config, "1")!!
-        val edited = changed.copy(services = changed.services.map { if (it.id == "3") it.copy(name = "Edited") else it })
+        val edited = changed.editSetup { it.copy(services = changed.services.map { if (it.id == "3") it.copy(name = "Edited") else it }) }
         val restored = undo.restore(edited)
         assertEquals(config.services.map(Service::id), restored.services.map(Service::id))
         assertEquals("a", restored.services.first().groupId)

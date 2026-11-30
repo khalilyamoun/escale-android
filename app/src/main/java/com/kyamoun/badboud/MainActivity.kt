@@ -30,6 +30,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kyamoun.badboud.automation.AlarmScheduler
 import com.kyamoun.badboud.automation.VpnTileService
 import com.kyamoun.badboud.domain.Appearance
 import com.kyamoun.badboud.domain.ConfigCodec
@@ -57,6 +58,7 @@ open class MainActivity : FragmentActivity() {
     private var deviceSecure by mutableStateOf(false)
     private var sharedUrl by mutableStateOf<String?>(null)
     private var openAutomation by mutableStateOf(false)
+    private var pendingTileSetupId by mutableStateOf<String?>(null)
     private var pendingTileConnect by mutableStateOf<Boolean?>(null)
     private var drawerOpen by mutableStateOf(false)
     private var homeGeneration by mutableIntStateOf(0)
@@ -89,6 +91,7 @@ open class MainActivity : FragmentActivity() {
         authenticator = LocalAuthenticator(this, session) { setLockEnabled(true) }
         consumeIntent(intent)
         if (savedInstanceState != null) {
+            pendingTileSetupId = savedInstanceState.getString(AlarmScheduler.EXTRA_SETUP_ID)
             pendingTileConnect = if (savedInstanceState.containsKey(VpnTileService.TILE_CONNECT))
                 savedInstanceState.getBoolean(VpnTileService.TILE_CONNECT) else null
         }
@@ -149,27 +152,31 @@ open class MainActivity : FragmentActivity() {
                                 AutomaticUnlock()
                             }
                             else -> screens.SaveableStateProvider("dashboard") {
+                                var setupStep by rememberSaveable { mutableIntStateOf(0) }
                                 DispatchPendingTile(ready)
-                                BadboudRoot(
-                                    services = ready, sharedUrl = sharedUrl, initialVpnScreen = openAutomation,
-                                    deviceSecure = deviceSecure, launcherMode = homeHost,
-                                    onOpenDrawer = ::openDrawer,
-                                    drawerDraft = drawerDraft, onDrawerDraftConsumed = { drawerDraft = null },
-                                    requestAuthentication = { action -> authenticator.authenticate(LockSession.Purpose.Restore, action) },
-                                    onLockChange = { enabled ->
-                                        if (enabled) authenticator.authenticate(LockSession.Purpose.Enable) else setLockEnabled(false)
-                                    },
-                                    onShareConsumed = {
-                                        sharedUrl = null
-                                        intent.removeExtra(Intent.EXTRA_TEXT)
-                                        if (intent.action == Intent.ACTION_SEND) intent.action = Intent.ACTION_MAIN
-                                    },
-                                    onAutomationConsumed = {
-                                        openAutomation = false
-                                        intent.removeExtra("open_automation")
-                                        if (intent.action == QS_PREFERENCES) intent.action = Intent.ACTION_MAIN
-                                    },
-                                )
+                                key(config.activeSetupId) {
+                                    BadboudRoot(
+                                        services = ready, config = config, setupStep = setupStep, onSetupStep = { setupStep = it },
+                                        sharedUrl = sharedUrl, initialVpnScreen = openAutomation,
+                                        deviceSecure = deviceSecure, launcherMode = homeHost,
+                                        onOpenDrawer = ::openDrawer,
+                                        drawerDraft = drawerDraft, onDrawerDraftConsumed = { drawerDraft = null },
+                                        requestAuthentication = { action -> authenticator.authenticate(LockSession.Purpose.Restore, action) },
+                                        onLockChange = { enabled ->
+                                            if (enabled) authenticator.authenticate(LockSession.Purpose.Enable) else setLockEnabled(false)
+                                        },
+                                        onShareConsumed = {
+                                            sharedUrl = null
+                                            intent.removeExtra(Intent.EXTRA_TEXT)
+                                            if (intent.action == Intent.ACTION_SEND) intent.action = Intent.ACTION_MAIN
+                                        },
+                                        onAutomationConsumed = {
+                                            openAutomation = false
+                                            intent.removeExtra("open_automation")
+                                            if (intent.action == QS_PREFERENCES) intent.action = Intent.ACTION_MAIN
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -197,9 +204,14 @@ open class MainActivity : FragmentActivity() {
             val config = ready.configStore.config.value
             if (!fragmentsResumed || !interactive || ProcessAuthentication.needsUnlock(config.security) ||
                 ready.configStore.recoveryRequired.value || requests.step != ForegroundVpnRequests.Step.Idle) return@LaunchedEffect
+            val setupId = pendingTileSetupId ?: config.activeSetupId
+            pendingTileSetupId = null
             pendingTileConnect = null
+            intent.removeExtra(AlarmScheduler.EXTRA_SETUP_ID)
             intent.removeExtra(VpnTileService.TILE_CONNECT)
-            requests.request(ready, ForegroundVpnRequests.Command(connect, if (connect) 30 else null, "Quick Settings"))
+            if (config.setups.any { it.id == setupId }) {
+                requests.request(ready, ForegroundVpnRequests.Command(connect, if (connect) 30 else null, getString(R.string.setup_trigger_tile), setupId))
+            }
         }
     }
 
@@ -316,6 +328,7 @@ open class MainActivity : FragmentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(AlarmScheduler.EXTRA_SETUP_ID, pendingTileSetupId)
         pendingTileConnect?.let { outState.putBoolean(VpnTileService.TILE_CONNECT, it) }
         outState.putBoolean(PROTECTED_AREA, protectedAreaRequested)
         outState.putBoolean(DRAWER_OPEN, drawerOpen)
@@ -340,6 +353,7 @@ open class MainActivity : FragmentActivity() {
     private fun consumeIntent(intent: Intent?) {
         // DashboardActivity is exported. Only the private alias accepts a tile command.
         if (intent?.component?.className == "${packageName}.TileDashboard" && intent.hasExtra(VpnTileService.TILE_CONNECT)) {
+            pendingTileSetupId = intent.getStringExtra(AlarmScheduler.EXTRA_SETUP_ID)
             pendingTileConnect = intent.getBooleanExtra(VpnTileService.TILE_CONNECT, false)
         }
         openAutomation = intent?.getBooleanExtra("open_automation", false) == true || intent?.action == QS_PREFERENCES

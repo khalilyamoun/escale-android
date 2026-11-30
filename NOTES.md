@@ -1,5 +1,51 @@
 # Implementation notes
 
+## Multiple setups
+
+A setup groups a directory and its VPN for one machine or purpose. Home’s title switches setups,
+even on a new install with only Home. Appearance stays device-wide. The setup name is always visible
+and does not depend on color. App pins, privacy controls, launcher settings and app lock are shared.
+Each setup keeps its dock order, service exclusions, opens, suggestions and probe measurements.
+Hiding a launcher app from suggestions applies across setups. Clear usage history clears all setups.
+
+On upgrade, schemas 1 and 2 are rewritten atomically as Home with their original settings and IDs. Legacy private histories and
+schedule calendars use the same Home ID. Each fresh install gives its first setup a unique ID.
+Copies and Add as new setup remap item references and start with empty histories. Merge matches
+ID first, then name. Replace all retains its app-lock authentication check. The import reader
+still caps input at 1 MiB. External app activity starts a new collection interval when switching
+setups. Usage, measurements and VPN sessions stay local.
+
+Every setup’s schedule stays armed. A connection or pending request belonging to another setup
+takes precedence over a new Connect. Disconnect or finish the owner’s request before requesting
+a handover. A background action also skips an unidentified VPN. Only the owning setup can end
+a matching session. Two Tailscale setups use the same Tailscale app and tailnet selection.
+
+The pinned Kotlin 2.4.21 compiler checked the changed application sources in bounded batches
+against the cached release classpath and SDK 37.2. AAPT2 compiled and linked the resources.
+All 151 JVM tests passed across 29 test classes. Gradle packaging, R8, release lint and Android
+runtime verification remain for the maintainer.
+
+### Setup device checks
+
+- Upgrade a configured v2 install with a mixed dock, app lock, work-profile service, scheduled VPN
+  and recorded opens. Check Home’s IDs, order and history, then export and inspect schema 3.
+- Name the first setup, skip the optional onboarding steps and reopen Home. Add a second machine,
+  duplicate it, rename it, reorder it and confirm a named deletion. Try the one- and ten-setup limits.
+  Check the switcher on a small screen, with large text and with TalkBack.
+- Switch during a slow probe, Home search, a service edit in the other dashboard task and a pending
+  VPN-before-open. Use two setups with the same imported service ID. Check search, probe results,
+  usage counts and suggestions. Share a URL into the other setup with a group and linked check.
+- Run Tailscale alongside a setup for a named WireGuard tunnel, then try two setups using Tailscale.
+  Start the owner’s quick or leave timer, select the other setup and let its OFF schedule fire.
+  Check the owning session, log names and notification actions. Repeat with simultaneous ON schedules,
+  an external VPN, reconnect, process death, reboot, Doze and inexact-alarm delivery.
+- Try the Quick Settings tile before and after switching. Lock the dashboard, trigger the tile,
+  rotate, then unlock. Verify its original setup receives exactly one command. Check API 26 and
+  an API 34+ device for tile text, permissions and launches.
+- Preview and restore a combined export. Try Replace all with biometric cancellation, Merge twice
+  with colliding item IDs and a different setup order, and Add as new from a v2 file. Check that
+  themes and launcher pins are shared while histories, thresholds and service pin positions stay separate.
+
 ## Turn off after leaving Badboud
 
 The setting defaults to Off and Hard. Schema 2 backups include the delay and mode.

@@ -14,7 +14,7 @@ class DockTest {
         val old = ConfigCodec.decode("""{"schemaVersion":2,"pinnedApps":[
             {"packageName":"lab.example","className":"lab.example.Main","profileSerial":0}]}""")
         assertEquals(listOf(app(personal)), old.dockKeys())
-        val mixed = old.copy(services = listOf(service)).setServicePinned(service.id, true).setAppPinned(work, true)
+        val mixed = old.editSetup { it.copy(services = listOf(service)) }.setServicePinned(service.id, true).setAppPinned(work, true)
         assertEquals(listOf(app(personal), link, app(work)), mixed.dockKeys())
         assertEquals(mixed, ConfigCodec.decode(ConfigCodec.encode(mixed)))
         assertEquals(mixed, mixed.setAppPinned(work, true).setServicePinned(service.id, true))
@@ -24,11 +24,11 @@ class DockTest {
     }
 
     @Test fun mergedDockFollowsDeduplicatedUrlsAndRenamedIds() {
-        val local = Config(services = listOf(service.copy(id = "existing"), service.copy(url = "https://other")))
+        val local = Config().editSetup { it.copy(services = listOf(service.copy(id = "existing"), service.copy(url = "https://other"))) }
             .setAppPinned(personal, true)
         val twin = service.copy(id = "twin")
         val added = service.copy(url = "https://another")
-        val incoming = Config(services = listOf(twin, added)).setServicePinned("twin", true)
+        val incoming = Config().editSetup { it.copy(services = listOf(twin, added)) }.setServicePinned("twin", true)
             .setAppPinned(work, true).setServicePinned("1", true)
         val merged = mergeBackup(local, incoming)
         assertEquals(listOf(app(personal), "Service:existing", app(work), "Service:1-2"), merged.dockKeys())
@@ -38,19 +38,29 @@ class DockTest {
 
     @Test fun undoRestoresTheLinkAndDockPositionAcrossOtherEdits() {
         val linked = service.copy(groupId = "storage", checkId = "ping")
-        val config = Config(groups = listOf(Group("storage", "Storage")), services = listOf(linked),
-            checks = listOf(HealthCheck("ping", "Test", service.url)),
-            privacy = UsagePreferences(blocked = setOf(link))).setAppPinned(personal, true)
+        val config = Config().editSetup { setup ->
+            setup.copy(
+                groups = listOf(Group("storage", "Storage")),
+                services = listOf(linked),
+                checks = listOf(HealthCheck("ping", "Test", service.url)),
+                blockedServices = setOf(service.id),
+            )
+        }.setAppPinned(personal, true)
             .setServicePinned(service.id, true).setAppPinned(work, true)
         val undo = DeletedService.capture(config, service.id)!!
         val deleted = config.removeService(service.id)
         assertEquals(listOf(app(personal), app(work)), deleted.dockKeys())
-        assertFalse(link in deleted.privacy.blocked)
-        val restored = undo.restore(deleted.copy(groups = emptyList(), checks = emptyList()))
+        assertFalse(link in deleted.blockedSuggestions)
+        val restored = undo.restore(deleted.editSetup { setup ->
+            setup.copy(
+                groups = emptyList(),
+                checks = emptyList(),
+            )
+        })
         assertNull(restored.services.single().groupId)
         assertNull(restored.services.single().checkId)
         assertEquals(config.dockKeys(), restored.dockKeys())
-        assertTrue(link in restored.privacy.blocked)
+        assertTrue(link in restored.blockedSuggestions)
         assertSame(restored, undo.restore(restored))
         assertEquals(restored, ConfigCodec.decode(ConfigCodec.encode(restored)))
     }

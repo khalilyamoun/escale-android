@@ -25,19 +25,38 @@ internal class LeaveAutomation(
     private val notifications: NotificationHelper,
     private val visibility: () -> LeaveVisibility.Change?,
 ) {
-    private var applied: LeaveVisibility.Change? = null
+    private fun owner() = configs.config.value.setups.find { it.id == states.state.value.ownerSetupId }
 
-    suspend fun visibilityChanged(change: LeaveVisibility.Change) {
-        if (change != visibility()) return
-        val config = configs.config.value
-        val deadline = if (!change.visible && config.vpn.required && config.vpn.provider != VpnProviderId.None)
-            LeavePolicy.deadline(change.at, config.automation.afterLeave) else null
-        val cycle = deadline?.let { LeaveCycle(it, monitor.currentVpnState().vpnHandle) }
-        // An alternate provider action from the old departure must not outlive a return or a new departure.
+    private var applied: Boolean? = null
+    private var visitedSetup: String? = null
+    private var lastEdge: LeaveVisibility.Change? = null
+
+    private fun visible(id: String) = configs.config.value.activeSetupId == id && visibility()?.visible == true
+
+    suspend fun syncVisibility() {
+        val edge = visibility() ?: return // A cold alarm retains the persisted departure.
+        val setup = owner()
+        if (setup == null) {
+            applied = null
+            visitedSetup = null
+            return
+        }
+        val visible = visible(setup.id)
+        if (visitedSetup == setup.id && applied == visible) return
+        val sameOwner = visitedSetup == setup.id
+        val departing = !visible && ((sameOwner && applied == true) ||
+            (!sameOwner && !edge.visible && configs.config.value.activeSetupId == setup.id))
+        val at = if (lastEdge == edge) System.currentTimeMillis() else edge.at
+        visitedSetup = setup.id
+        applied = visible
+        lastEdge = edge
+        if (!visible && !departing) return
         if (states.state.value.pendingChange?.fromLeave == true) commands.supersede()
+        val deadline = if (departing && setup.vpn.required && setup.vpn.provider != VpnProviderId.None)
+            LeavePolicy.deadline(at, setup.automation.afterLeave) else null
+        val cycle = deadline?.let { LeaveCycle(it, monitor.currentVpnState().vpnHandle) }
         states.update { it.copy(leaveCycle = cycle) }
         notifications.cancelLeavePrompt()
-        applied = change
     }
 
     suspend fun clear() {
@@ -48,14 +67,12 @@ internal class LeaveAutomation(
     suspend fun handle(now: Long, answer: LeaveAnswer? = null) {
         val state = states.state.value
         val cycle = state.leaveCycle ?: return
-        val edge = visibility()
-        // A rapid return and second departure can overtake delivery of the old alarm.
-        if (edge != applied || state.pendingChange != null) return
-        val config = configs.config.value
+        if (state.pendingChange != null) return
+        val config = owner() ?: return
         val setting = config.automation.afterLeave
         val handle = cycle.vpnHandle
         val connected = handle != null && selectedHandle() == handle
-        val input = LeaveInput(now, setting, cycle.deadline, connected, edge?.visible == true,
+        val input = LeaveInput(now, setting, cycle.deadline, connected, visible(config.id),
             state.scheduledSession, state.quickOffAt != null, state.leaveProtectedUntil, cycle.promptAt)
         val decision = LeavePolicy.decide(input, answer)
         if (decision == LeaveDecision.Clear) {
@@ -65,34 +82,33 @@ internal class LeaveAutomation(
         if (decision == LeaveDecision.Wait || handle == null) return
 
         val stillDue = {
-            val current = configs.config.value
-            edge == visibility() && current.automation.afterLeave == setting && current.vpn.sameTunnelAs(config.vpn) &&
+            val current = owner()
+            current?.id == config.id && !visible(config.id) && current.automation.afterLeave == setting && current.vpn.sameTunnelAs(config.vpn) &&
                 eligible(handle)
         }
         val elapsed = (setting.seconds ?: 0) + (now - cycle.deadline).coerceAtLeast(0) / 1_000L
         val reason = when {
-            elapsed < 5 -> context.getString(R.string.left_badboud_now)
-            elapsed < 60 -> context.getString(R.string.left_badboud_seconds, elapsed.toInt())
-            else -> context.getString(R.string.left_badboud_reason, (elapsed / 60).toInt())
+            elapsed < 5 -> context.getString(R.string.left_setup_now, config.name)
+            elapsed < 60 -> context.getString(R.string.left_setup_seconds, config.name, elapsed.toInt())
+            else -> context.getString(R.string.left_setup_reason, config.name, (elapsed / 60).toInt())
         }
         if (decision == LeaveDecision.TurnOff) {
-            commands.start(false, reason, stillDue = stillDue)
+            commands.start(false, reason, setupId = config.id, stillDue = stillDue)
         } else {
             states.update { it.copy(leaveCycle = cycle.copy(promptAt = now)) }
             if (!stillDue()) {
                 clear()
                 return
             }
-            val posted = notifications.leavePrompt(reason, now)
+            val posted = notifications.leavePrompt(config.id, reason, now)
             states.log(reason, context.getString(R.string.leave_ask_action), context.getString(
-                if (posted) R.string.idle_waiting_answer else R.string.idle_notification_unavailable))
+                if (posted) R.string.idle_waiting_answer else R.string.idle_notification_unavailable), setupName = config.name)
         }
     }
 
     fun mayRetry(change: PendingChange): Boolean {
-        val edge = visibility()
-        if (edge?.visible == true || (edge != null && edge.at >= change.startedAt)) return false
-        return configs.config.value.automation.afterLeave.enabled &&
+        if (visible(change.setupId)) return false
+        return owner()?.automation?.afterLeave?.enabled == true &&
             change.initialHandle?.let(::eligible) == true
     }
 

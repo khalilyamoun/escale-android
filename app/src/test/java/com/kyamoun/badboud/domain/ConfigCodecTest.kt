@@ -10,17 +10,20 @@ import org.junit.Test
 class ConfigCodecTest {
     @Test fun documentRoundTripsEveryPersistedOption() {
         val config = Config(
-            vpn = VpnConfig(true, VpnProviderId.WireGuard, "home"),
-            groups = listOf(Group("media", "Media")),
-            services = listOf(Service("jellyfin", "Jellyfin", "https://media.example.test", "media", appPackage = "org.jellyfin.mobile", kind = ServiceKind.App, checkId = "server", needsVpn = false)),
-            checks = listOf(HealthCheck("server", "Server", "http://10.0.0.1:3000/health", 2_500, "any")),
             appearance = Appearance(selectedThemeId = "sand", layoutOverride = Layout.Compact, columnsOverride = 5, showGroups = false),
-            automation = Automation(
-                listOf(VpnSchedule("night", VpnAction.On, "22:30", setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))),
-                IdleOff(true, 42, IdleMode.Hard, true), false,
-            ),
             security = AppLock(enabled = true, afterMinutes = 5),
-        )
+        ).editSetup { setup ->
+            setup.copy(
+                vpn = VpnConfig(true, VpnProviderId.WireGuard, "home"),
+                groups = listOf(Group("media", "Media")),
+                services = listOf(Service("jellyfin", "Jellyfin", "https://media.example.test", "media", appPackage = "org.jellyfin.mobile", kind = ServiceKind.App, checkId = "server", needsVpn = false)),
+                checks = listOf(HealthCheck("server", "Server", "http://10.0.0.1:3000/health", 2_500, "any")),
+                automation = Automation(
+                    listOf(VpnSchedule("night", VpnAction.On, "22:30", setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))),
+                    IdleOff(true, 42, IdleMode.Hard, true), false,
+                ),
+            )
+        }
         assertEquals(config, ConfigCodec.decode(ConfigCodec.encode(config)))
         assertEquals(config, ConfigCodec.encode(config).byteInputStream().use { ConfigCodec.decode(it) })
         assertTrue(ConfigCodec.encode(config).contains("MONDAY"))
@@ -28,7 +31,7 @@ class ConfigCodecTest {
 
     @Test fun schemaOneMissingOptionalFieldsMigratesUsingDefaults() {
         val migrated = ConfigCodec.decode("""{"schemaVersion":1,"services":[{"id":"a","name":"Server","url":"https://example.test"}],"appearance":{"theme":"Paper","layout":"List","columns":2,"showGroups":true,"iconStyle":"Favicon"}}""")
-        assertEquals(2, migrated.schemaVersion)
+        assertEquals(3, migrated.schemaVersion)
         assertEquals("paper", migrated.appearance.selectedThemeId)
         assertEquals(Layout.List, migrated.appearance.layout)
         assertEquals(2, migrated.appearance.columns)
@@ -59,7 +62,7 @@ class ConfigCodecTest {
         for (seconds in listOf(0, 30, 60, 300, 600)) {
             val leave = decodeSeconds(seconds)
             assertEquals(LeaveOff(seconds, IdleMode.Safe), leave)
-            val config = Config(automation = Automation(afterLeave = leave))
+            val config = Config().editSetup { it.copy(automation = Automation(afterLeave = leave)) }
             assertEquals(config, ConfigCodec.decode(ConfigCodec.encode(config)))
         }
         for (seconds in listOf(-1, 1, 45, 900)) expectInvalid { decodeSeconds(seconds) }
@@ -67,21 +70,21 @@ class ConfigCodecTest {
 
     @Test fun unknownFieldsAreIgnoredButUnknownSchemaIsRejected() {
         assertEquals(Config(), ConfigCodec.decode("""{"schemaVersion":1,"futureFeature":true}"""))
-        expectInvalid { ConfigCodec.decode("""{"schemaVersion":3}""") }
+        expectInvalid { ConfigCodec.decode("""{"schemaVersion":4}""") }
         expectInvalid { ConfigCodec.decode("""{"success":true,"data":[]}""") }
     }
 
     @Test fun badUrlsDuplicateIdsDanglingReferencesAndElevenChecksAreRejected() {
-        expectInvalid { ConfigCodec.encode(Config(services = listOf(Service("a", "A", "javascript:alert(1)")))) }
-        expectInvalid { ConfigCodec.encode(Config(groups = listOf(Group("a", "A"), Group("a", "B")))) }
-        expectInvalid { ConfigCodec.encode(Config(services = listOf(Service("a", "A", "https://a.test", checkId = "missing")))) }
-        expectInvalid { ConfigCodec.encode(Config(checks = (1..11).map { HealthCheck("$it", "Check $it", "https://a.test") })) }
+        expectInvalid { ConfigCodec.encode(Config().editSetup { it.copy(services = listOf(Service("a", "A", "javascript:alert(1)"))) }) }
+        expectInvalid { ConfigCodec.encode(Config().editSetup { it.copy(groups = listOf(Group("a", "A"), Group("a", "B"))) }) }
+        expectInvalid { ConfigCodec.encode(Config().editSetup { it.copy(services = listOf(Service("a", "A", "https://a.test", checkId = "missing"))) }) }
+        expectInvalid { ConfigCodec.encode(Config().editSetup { it.copy(checks = (1..11).map { HealthCheck("$it", "Check $it", "https://a.test") }) }) }
     }
 
     @Test fun invalidScheduleTimesAndEmptyDaysAreRejected() {
-        expectInvalid { ConfigCodec.encode(Config(automation = Automation(schedules = listOf(VpnSchedule("a", time = "24:00"))))) }
-        expectInvalid { ConfigCodec.encode(Config(automation = Automation(schedules = listOf(VpnSchedule("a", time = "9:30"))))) }
-        expectInvalid { ConfigCodec.encode(Config(automation = Automation(schedules = listOf(VpnSchedule("a", days = emptySet()))))) }
+        expectInvalid { ConfigCodec.encode(Config().editSetup { it.copy(automation = Automation(schedules = listOf(VpnSchedule("a", time = "24:00")))) }) }
+        expectInvalid { ConfigCodec.encode(Config().editSetup { it.copy(automation = Automation(schedules = listOf(VpnSchedule("a", time = "9:30")))) }) }
+        expectInvalid { ConfigCodec.encode(Config().editSetup { it.copy(automation = Automation(schedules = listOf(VpnSchedule("a", days = emptySet())))) }) }
     }
 
     @Test fun urlNormalizationKeepsPathsQueriesAndFragmentsButDedupesDefaultPorts() {

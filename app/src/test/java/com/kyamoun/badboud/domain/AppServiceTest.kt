@@ -36,14 +36,14 @@ class AppServiceTest {
             ConfigCodec.decode("""{"schemaVersion":2,"services":[{"id":"x","name":"X","kind":"Link","url":null}]}""")
         }
         val work = app.copy(appUserSerial = 14L, url = link.url)
-        val config = Config(services = listOf(work))
+        val config = Config().editSetup { it.copy(services = listOf(work)) }
         assertEquals(config, ConfigCodec.decode(ConfigCodec.encode(config)))
     }
 
     @Test fun invalidPackagesEndpointsAndProfileSerialsAreRejected() {
         fun invalid(service: Service) {
             assertThrows(IllegalArgumentException::class.java) {
-                ConfigCodec.validate(Config(services = listOf(service)))
+                ConfigCodec.validate(Config().editSetup { it.copy(services = listOf(service)) })
             }
         }
         for (name in listOf(null, "", " ", "nodots", "com..photos", "com.1photos", "com.bad-name",
@@ -55,19 +55,21 @@ class AppServiceTest {
     }
 
     @Test fun mergeUsesKindPackageAndProfileAndRemapsPinsAndExclusions() {
-        val local = Config(services = listOf(link, app))
+        val local = Config().editSetup { it.copy(services = listOf(link, app)) }
         val duplicate = app.copy(id = "old", name = "Old name", url = link.url)
         val work = app.copy(id = "work", appUserSerial = 12, url = link.url)
         val secondPackage = app.copy(id = "another", appPackage = "org.jellyfin.mobile")
-        val incoming = Config(
-            services = listOf(duplicate, work, secondPackage, link.copy(id = "web")),
-            dockOrder = listOf("Service:old", "Service:work", "Service:web"),
-            privacy = UsagePreferences(blocked = setOf("Service:old", "Service:work")),
-        )
+        val incoming = Config().editSetup { setup ->
+            setup.copy(
+                services = listOf(duplicate, work, secondPackage, link.copy(id = "web")),
+                dockOrder = listOf("Service:old", "Service:work", "Service:web"),
+                blockedServices = setOf("old", "work"),
+            )
+        }
         val merged = mergeBackup(local, incoming)
         assertEquals(listOf(link, app, work, secondPackage), merged.services)
         assertEquals(listOf("Service:app", "Service:work", "Service:link"), merged.dockOrder)
-        assertEquals(setOf("Service:app", "Service:work"), merged.privacy.blocked)
+        assertEquals(setOf("Service:app", "Service:work"), merged.blockedSuggestions)
         assertEquals(merged, mergeBackup(merged, incoming))
     }
 
@@ -84,7 +86,7 @@ class AppServiceTest {
 
     @Test fun conversionKeepsIdentityTogetherAndStaleNotesCanBeMerged() {
         val asApp = app.copy(id = link.id, appUserSerial = 15)
-        val config = Config(services = listOf(link))
+        val config = Config().editSetup { it.copy(services = listOf(link)) }
         val converted = requireNotNull(config.saveServiceDraft(link, asApp, null))
         assertEquals(asApp, converted.services.single())
         val afterNotes = converted.saveServiceDraft(link, link.copy(notes = "Home server"), null)
@@ -107,10 +109,9 @@ class AppServiceTest {
         val legacy = ConfigCodec.decode("""{"schemaVersion":2,"services":[{"id":"b","name":"Library","url":"https://books.lan"}]}""")
         assertTrue(legacy.services.single().showAddress)
         assertTrue(legacy.appearance.showAddresses)
-        val hidden = Config(services = listOf(link.copy(showAddress = false)),
-            appearance = Appearance(showAddresses = false))
+        val hidden = Config(appearance = Appearance(showAddresses = false)).editSetup { it.copy(services = listOf(link.copy(showAddress = false))) }
         assertEquals(hidden, ConfigCodec.decode(ConfigCodec.encode(hidden)))
-        val config = Config(services = listOf(link))
+        val config = Config().editSetup { it.copy(services = listOf(link)) }
         val saved = requireNotNull(config.saveServiceDraft(link, link.copy(showAddress = false), null))
         assertEquals(false, saved.services.single().showAddress)
         val staleNotes = saved.saveServiceDraft(link, link.copy(notes = "Home server"), null)

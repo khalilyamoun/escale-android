@@ -1,6 +1,7 @@
 package com.kyamoun.badboud.domain
 
 import java.time.DayOfWeek
+import java.util.UUID
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -13,21 +14,55 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
 
+const val MAX_SETUPS = 10
+const val HOME_SETUP_ID = "home"
+const val DEFAULT_SETUP_NAME = "Home"
+
 @Serializable
 data class Config(
-    val schemaVersion: Int = 2,
-    val vpn: VpnConfig = VpnConfig(),
-    val groups: List<Group> = emptyList(),
-    val services: List<Service> = emptyList(),
-    val checks: List<HealthCheck> = emptyList(),
+    val schemaVersion: Int = ConfigCodec.CURRENT_SCHEMA,
+    val setups: List<Setup> = listOf(Setup(HOME_SETUP_ID, DEFAULT_SETUP_NAME)),
+    val activeSetupId: String = HOME_SETUP_ID,
     val appearance: Appearance = Appearance(),
-    val automation: Automation = Automation(),
     val security: AppLock = AppLock(),
     val launcher: LauncherOptions = LauncherOptions(),
     val pinnedApps: List<PinnedApp> = emptyList(),
     val privacy: UsagePreferences = UsagePreferences(),
+) {
+    companion object {
+        fun newInstall(): Config {
+            val first = Setup(UUID.randomUUID().toString(), DEFAULT_SETUP_NAME)
+            return Config(setups = listOf(first), activeSetupId = first.id)
+        }
+    }
+
+    val activeSetup: Setup get() = setups.first { it.id == activeSetupId }
+    val vpn get() = activeSetup.vpn
+    val services get() = activeSetup.services
+    val groups get() = activeSetup.groups
+    val checks get() = activeSetup.checks
+    val automation get() = activeSetup.automation
+    val connectionQuality get() = activeSetup.connectionQuality
+    val dockOrder get() = activeSetup.dockOrder
+
+    fun editSetup(id: String = activeSetupId, transform: (Setup) -> Setup): Config {
+        require(setups.any { it.id == id }) { "Unknown setup" }
+        return copy(setups = setups.map { if (it.id == id) transform(it) else it })
+    }
+}
+
+@Serializable
+data class Setup(
+    val id: String,
+    val name: String,
+    val vpn: VpnConfig = VpnConfig(),
+    val groups: List<Group> = emptyList(),
+    val services: List<Service> = emptyList(),
+    val checks: List<HealthCheck> = emptyList(),
+    val automation: Automation = Automation(),
     val connectionQuality: QualitySettings = QualitySettings(),
     val dockOrder: List<String> = emptyList(),
+    val blockedServices: Set<String> = emptySet(),
 )
 
 @Serializable

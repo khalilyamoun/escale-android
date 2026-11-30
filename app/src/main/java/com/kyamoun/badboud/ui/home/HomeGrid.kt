@@ -38,7 +38,7 @@ internal fun HomeGrid(
     suggestionsTop: @Composable () -> Unit, suggestionsAboveDock: @Composable () -> Unit,
     statusHeader: (@Composable () -> Unit)?, onDragging: (Boolean) -> Unit,
 ) {
-    val moves = remember(services) { HomeMoves(services) }
+    val moves = remember(services, config.activeSetupId) { HomeMoves(services, config.activeSetupId) }
     val drag = remember { OrderDrag() }
     val state = rememberLazyGridState()
     val slots = { state.orderSlots() }

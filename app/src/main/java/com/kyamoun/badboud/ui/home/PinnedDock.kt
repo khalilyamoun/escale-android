@@ -56,7 +56,7 @@ internal fun PinnedDock(
     val slots = { state.orderSlots(horizontal = true, rtl = rtl) }
     fun nudge(id: String, delta: Int) = moves.change { current ->
         val keys = current.dockKeys()
-        current.copy(dockOrder = moveItem(keys, id, keys.indexOf(id) + delta) { it })
+        current.editSetup { it.copy(dockOrder = moveItem(keys, id, keys.indexOf(id) + delta) { key -> key }) }
     }
     val gestures = Modifier.orderGestures(drag, state, slots, { true }, { onEditing(true) }, details, {
         preview = order
@@ -76,7 +76,7 @@ internal fun PinnedDock(
         if (dropped && shown != order) moves.change { current ->
             val keys = current.dockKeys()
             val index = dropIndex(id, shown, keys)
-            if (index == null) current else current.copy(dockOrder = moveItem(keys, id, index) { it })
+            if (index == null) current else current.editSetup { it.copy(dockOrder = moveItem(keys, id, index) { key -> key }) }
         }
         preview = null
         onDragging(false)

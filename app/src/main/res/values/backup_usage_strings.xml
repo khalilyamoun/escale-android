@@ -3,7 +3,7 @@
     <string name="backup_too_large">This file exceeds the 1 MiB backup import limit.</string>
     <string name="config_unavailable">Configuration is unavailable. Check device storage and retry.</string>
     <string name="backup_needs_credential">Set a device lock before restoring this app lock.</string>
-    <string name="import_scope">Replace all overwrites settings, services, groups, checks, themes, pins and schedules. Merge keeps current settings and adds missing items, up to 10 checks.</string>
+    <string name="import_scope">Replace all overwrites every setup and device setting. Merge keeps current settings and adds missing setups and items.</string>
     <string name="replace_all">Replace all</string>
     <string name="merge_backup">Merge</string>
     <string name="launcher_options_title">Launcher</string>

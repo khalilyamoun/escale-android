@@ -33,8 +33,8 @@ internal fun ServiceSearch(services: AppServices, config: Config, onOpen: (Servi
     var query by rememberSaveable { mutableStateOf("") }
     val result = remember(config.services,config.groups,query) { searchServices(config.services,config.groups,query) }
     val focus=remember { FocusRequester() }
-    val probes by services.probes.history.collectAsStateWithLifecycle()
-    val checks by services.healthChecker.results.collectAsStateWithLifecycle()
+    val probes = services.probes.history.collectAsStateWithLifecycle().value[config.activeSetupId].orEmpty()
+    val checks = services.healthChecker.results.collectAsStateWithLifecycle().value[config.activeSetupId].orEmpty()
     Dialog(onDismissRequest=onDismiss) {
         Surface(shape=MaterialTheme.shapes.medium) {
             Column(Modifier.fillMaxWidth().heightIn(max=480.dp).padding(16.dp)) {

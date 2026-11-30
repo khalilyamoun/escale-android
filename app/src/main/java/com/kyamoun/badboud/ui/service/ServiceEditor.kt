@@ -28,7 +28,9 @@ fun validWebUrl(text: String): Boolean = WebUrl.isValid(text.trim())
 
 @Composable
 fun ServiceEditor(services: AppServices, config: Config, original: Service?, sharedUrl: String?,
-                  onSave: (Service, Group?) -> Unit, onDelete: (() -> Unit)? = null, onCancel: () -> Unit = {}) {
+                  onSave: (String, Service, Group?) -> Unit, onDelete: (() -> Unit)? = null, onCancel: () -> Unit = {}) {
+    var targetId by rememberSaveable { mutableStateOf(config.activeSetupId) }
+    val target = config.setups.find { it.id == targetId }
     val draftId = rememberSaveable { original?.id ?: UUID.randomUUID().toString() }
     val newGroupId = rememberSaveable { UUID.randomUUID().toString() }
     var manualName by rememberSaveable { mutableStateOf(original != null) }
@@ -96,6 +98,17 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
         }
     }
     FormColumn {
+        if (sharedUrl != null && (config.setups.size > 1 || target == null)) {
+            ChoiceField(stringResource(R.string.setup_label), config.setups.map { it.id }, targetId,
+                { id -> config.setups.firstOrNull { it.id == id }?.name.orEmpty() }, { id ->
+                    if (id != targetId) {
+                        targetId = id
+                        groupId = null
+                        checkId = null
+                        newGroup = ""
+                    }
+                })
+        }
         val selectedTab = if (isApp) 1 else 0
         PrimaryTabRow(selectedTabIndex = selectedTab, containerColor = MaterialTheme.colorScheme.background,
             contentColor = LocalTheme.current.actionText, indicator = {
@@ -139,9 +152,9 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             colors = fieldColors())
         Column {
-            ChoiceField(stringResource(R.string.group), listOf<String?>(null) + config.groups.map { it.id } + newGroupId,
+            ChoiceField(stringResource(R.string.group), listOf<String?>(null) + target?.groups.orEmpty().map { it.id } + newGroupId,
                 groupId, { id -> if (id == newGroupId) stringResource(R.string.new_group)
-                    else config.groups.find { it.id == id }?.name ?: stringResource(R.string.none) }, { groupId = it })
+                    else target?.groups.orEmpty().find { it.id == id }?.name ?: stringResource(R.string.none) }, { groupId = it })
             if (groupId == newGroupId) OutlinedTextField(newGroup, { newGroup = it },
                 label = { Text(stringResource(R.string.new_group)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors())
@@ -152,8 +165,8 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                 detail = stringResource(R.string.help_service_vpn))
             if (!isApp || url.isNotBlank()) ToggleRow(stringResource(R.string.q_measure), probeEnabled, { probeEnabled = it },
                 detail = stringResource(R.string.help_service_probe))
-            ChoiceField(stringResource(R.string.health_check), listOf<String?>(null) + config.checks.map { it.id },
-                checkId, { id -> config.checks.find { it.id == id }?.name ?: stringResource(R.string.none) },
+            ChoiceField(stringResource(R.string.health_check), listOf<String?>(null) + target?.checks.orEmpty().map { it.id },
+                checkId, { id -> target?.checks.orEmpty().find { it.id == id }?.name ?: stringResource(R.string.none) },
                 { checkId = it }, detail = stringResource(R.string.help_linked_check))
         }
         if (!isApp) ServiceAddressField(iconUrl, { iconUrl = it }, label = stringResource(R.string.icon_url),
@@ -167,13 +180,13 @@ fun ServiceEditor(services: AppServices, config: Config, original: Service?, sha
                 Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.weight(1f))
-            Button(enabled = name.isNotBlank() && isValidServiceUrl(kind, url.trim())
+            Button(enabled = target != null && name.isNotBlank() && isValidServiceUrl(kind, url.trim())
                 && (!isApp || isValidAppPackage(appPackage)) && (isApp || iconUrl.isBlank() || validWebUrl(iconUrl))
                 && (groupId != newGroupId || newGroup.isNotBlank()), shape = MaterialTheme.shapes.small,
                 onClick = {
-                    val group = if (groupId == newGroupId) config.groups.firstOrNull { it.name.equals(newGroup.trim(), true) }
+                    val group = if (groupId == newGroupId) target?.groups.orEmpty().firstOrNull { it.name.equals(newGroup.trim(), true) }
                         ?: Group(newGroupId, newGroup.trim()) else null
-                    onSave(Service(draftId, name.trim(), url.trim(), group?.id ?: groupId,
+                    onSave(targetId, Service(draftId, name.trim(), url.trim(), group?.id ?: groupId,
                         iconUrl.trim().takeIf { !isApp && it.isNotEmpty() }, appPackage?.trim()?.ifBlank { null }?.takeIf { isApp },
                         checkId, needsVpn, probeEnabled, kind = kind, appUserSerial = appUserSerial,
                         notes = notes.trim(), showAddress = showAddress, probeCertificate = original?.probeCertificate?.takeIf { it.matches(url.trim()) }), group)

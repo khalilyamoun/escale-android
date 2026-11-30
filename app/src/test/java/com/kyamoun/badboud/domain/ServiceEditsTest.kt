@@ -10,14 +10,19 @@ class ServiceEditsTest {
     @Test fun savingNotesPreservesAConcurrentMoveEditAndCertificate() {
         val pin = ProbeCertificate.presented(original.url, original.url, byteArrayOf(1))
         val current = original.copy(groupId = group.id, name = "Files", probeCertificate = pin, probeEnabled = false)
-        val config = Config(groups = listOf(group), services = listOf(current))
+        val config = Config().editSetup { setup ->
+            setup.copy(
+                groups = listOf(group),
+                services = listOf(current),
+            )
+        }
         val saved = config.saveServiceDraft(original, original.copy(notes = "Rack 2"), null)
         assertEquals(listOf(current.copy(notes = "Rack 2")), saved?.services)
     }
 
     @Test fun anEditedUrlInvalidatesAnIncompatiblePinAndAnExplicitGroupChangeWins() {
         val pin = ProbeCertificate.presented(original.url, original.url, byteArrayOf(1))
-        val config = Config(services = listOf(original.copy(probeCertificate = pin)))
+        val config = Config().editSetup { it.copy(services = listOf(original.copy(probeCertificate = pin))) }
         val draft = original.copy(url = "https://new.lan", groupId = group.id)
         val saved = config.saveServiceDraft(original, draft, group)
         assertEquals(listOf(draft), saved?.services)

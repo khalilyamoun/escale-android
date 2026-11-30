@@ -44,27 +44,30 @@ import com.kyamoun.badboud.ui.settings.*
 import com.kyamoun.badboud.ui.setup.SetupScreen
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Setup, Service, Health, Automation, Settings, Flame, Appearance, Launcher, Privacy, Quality }
+private enum class Screen { Home, Setup, Service, Health, Automation, Settings, Flame, Appearance, Launcher, Privacy, Quality, Setups }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalActivityApi::class)
 @Composable
-fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScreen: Boolean = false,
+fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, onSetupStep: (Int) -> Unit,
+                sharedUrl: String? = null, initialVpnScreen: Boolean = false,
                 onShareConsumed: () -> Unit, onAutomationConsumed: () -> Unit,
                 deviceSecure: Boolean, onLockChange: (Boolean) -> Unit, onOpenDrawer: () -> Unit,
                 launcherMode: Boolean, requestAuthentication: (() -> Unit) -> Unit,
                 drawerDraft: String?, onDrawerDraftConsumed: () -> Unit) {
     val resources = LocalResources.current
     val context = LocalContext.current
-    val config by services.configStore.config.collectAsStateWithLifecycle()
+    val setupId = config.activeSetupId
+    var addingSetup by rememberSaveable { mutableStateOf(false) }
     val runtime by services.stateStore.state.collectAsStateWithLifecycle()
     val network by services.vpnMonitor.state.collectAsStateWithLifecycle()
-    val results by services.healthChecker.results.collectAsStateWithLifecycle()
-    val probes by services.probes.history.collectAsStateWithLifecycle()
+    val selectedVpn by services.automation.selectedConnection.collectAsStateWithLifecycle(
+        initialValue = services.automation.isSelectedVpnInUse())
+    val results = services.healthChecker.results.collectAsStateWithLifecycle().value[config.activeSetupId].orEmpty()
+    val probes = services.probes.history.collectAsStateWithLifecycle().value[config.activeSetupId].orEmpty()
     val refreshing by services.healthChecker.refreshing.collectAsStateWithLifecycle()
     val storageError by services.configStore.error.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(if (runtime.setupComplete) Screen.Home else Screen.Setup) }
     var returnScreen by rememberSaveable { mutableStateOf(Screen.Home) }
-    var setupStep by rememberSaveable { mutableIntStateOf(0) }
     var initialServiceJson by rememberSaveable { mutableStateOf<String?>(null) }
     val initialService = remember(initialServiceJson) {
         initialServiceJson?.let { ConfigCodec.json.decodeFromString(Service.serializer(), it) }
@@ -88,11 +91,13 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
     fun report(message: String) { scope.launch { snackbar.showSnackbar(message) } }
     fun update(transform: (Config) -> Config) {
         services.scope.launch {
-            runCatching { services.configStore.update(transform) }
+            runCatching { services.configStore.updateActive(setupId, transform) }
                 .onFailure { report(it.message ?: resources.getString(R.string.save_failed)) }
         }
     }
-    val monitor = dashboardRefresh(services,config,visible=true,home=screen == Screen.Home)
+    fun updateSetup(transform: (Setup) -> Setup) = update { it.editSetup(setupId, transform) }
+    val monitor = dashboardRefresh(services, config,
+        visible = screen == Screen.Home || screen == Screen.Health || screen == Screen.Setup, home = screen == Screen.Home)
     fun refresh() { openFailed = false; monitor.all() }
     fun undoMove(action: () -> Unit) {
         scope.launch {
@@ -120,17 +125,17 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
             network.internetValidated -> R.string.internet
             else -> R.string.local_network
         })
-        val vpn = resources.getString(if(network.vpnActive) R.string.tile_vpn_on else R.string.tile_vpn_off)
+        val vpn = resources.getString(if(selectedVpn) R.string.tile_vpn_on else R.string.tile_vpn_off)
         val up = config.checks.count { results[it.id]?.up==true }
         val down = config.checks.count { results[it.id]?.up==false }
         share(resources.getString(R.string.status_report,connection,vpn,up,down,config.checks.size-up-down))
     }
-    fun saveCheck(check: HealthCheck) { update { current ->
+    fun saveCheck(check: HealthCheck) { updateSetup { current ->
         current.copy(checks = if (current.checks.any { it.id == check.id }) current.checks.map {
             if (it.id == check.id) check else it
         } else (current.checks + check).take(10))
     } }
-    fun deleteCheck(id: String) { update { current -> current.copy(checks = current.checks.filterNot { it.id == id },
+    fun deleteCheck(id: String) { updateSetup { current -> current.copy(checks = current.checks.filterNot { it.id == id },
         services = current.services.map { if (it.checkId == id) it.copy(checkId = null) else it }) } }
 
     LaunchedEffect(sharedUrl) {
@@ -158,15 +163,16 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
             Screen.Service -> returnScreen
             Screen.Flame -> returnScreen
             Screen.Appearance, Screen.Launcher, Screen.Privacy, Screen.Quality -> Screen.Settings
+            Screen.Setups -> returnScreen
             else -> if (runtime.setupComplete) Screen.Home else Screen.Setup
         }
     }
     BackHandler(launcherMode && (screen == Screen.Home || (screen == Screen.Setup && setupStep == 0))) { /* Stay home. */ }
     PredictiveBackHandler(screen != Screen.Home && (screen != Screen.Setup || setupStep > 0)) { progress ->
-        try { progress.collect { }; if (screen == Screen.Setup) setupStep-- else goBack() } catch (_: CancellationException) { /* Gesture cancelled. */ }
+        try { progress.collect { }; if (screen == Screen.Setup) onSetupStep(setupStep - 1) else goBack() } catch (_: CancellationException) { /* Gesture cancelled. */ }
     }
     val banner = BannerSelector.select(BannerInput(network.hasNetwork,network.internetValidated,
-        config.vpn.required && config.vpn.provider != VpnProviderId.None,network.vpnActive,
+        config.vpn.required && config.vpn.provider != VpnProviderId.None,selectedVpn,
         config.automation.suggestVpn,config.checks.map { check -> results[check.id] ?:
             HealthResult(check.id,null,null,0,0) },openFailed))
     Scaffold(modifier=Modifier.onPreviewKeyEvent { event ->
@@ -181,7 +187,8 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
         true
     }.focusRequester(homeFocus).focusable(screen==Screen.Home),topBar = {
         DashboardBar(title = when(screen) {
-            Screen.Home -> stringResource(R.string.app_name)
+            Screen.Home -> config.activeSetup.name
+            Screen.Setups -> stringResource(R.string.setups)
             Screen.Setup -> stringResource(R.string.setup_step,setupStep + 1)
             Screen.Service -> stringResource(if (editingService) R.string.edit_service else R.string.add_service)
             Screen.Health -> stringResource(R.string.health_checks)
@@ -193,6 +200,10 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
             Screen.Privacy -> stringResource(R.string.usage_privacy)
             Screen.Quality -> stringResource(R.string.q_title)
         }, onBack = goBack.takeIf { screen != Screen.Home && screen != Screen.Setup },
+            titleContent = if (screen == Screen.Home) ({
+                SetupSwitcher(services, config, onSelect = { id -> update { it.copy(activeSetupId = id) } },
+                    onAdd = { addingSetup = true }, onManage = { returnScreen = Screen.Home; screen = Screen.Setups })
+            }) else null,
             homeActionCount = if (screen == Screen.Home) (if (editOrder) 5 else 4) else 0) { compact ->
             if (screen == Screen.Home || (launcherMode && screen == Screen.Setup)) {
                 if (compact) IconButton(onClick = onOpenDrawer) {
@@ -247,18 +258,18 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                     Screen.Home -> {
                         val row = homeSuggestions(services, config, probes, results, openFailed || (config.checks.isNotEmpty() &&
                             config.checks.all { results[it.id]?.up == false }), ::openService, { menuService = it.id },
-                            { key -> update { it.copy(privacy=it.privacy.copy(blocked=it.privacy.blocked + key)) } },
+                            { key -> update { it.setSuggestionBlocked(key, true) } },
                             { report(resources.getString(R.string.cannot_open_app)) })
                         val position = LocalTheme.current.theme.suggestions.position
                         HomeScreen(services,config,results,network.hasNetwork,network.internetValidated,
-                            network.vpnActive,refreshing,vpnActions.busy,editOrder,banner,::refresh,vpnActions.toggle,vpnActions.timer,
+                            selectedVpn,refreshing,vpnActions.busy,editOrder,banner,::refresh,vpnActions.toggle,vpnActions.timer,
                             { screen = Screen.Health },{ openService(it) },{ menuService = it.id },{ editOrder = it },
                             lanRevision,openFailed,onMoveMenu={ moving=it.id },onUndo=::undoMove,
                             qualityIndicator={ QualityIndicator(it,config.connectionQuality,probes[it.id],results[it.checkId]) },
                             suggestionsTop={ if (position==SuggestionPosition.Top) row() },
                             suggestionsAboveDock={ if (position==SuggestionPosition.AboveDock) row() })
                     }
-                    Screen.Setup -> SetupScreen(services,config,setupStep,{ setupStep = it },{
+                    Screen.Setup -> SetupScreen(services,config,setupStep,onSetupStep,{
                         scope.launch {
                             runCatching { services.stateStore.update { it.copy(setupComplete = true) } }
                                 .onSuccess { screen = Screen.Home }
@@ -270,10 +281,10 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                     Screen.Service -> key(editorSession) {
                         val original = initialService.takeIf { editingService }
                         ServiceEditor(services,config,initialService,sharedDraft,
-                        { service,group ->
+                        { target,service,group ->
                             scope.launch {
                                 runCatching { services.configStore.update { current ->
-                                    current.saveServiceDraft(original, service, group)
+                                    current.saveServiceDraft(original, service, group, target)
                                         ?: error(resources.getString(R.string.service_edit_conflict))
                                 } }.onSuccess { screen = returnScreen; sharedDraft = null }
                                     .onFailure { report(it.message ?: resources.getString(R.string.save_failed)) }
@@ -281,14 +292,14 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                         },original?.let { item -> { deleting = item.id } }, onCancel = goBack) }
                     Screen.Health -> HealthScreen(config.checks,results,config.services.firstOrNull { it.url.isNotBlank() }?.url,
                         refreshing,::refresh,::saveCheck,::deleteCheck) { id,index ->
-                            services.scope.launch { services.configStore.reorder { current ->
-                                current.copy(checks=moveItem(current.checks,id,index,HealthCheck::id))
+                            services.scope.launch { services.configStore.reorderActive(setupId) { current ->
+                                current.editSetup { it.copy(checks=moveItem(it.checks,id,index,HealthCheck::id)) }
                             } }
                         }
-                    Screen.Automation -> AutomationScreen(services,config,{ value -> update { it.copy(vpn = value(it.vpn)) } },
-                        { value -> update { it.copy(automation = value(it.automation)) } },vpnActions.busy,{ vpnActions.toggle(true) },{ vpnActions.toggle(false) },vpnActions.timer)
+                    Screen.Automation -> AutomationScreen(services,config,{ value -> updateSetup { it.copy(vpn = value(it.vpn)) } },
+                        { value -> updateSetup { it.copy(automation = value(it.automation)) } },vpnActions.busy,{ vpnActions.toggle(true) },{ vpnActions.toggle(false) },vpnActions.timer)
                     Screen.Settings -> SettingsScreen(config,BuildConfig.VERSION_NAME,
-                        { value -> update { it.copy(appearance = value(it.appearance)) } },{ transform -> update { current ->
+                        { value -> update { it.copy(appearance = value(it.appearance)) } },{ transform -> updateSetup { current ->
                             val groups = transform(current.groups)
                             current.copy(groups = groups,
                             services = current.services.map { if (groups.none { group -> group.id == it.groupId }) it.copy(groupId = null) else it }) } },
@@ -299,14 +310,18 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                         }, deviceSecure, config.security.enabled, config.security.afterMinutes, onLockChange,
                         { minutes -> update { it.copy(security = it.security.copy(afterMinutes = minutes)) } },
                         onAppearanceEditor = { screen = Screen.Appearance }, onShare = backup.share, onGroupReorder = { id,index ->
-                            services.scope.launch { services.configStore.reorder { current ->
-                                current.copy(groups=moveItem(current.groups,id,index,Group::id))
+                            services.scope.launch { services.configStore.reorderActive(setupId) { current ->
+                                current.editSetup { it.copy(groups=moveItem(it.groups,id,index,Group::id)) }
                             } }
                         }, onGroupUndo=::undoMove, extraSettings = {
+                            ActionRow(stringResource(R.string.setups), stringResource(R.string.settings_setups_help)) {
+                                returnScreen = Screen.Settings; screen = Screen.Setups
+                            }
                             ActionRow(stringResource(R.string.launcher_options_title), stringResource(R.string.settings_launcher_help)) { screen=Screen.Launcher }
                             ActionRow(stringResource(R.string.q_title), stringResource(R.string.settings_quality_help)) { screen=Screen.Quality }
                             ActionRow(stringResource(R.string.usage_privacy), stringResource(R.string.settings_privacy_help)) { screen=Screen.Privacy }
                         })
+                    Screen.Setups -> SetupManager(services, config, ::report)
                     Screen.Appearance -> ThemeEditorScreen(services,config.appearance,config.services) { change ->
                         update { it.copy(appearance=change(it.appearance)) }
                     }
@@ -314,14 +329,14 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                         update { it.copy(launcher=change(it.launcher)) }
                     } }
                     Screen.Quality -> QualitySettingsScreen(config.connectionQuality) { settings ->
-                        update { it.copy(connectionQuality=settings) }
+                        updateSetup { it.copy(connectionQuality=settings) }
                     }
                     Screen.Privacy -> PrivacySettings(services,config.privacy,{ enabled ->
                         update { it.copy(privacy=it.privacy.copy(includeExternal=enabled)) }
                     },::report)
                     Screen.Flame -> FlameScreen(services,config.vpn.required,{ vpnActions.toggle(true) },{ chosen,groups ->
                         scope.launch {
-                            runCatching { services.configStore.update { current ->
+                            runCatching { services.configStore.updateActive(setupId) { current ->
                                 FlameMapper.merge(current,FlamePreview(groups,chosen),chosen.map { it.id }.toSet())
                             } }.onSuccess { screen = returnScreen; report(resources.getString(R.string.import_complete)) }
                                 .onFailure { report(it.message ?: resources.getString(R.string.import_failed)) }
@@ -331,13 +346,14 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
             }
         }
     }
+    if (addingSetup) AddSetupDialog(services, config, onDismiss = { addingSetup = false })
     if (search && screen==Screen.Home) ServiceSearch(services,config,{ search=false; openService(it) },
         { search=false; menuService=it.id },{ search=false })
     config.services.find { it.id==menuService }?.let { service ->
         val key = usageKey(ItemKind.Service,service.id)
-        ServiceDetails(services,config,service,probes[service.id],results[service.checkId],network.vpnActive,
+        ServiceDetails(services,config,service,probes[service.id],results[service.checkId],selectedVpn,
             vpnActions.busy,onConnectOpen={ menuService=null; opener.launch(service,ServiceTarget.Default,true) },
-            onCertificate={ pin -> update { current -> current.copy(services=current.services.map {
+            onCertificate={ pin -> updateSetup { current -> current.copy(services=current.services.map {
                 if (it.id == service.id && it.url == service.url && it.probeCertificate == service.probeCertificate)
                     it.copy(probeCertificate = pin) else it
             }) } },onDismiss={ menuService=null }) { action ->
@@ -369,8 +385,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
                 ServiceCommand.Move -> moving=service.id
                 ServiceCommand.Pin -> update { it.setServicePinned(service.id,key !in it.dockKeys()) }
                 ServiceCommand.Block -> update { current ->
-                    val blocked=current.privacy.blocked
-                    current.copy(privacy=current.privacy.copy(blocked=if(key in blocked) blocked-key else blocked+key))
+                    current.setSuggestionBlocked(key, key !in current.blockedSuggestions)
                 }
                 ServiceCommand.Delete -> deleting=service.id
             }
@@ -382,7 +397,7 @@ fun BadboudRoot(services: AppServices, sharedUrl: String? = null, initialVpnScre
             confirmButton = { TextAction(onClick = {
                 scope.launch {
                     var removed: DeletedService? = null
-                    runCatching { services.configStore.update { current ->
+                    runCatching { services.configStore.updateActive(setupId) { current ->
                         removed=DeletedService.capture(current,service.id)
                         current.removeService(service.id)
                     } }.onSuccess {

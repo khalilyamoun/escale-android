@@ -18,9 +18,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
-@Serializable private data class UsageJournal(val events: List<OpenEvent> = emptyList(), val externalSince: Long? = null)
+@Serializable private data class UsageJournal(
+    val events: List<OpenEvent> = emptyList(),
+    val externalSince: Long? = null,
+    val externalSetupId: String = HOME_SETUP_ID,
+)
 
-class UsageHistory(private val context: Context) {
+class UsageHistory(private val context: Context, private val configs: ConfigStore) {
     private val disk = HistoryFile(File(context.noBackupFilesDir,"opens.json"), UsageJournal.serializer())
     private val mutex = Mutex()
     // Reads take place under the journal mutex on IO, after the dashboard's first frame.
@@ -31,15 +35,15 @@ class UsageHistory(private val context: Context) {
     private val cleared = MutableStateFlow(0)
     val clearRevision = cleared.asStateFlow()
 
-    suspend fun record(id: String, kind: ItemKind, vpn: Boolean) = withContext(Dispatchers.IO) {
+    suspend fun record(setupId: String, id: String, kind: ItemKind, vpn: Boolean) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        val event = event(id,kind,now,currentRoute(context).copy(vpn = vpn),external = false)
+        val event = event(setupId,id,kind,now,currentRoute(context).copy(vpn = vpn),external = false)
         mutex.withLock { save(journal.copy(events = journal.events + event),now) }
     }
 
-    suspend fun counts(kind: ItemKind, id: String, external: Boolean): OpenCounts = withContext(Dispatchers.IO) {
+    suspend fun counts(setupId: String, kind: ItemKind, id: String, external: Boolean): OpenCounts = withContext(Dispatchers.IO) {
         val allowed = external && hasUsageAccess()
-        mutex.withLock { openCounts(journal.events,kind,id,System.currentTimeMillis(),allowed) }
+        mutex.withLock { openCounts(journal.events.filter { it.setupId == setupId },kind,id,System.currentTimeMillis(),allowed) }
     }
 
     fun hasUsageAccess(): Boolean = context.getSystemService(AppOpsManager::class.java)
@@ -48,7 +52,7 @@ class UsageHistory(private val context: Context) {
     suspend fun clear() = withContext(Dispatchers.IO) {
         mutex.withLock {
             val now = System.currentTimeMillis()
-            save(UsageJournal(externalSince = journal.externalSince?.let { now }),now)
+            save(journal.copy(events = emptyList(), externalSince = journal.externalSince?.let { now }),now)
             cleared.value++
         }
     }
@@ -56,28 +60,32 @@ class UsageHistory(private val context: Context) {
     suspend fun setExternalPolling(enabled: Boolean) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val now = System.currentTimeMillis()
-            val cursor = if (enabled && hasUsageAccess()) journal.externalSince ?: now else null
-            save(journal.copy(externalSince = cursor),now)
+            val activeId = configs.config.value.activeSetupId
+            val cursor = if (enabled && hasUsageAccess()) {
+                journal.externalSince?.takeIf { journal.externalSetupId == activeId } ?: now
+            } else null
+            save(journal.copy(externalSince = cursor, externalSetupId = activeId),now)
         }
     }
 
-    suspend fun snapshot(includeExternal: Boolean, apps: List<DrawerApp>): List<OpenEvent> = withContext(Dispatchers.IO) {
+    suspend fun snapshot(setupId: String, includeExternal: Boolean, apps: List<DrawerApp>): List<OpenEvent> = withContext(Dispatchers.IO) {
         mutex.withLock {
             val now = System.currentTimeMillis()
             val granted = includeExternal && hasUsageAccess()
-            val from = journal.externalSince
+            if (configs.config.value.activeSetupId != setupId) return@withLock emptyList<OpenEvent>()
+            val from = journal.externalSince?.takeIf { journal.externalSetupId == setupId }
             val imported = if (granted && from != null && from <= now && apps.isNotEmpty()) {
-                try { externalEvents(maxOf(from,now-RETENTION),now,apps) } catch (_: SecurityException) { emptyList() }
+                try { externalEvents(setupId,maxOf(from,now-RETENTION),now,apps) } catch (_: SecurityException) { emptyList() }
             } else emptyList()
             // Keep the cursor until the launchable-app inventory is ready.
             val next = if (!granted) null else if (apps.isEmpty()) from ?: now else now
-            try { save(journal.copy(events = journal.events + imported, externalSince = next),now) }
+            try { save(journal.copy(events = journal.events + imported, externalSince = next, externalSetupId = setupId),now) }
             catch (_: java.io.IOException) { /* Keep the last durable cursor and retry on resume. */ }
-            journal.events.filter { granted || !it.external }
+            journal.events.filter { it.setupId == setupId && (granted || !it.external) }
         }
     }
 
-    private fun externalEvents(from: Long, now: Long, apps: List<DrawerApp>): List<OpenEvent> {
+    private fun externalEvents(setupId: String, from: Long, now: Long, apps: List<DrawerApp>): List<OpenEvent> {
         val profile = context.getSystemService(UserManager::class.java).getSerialNumberForUser(Process.myUserHandle())
         val byPackage = apps.filter { it.pin.profileSerial == profile }.groupBy { it.pin.packageName }
         val feed = context.getSystemService(UsageStatsManager::class.java).queryEvents(from,now) ?: return emptyList()
@@ -96,18 +104,22 @@ class UsageHistory(private val context: Context) {
             val match = group.firstOrNull { it.pin.className == row.className } ?: group.first()
             if (internalTimes[match.id].orEmpty().any { kotlin.math.abs(it.time-row.timeStamp) <= 5000 }) continue
             if (found.size == 5000) found.removeFirst()
-            found += event(match.id,ItemKind.App,row.timeStamp,null,true)
+            found += event(setupId,match.id,ItemKind.App,row.timeStamp,null,true)
         }
         return found.toList()
     }
 
-    private fun event(id: String, kind: ItemKind, time: Long, route: LinkRoute?, external: Boolean): OpenEvent {
+    private fun event(setupId: String, id: String, kind: ItemKind, time: Long, route: LinkRoute?, external: Boolean): OpenEvent {
         val local = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
-        return OpenEvent(id,kind,time,local.hour,local.dayOfWeek.value,route,external)
+        return OpenEvent(id,kind,time,local.hour,local.dayOfWeek.value,route,external,setupId)
     }
 
     private fun save(next: UsageJournal, now: Long) {
-        val bounded = next.copy(events = next.events.filter { it.time in (now-RETENTION)..now }.sortedBy { it.time }.takeLast(5000))
+        val live = configs.config.value.setups.map { it.id }.toSet()
+        val retained = next.events.filter { it.setupId in live && it.time in (now-RETENTION)..now }
+        val bounded = next.copy(events = retained.groupBy { it.setupId }.values.flatMap { events ->
+            events.sortedBy { it.time }.takeLast(5000)
+        })
         if (bounded == journal) return
         disk.write(bounded)
         journal = bounded

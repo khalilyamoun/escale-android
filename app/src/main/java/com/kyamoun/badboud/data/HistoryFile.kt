@@ -11,6 +11,9 @@ import kotlinx.serialization.json.Json
 internal class HistoryFile<T>(file: File, private val serializer: KSerializer<T>) {
     private val disk = AtomicFile(file)
     private val json = Json { ignoreUnknownKeys = true }
+    fun exists() = disk.baseFile.exists() || File(disk.baseFile.path + ".bak").exists()
+    fun delete() = disk.delete()
+
     fun read(default: T): T = try {
         json.decodeFromString(serializer, disk.readFully().toString(Charsets.UTF_8))
     } catch (_: IOException) { default } catch (_: SerializationException) { default }

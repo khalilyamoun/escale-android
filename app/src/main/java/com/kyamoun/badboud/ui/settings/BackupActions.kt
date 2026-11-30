@@ -8,9 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.core.net.toUri
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -37,11 +36,14 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = services.configStore
-    var previewUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var preview by remember(previewUri) { mutableStateOf<Config?>(null) }
-    val invalid = stringResource(R.string.invalid_backup)
-    val tooLarge = stringResource(R.string.backup_too_large)
+    val local by store.config.collectAsStateWithLifecycle()
+    val document = rememberBackupDocument()
+    document.error?.let { error ->
+        val message = stringResource(error)
+        LaunchedEffect(document.uri, error) { document.clear(); report(message) }
+    }
     val importError = stringResource(R.string.import_failed)
+    val mergeLimit = stringResource(R.string.setup_merge_limit)
     val exportError = stringResource(R.string.export_failed)
     val exported = stringResource(R.string.export_complete)
     val imported = stringResource(R.string.import_complete)
@@ -54,25 +56,6 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
                 val data = ConfigCodec.encode(store.config.value)
                 checkNotNull(context.contentResolver.openOutputStream(uri,"wt")).bufferedWriter().use { it.write(data) }
             } }.fold({ report(exported) }, { report(exportError) })
-        }
-    }
-    val read = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        previewUri = uri?.toString()
-    }
-    LaunchedEffect(previewUri) {
-        val source = previewUri ?: return@LaunchedEffect
-        try {
-            preview = withContext(Dispatchers.IO) {
-                checkNotNull(context.contentResolver.openInputStream(source.toUri())).use { ConfigCodec.decode(it) }
-            }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (_: ConfigCodec.BackupTooLarge) {
-            previewUri = null
-            report(tooLarge)
-        } catch (_: Exception) {
-            previewUri = null
-            report(invalid)
         }
     }
     fun share() {
@@ -96,36 +79,54 @@ internal fun backupActions(services: AppServices, deviceSecure: Boolean,
         }
     }
 
-    if (previewUri != null && preview == null) {
-        FormDialog(onDismissRequest = { previewUri = null },
+    if (document.loading) {
+        FormDialog(onDismissRequest = document.clear,
             title = { Text(stringResource(R.string.settings_reading_backup)) },
             text = { LoadingLine() },
-            confirmButton = { TextAction(onClick = { previewUri = null }) { Text(stringResource(R.string.cancel)) } })
+            confirmButton = { TextAction(onClick = document.clear) { Text(stringResource(R.string.cancel)) } })
     }
-    preview?.let { backup ->
-        fun save(merge: Boolean) {
+    document.config?.let { backup ->
+        var saving by remember(backup) { mutableStateOf(false) }
+        var failure by remember(backup) { mutableStateOf<String?>(null) }
+        fun save(transform: (Config) -> Config) {
+            if (saving) return
+            saving = true
+            failure = null
             scope.launch {
-                runCatching { store.update { if (merge) mergeBackup(it,backup) else backup } }
-                    .fold({ previewUri = null; report(imported) }, { report(importError) })
+                runCatching { store.update(transform) }.fold(
+                    { document.clear(); report(imported) },
+                    { failure = if (it is SetupLimitExceeded) mergeLimit else importError })
+                saving = false
             }
         }
-        FormDialog(onDismissRequest = { previewUri = null }, title = { Text(stringResource(R.string.restore_backup)) },
+        fun replace(authenticated: Boolean) = save { current ->
+            check(authenticated || !backup.security.enabled || current.security.enabled)
+            backup
+        }
+        FormDialog(onDismissRequest = { if (!saving) document.clear() },
+            title = { Text(stringResource(R.string.restore_backup)) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 DetailGrid(listOf(
-                    DetailValue(R.string.services, backup.services.size.toString()),
-                    DetailValue(R.string.health_checks, backup.checks.size.toString()),
+                    DetailValue(R.string.setups, backup.setups.joinToString { it.name }),
+                    DetailValue(R.string.services, backup.setups.sumOf { it.services.size }.toString()),
+                    DetailValue(R.string.health_checks, backup.setups.sumOf { it.checks.size }.toString()),
                     DetailValue(R.string.settings_custom_themes, backup.appearance.customThemes.size.toString()),
                 ))
                 Text(stringResource(R.string.import_scope), style = MaterialTheme.typography.bodyMedium)
-            } }, confirmButton = { TextAction(onClick = {
+                if (failure == null && local.setups.size >= MAX_SETUPS && backup.setups.size == 1)
+                    Text(stringResource(R.string.setup_limit), style = MaterialTheme.typography.bodyMedium)
+                failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            } }, confirmButton = { TextAction(enabled = !saving, onClick = {
                 if (backup.security.enabled && !store.config.value.security.enabled) {
-                    if (deviceSecure) authenticate { save(false) } else report(credentialNeeded)
-                } else save(false)
+                    if (deviceSecure) authenticate { replace(true) } else failure = credentialNeeded
+                } else replace(false)
             }) { Text(stringResource(R.string.replace_all), color = MaterialTheme.colorScheme.error) } }, dismissButton = {
-                TextAction(onClick = { save(true) }) { Text(stringResource(R.string.merge_backup)) }
+                if (backup.setups.size == 1) TextAction(enabled = !saving && local.setups.size < MAX_SETUPS,
+                    onClick = { save { it.addAsNewSetup(backup) } }) { Text(stringResource(R.string.setup_import_add)) }
+                TextAction(enabled = !saving, onClick = { save { mergeBackup(it, backup) } }) {
+                    Text(stringResource(R.string.merge_backup))
+                }
             })
     }
-    return BackupActions({ exportFile.launch(name()) }, ::share, {
-        read.launch(arrayOf("application/json","text/plain","application/octet-stream"))
-    })
+    return BackupActions({ exportFile.launch(name()) }, ::share, document.choose)
 }

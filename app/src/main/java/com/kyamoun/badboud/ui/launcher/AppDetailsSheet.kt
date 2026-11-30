@@ -37,12 +37,12 @@ internal fun AppDetailsSheet(services: AppServices, app: DrawerApp, allowPin: Bo
         loading = false
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val last by produceState<Long?>(null, app.id, allowPin, config.privacy.includeExternal, lifecycle) {
+    val last by produceState<Long?>(null, app.id, allowPin, config.activeSetupId, config.privacy.includeExternal, lifecycle) {
         value = null
         if (allowPin) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val external = config.privacy.includeExternal
-            if (external) services.usage.snapshot(true, services.launcherApps.inventory.value.apps)
-            value = services.usage.counts(ItemKind.App, app.id, external).last
+            if (external) services.usage.snapshot(config.activeSetupId, true, services.launcherApps.inventory.value.apps)
+            value = services.usage.counts(config.activeSetupId, ItemKind.App, app.id, external).last
         }
     }
     val locale=LocalConfiguration.current.locales[0]

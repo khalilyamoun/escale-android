@@ -59,9 +59,9 @@ object FlameMapper {
                 ?: candidate.also(groups::add)
             candidate.id to group.id
         }
-        return config.copy(groups = groups, services = config.services + selected.map { service ->
+        return config.editSetup { it.copy(groups = groups, services = it.services + selected.map { service ->
             service.copy(groupId = service.groupId?.let(groupIds::get))
-        })
+        }) }
     }
 
     private fun payload(text: String): List<JsonElement> {

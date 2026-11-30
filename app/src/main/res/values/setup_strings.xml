@@ -1,0 +1,35 @@
+<resources>
+    <string name="setups">Setups</string>
+    <string name="setup_label">Setup</string>
+    <string name="setup_name">Setup name</string>
+    <string name="setup_first_title">Name your first setup</string>
+    <string name="setup_first_definition">Each setup has its own services and VPN settings.</string>
+    <string name="setup_first_examples">Home streams Jellyfin over Tailscale. Work opens dashboards over WireGuard.</string>
+    <string name="setup_first_optional">One setup is enough. Add more later from the title on Home.</string>
+    <string name="settings_setups_help">Keep services and VPN settings separate for each machine or purpose.</string>
+    <string name="setup_switch">Switch setup</string>
+    <string name="setup_add_action">Add</string>
+    <string name="setup_manage_action">Manage</string>
+    <string name="setup_add">Add setup</string>
+    <string name="setup_rename">Rename setup</string>
+    <string name="setup_duplicate">Duplicate setup</string>
+    <string name="setup_delete_question">Delete %1$s?</string>
+    <string name="setup_delete_detail">Its services, checks and automation will be removed.</string>
+    <string name="setup_actions">Actions for %1$s</string>
+    <string name="setup_start_from">Start from</string>
+    <string name="setup_empty">Empty setup</string>
+    <string name="setup_copy_existing">Existing setup</string>
+    <string name="setup_export_file">Export file</string>
+    <string name="setup_choose_file">Choose file</string>
+    <string name="setup_name_taken">A setup already has this name.</string>
+    <string name="setup_merge_limit">Merging this file would exceed the limit of 10 setups.</string>
+    <string name="setup_limit">You can have up to 10 setups.</string>
+    <string name="setup_no_vpn">No VPN</string>
+    <string name="setup_other_vpn">Other VPN app</string>
+    <plurals name="setup_summary">
+        <item quantity="one">%1$s · %2$d service</item>
+        <item quantity="other">%1$s · %2$d services</item>
+    </plurals>
+    <string name="setup_import_add">Add as new setup</string>
+    <string name="setup_import_summary">%1$s · %2$s</string>
+</resources>

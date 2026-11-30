@@ -31,16 +31,16 @@ class VpnTileService : TileService() {
         watching?.cancel()
         watching = scope.launch {
             val services = awaitAppServices()
-            combine(services.vpnMonitor.state, services.configStore.config) { network, config ->
+            combine(services.automation.selectedConnection, services.configStore.config) { connected, config ->
                 val vpn = config.vpn
-                when {
+                config.activeSetup.name to when {
                     !vpn.required || vpn.provider == VpnProviderId.None -> Tile.STATE_UNAVAILABLE
-                    network.vpnActive -> Tile.STATE_ACTIVE
+                    connected -> Tile.STATE_ACTIVE
                     else -> Tile.STATE_INACTIVE
                 }
-            }.collect { value ->
+            }.collect { (name, value) ->
                 qsTile?.apply {
-                    label = getString(R.string.app_name)
+                    label = name
                     state = value
                     if (Build.VERSION.SDK_INT >= 29) subtitle = getString(when (value) {
                         Tile.STATE_ACTIVE -> R.string.tile_vpn_on
@@ -65,16 +65,17 @@ class VpnTileService : TileService() {
             val config = services.configStore.config.value
             val vpn = config.vpn
             if (!vpn.required || vpn.provider == VpnProviderId.None) return@launch
-            val connect = !services.vpnMonitor.state.value.vpnActive
+            val connect = !services.automation.isSelectedVpnInUse()
             if (ProcessAuthentication.needsUnlock(config.security)) {
                 val gate = Intent().setClassName(this@VpnTileService, "${packageName}.TileDashboard")
+                    .putExtra(AlarmScheduler.EXTRA_SETUP_ID, config.activeSetupId)
                     .putExtra(TILE_CONNECT, connect).putExtra("open_automation", true)
                 open(gate, services.notifications)
                 return@launch
             }
             val result = if (!connect)
-                services.automation.setVpn(false, "Quick Settings", foreground = true)
-            else services.automation.quickTimer(30, foreground = true)
+                services.automation.setVpn(false, getString(R.string.setup_trigger_tile), foreground = true, setupId = config.activeSetupId)
+            else services.automation.quickTimer(30, foreground = true, setupId = config.activeSetupId)
             val intent = when (result) {
                 is VpnResult.NeedsUser -> result.intent
                 is VpnResult.Failed -> Intent(this@VpnTileService, DashboardActivity::class.java)

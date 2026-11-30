@@ -28,7 +28,7 @@ fun moveService(config: Config, id: String, groupId: String?, index: Int): Confi
         val moved = moveItem(siblings, id, index, Service::id)
         if (moved === siblings) return config
         val replacement = moved.iterator()
-        return config.copy(services = config.services.map { if (it.groupId == groupId) replacement.next() else it })
+        return config.editSetup { setup -> setup.copy(services = setup.services.map { if (it.groupId == groupId) replacement.next() else it }) }
     }
     val remaining = config.services.filterNot { it.id == id }.toMutableList()
     val position = index.coerceIn(0, siblings.size)
@@ -39,7 +39,7 @@ fun moveService(config: Config, id: String, groupId: String?, index: Int): Confi
         else -> remaining.size
     }
     remaining.add(insert, service.copy(groupId = groupId))
-    return config.copy(services = remaining)
+    return config.editSetup { it.copy(services = remaining) }
 }
 
 /** Resolve drop targets against the latest config, including changes that arrived during a drag. */
@@ -56,13 +56,13 @@ fun moveHomeSlot(config: Config, source: String, target: String): Config {
     if (source.startsWith("group:")) {
         val index = config.groups.indexOfFirst { it.id == destination }
         if (index < 0) return config
-        return config.copy(groups = moveItem(config.groups, source.removePrefix("group:"), index, Group::id))
+        return config.editSetup { it.copy(groups = moveItem(it.groups, source.removePrefix("group:"), index, Group::id)) }
     }
     if (!source.startsWith("service:")) return config
     val id = source.removePrefix("service:")
     if (!grouped && targetService != null) {
         val index = config.services.indexOfFirst { it.id == targetService.id }
-        return if (index < 0) config else config.copy(services = moveItem(config.services, id, index, Service::id))
+        return if (index < 0) config else config.editSetup { it.copy(services = moveItem(it.services, id, index, Service::id)) }
     }
     val siblings = config.services.filter { it.groupId == destination }
     val index = if (targetService == null) 0 else siblings.indexOfFirst { it.id == targetService.id }
@@ -70,8 +70,9 @@ fun moveHomeSlot(config: Config, source: String, target: String): Config {
 }
 
 /** Anchors let undo restore the flat layout too, even when different groups were interleaved. */
-data class ServicePosition(val id: String, val groupId: String?, val index: Int, val before: String?, val after: String?) {
+data class ServicePosition(val setupId: String, val id: String, val groupId: String?, val index: Int, val before: String?, val after: String?) {
     fun restore(config: Config): Config {
+        if (config.activeSetupId != setupId) return config
         val service = config.services.find { it.id == id } ?: return config
         if (groupId != null && config.groups.none { it.id == groupId }) return config
         val rest = config.services.filterNot { it.id == id }.toMutableList()
@@ -83,14 +84,14 @@ data class ServicePosition(val id: String, val groupId: String?, val index: Int,
             else -> index.coerceIn(0, rest.size)
         }
         rest.add(restoreAt, service.copy(groupId = groupId))
-        return config.copy(services = rest)
+        return config.editSetup { it.copy(services = rest) }
     }
 
     companion object {
         fun capture(config: Config, id: String): ServicePosition? {
             val index = config.services.indexOfFirst { it.id == id }
             if (index < 0) return null
-            return ServicePosition(id, config.services[index].groupId, index,
+            return ServicePosition(config.activeSetupId, id, config.services[index].groupId, index,
                 config.services.getOrNull(index - 1)?.id, config.services.getOrNull(index + 1)?.id)
         }
     }

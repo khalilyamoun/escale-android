@@ -60,7 +60,7 @@ internal fun serviceOpening(
     var pending by rememberSaveable(stateSaver = pendingSaver) { mutableStateOf<PendingOpen?>(null) }
     var generation by rememberSaveable { mutableLongStateOf(0L) }
     var missing by rememberSaveable { mutableStateOf<String?>(null) }
-    val actions = vpnActions(services, report, onCancel = { generation++; pending = null }, onFailure = {
+    val actions = vpnActions(services, config.activeSetupId, report, onCancel = { generation++; pending = null }, onFailure = {
         val request = pending
         if (request != null && !request.awaitingCommand && request.kind == ServiceKind.App) {
             pending = request.copy(connectionFailed = true)
@@ -71,7 +71,8 @@ internal fun serviceOpening(
         }
     })
 
-    fun active(requestId: Long): Boolean = generation == requestId &&
+    val setupId = config.activeSetupId
+    fun active(requestId: Long): Boolean = generation == requestId && services.configStore.config.value.activeSetupId == setupId &&
         lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !services.configStore.recoveryRequired.value &&
         !ProcessAuthentication.needsUnlock(services.configStore.config.value.security)
 
@@ -105,8 +106,8 @@ internal fun serviceOpening(
         }
         if (ok) {
             if (unverified) Toast.makeText(context, R.string.service_open_without_vpn, Toast.LENGTH_SHORT).show()
-            services.recordOpen(service.id, ItemKind.Service)
-            services.scope.launch { services.automation.recordActivity() }
+            services.recordOpen(service.id, ItemKind.Service, setupId)
+            services.scope.launch { services.automation.recordActivity(setupId) }
         } else {
             onOpenFailed(service.needsVpn)
             if (service.kind == ServiceKind.App) {

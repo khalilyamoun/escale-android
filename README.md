@@ -2,9 +2,10 @@
 
 Badboud keeps a self-hosted service directory on your Android phone. The directory holds links and installed apps, including personal and work-profile copies. The dashboard shows connectivity, check results and the current VPN state, and can connect on demand when a server is unreachable.
 
+- Tap the name at the top left of Home to switch setups. Each setup keeps its own services, VPN, schedules and history. You can keep up to ten for different machines or uses.
 - Organize services into groups, switch between grid, list and compact views, and drag to reorder. Graphite is the default among ten built-in themes.
 - Share a URL from a browser, add it by hand, or select entries from a Flame import. Services open in their configured Android app or a Custom Tab.
-- Run up to ten banner health checks. Services with a reachability URL or linked check show a quality indicator. Hold a service for probe history, HTTP, TLS, latency, group and usage details. A failed probe shows a red cross immediately.
+- Run up to ten health checks per setup. Services with a reachability URL or linked check show a quality indicator. Hold a service for probe history, HTTP, TLS, latency, group and usage details. A failed probe shows a red cross immediately.
 - Connect on a schedule or for 30, 60 or 120 minutes. Idle-off can ask first or disconnect automatically. The event log keeps the last 50 automation events.
 - Enable **Settings → Security → App lock** to require local authentication on launch. Badboud opens the system prompt automatically once the dashboard has focus. Cancelling leaves an Unlock button. Choose immediate locking or a background grace period of 1, 5 or 15 minutes. While enabled, app lock protects the dashboard in Recents and blocks screenshots. VPN notification actions remain available.
 
@@ -69,7 +70,7 @@ Badboud observes the system VPN transport. Android can report a VPN established 
 
 ## Automation
 
-An enabled schedule can protect a session overnight. For example, an ON at 22:00 suspends idle-off until the next scheduled OFF at 14:00. Fixed timers have their own off deadline. From the Quick Settings tile, tap to connect for 30 minutes or disconnect. Long-press for the other durations and automation settings.
+Schedules run for every setup. Switching Home leaves the current VPN connected. Only the setup that owns or uniquely identifies the live VPN can turn it off. An enabled schedule can protect a session overnight. For example, an ON at 22:00 suspends idle-off until the next scheduled OFF at 14:00. Fixed timers have their own off deadline. From the Quick Settings tile, tap to connect for 30 minutes or disconnect. Long-press for the other durations and automation settings.
 
 Safe idle-off asks before disconnecting. Grant notifications for prompts and guided actions. Exact-alarm access improves timing. With inexact alarms or Doze, Android can deliver an alarm late. Optional traffic activity uses whole-device counters.
 
@@ -94,15 +95,16 @@ Badboud allows cleartext HTTP so you can open and probe LAN services that have n
 
 Badboud has no telemetry, ads or remote account. The app makes HTTP requests to the service, health, Flame and icon addresses you configure, including redirects and favicon links returned by those sites. On Android 17 and later, grant local network access for LAN endpoints.
 
-Export or Share saves one dated JSON file with your VPN setup, services, app lock preferences, themes,
+Export or Share saves one dated JSON file with all setups, their services and VPN settings, app lock preferences, themes,
 pins, schedules, probe thresholds and suggestion block list. It may contain private URLs and credentials.
-Import previews the file and offers **Replace all** or **Merge**. Merge keeps local settings and combines
+Import previews the file and offers **Replace all**, **Merge** and, for single-setup backups,
+**Add as new setup**. Merge matches setups by ID or name, keeps local settings and combines
 links by URL and App services by package and profile. A personal copy and a work copy can
 share the same server URL and remain distinct. Replace all can restore app lock after device authentication.
 
 Usage history, probe samples and automation logs stay on the phone. Internal opens are retained for up
-to 90 days or 5,000 events. External app history requires separate Android usage access. Service quality
-keeps the latest 50 probes per service. Disable probes globally in **Settings → Connection quality** or
+to 90 days or 5,000 events per setup. External app history requires separate Android usage access. Service quality
+keeps the latest 50 probes per service. Disable probing for a setup in **Settings → Connection quality** or
 individually in the service editor.
 
 [Implementation notes and device checks](NOTES.md) · [MIT license](LICENSE)

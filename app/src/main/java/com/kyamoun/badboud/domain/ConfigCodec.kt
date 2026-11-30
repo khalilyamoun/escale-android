@@ -13,12 +13,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 
 /** The exported document is also the on-disk format. Unknown fields remain forward compatible. */
 object ConfigCodec {
-    const val CURRENT_SCHEMA = 2
+    const val CURRENT_SCHEMA = 3
     const val MAX_IMPORT_BYTES = 1024 * 1024
     class BackupTooLarge : IllegalArgumentException("Backup exceeds the 1 MiB import limit")
     private val knownKeys = setOf("schemaVersion","vpn","groups","services","checks","appearance","automation",
@@ -32,7 +31,7 @@ object ConfigCodec {
 
     fun encode(config: Config): String = json.encodeToString(validate(config))
 
-    fun decode(text: String): Config = decodeDocument(json.parseToJsonElement(text))
+    fun decode(text: String): Config = decodeWithMigration(text).config
 
     fun decode(input: InputStream): Config {
         val bytes = ByteArrayOutputStream()
@@ -46,8 +45,11 @@ object ConfigCodec {
         }
     }
 
-    private fun decodeDocument(element: JsonElement): Config {
-        val document = element as? JsonObject ?: throw IllegalArgumentException("Configuration must be an object")
+    internal data class DecodedConfig(val config: Config, val migrated: Boolean)
+
+    internal fun decodeWithMigration(text: String): DecodedConfig {
+        val document = json.parseToJsonElement(text) as? JsonObject
+            ?: throw IllegalArgumentException("Configuration must be an object")
         // Pre-versioned files contain at least one original config field. A generic JSON response
         // should never open a destructive "replace all" preview as an empty config.
         require(document.isEmpty() || document.keys.any { it in knownKeys }) { "Unrecognized configuration" }
@@ -55,12 +57,32 @@ object ConfigCodec {
             (it as? JsonPrimitive)?.takeUnless { value -> value.isString }?.intOrNull
                 ?: throw IllegalArgumentException("Invalid schema version")
         } ?: 1
-        val current = when (version) {
-            CURRENT_SCHEMA -> document
-            1 -> migrateAppearance(document)
+        val config = when (version) {
+            CURRENT_SCHEMA -> {
+                require("setups" in document && "activeSetupId" in document) { "Missing setup directory" }
+                json.decodeFromJsonElement<Config>(document)
+            }
+            1 -> migrateToSetups(migrateAppearance(document))
+            2 -> migrateToSetups(document)
             else -> throw IllegalArgumentException("Unsupported configuration schema: $version")
         }
-        return validate(linksWithAppsBecomeApps(json.decodeFromJsonElement<Config>(leaveMinutesToSeconds(current))))
+        return DecodedConfig(validate(config), migrated = version < CURRENT_SCHEMA)
+    }
+
+    private fun migrateToSetups(document: JsonObject): Config {
+        require("setups" !in document && "activeSetupId" !in document) { "Setup directory requires schema 3" }
+        val setupFields = JsonObject(leaveMinutesToSeconds(document) + mapOf(
+            "id" to JsonPrimitive(HOME_SETUP_ID), "name" to JsonPrimitive(DEFAULT_SETUP_NAME),
+        ))
+        val old = json.decodeFromJsonElement<Setup>(setupFields)
+        val sharedKeys = setOf("appearance", "security", "launcher", "pinnedApps", "privacy")
+        val device = json.decodeFromJsonElement<Config>(JsonObject(document.filterKeys { it in sharedKeys }))
+        val blocked = device.privacy.blocked
+        val setup = old.copy(services = old.services.map {
+            if (it.kind == ServiceKind.Link && !it.appPackage.isNullOrBlank()) it.copy(kind = ServiceKind.App) else it
+        }, blockedServices = blocked.filter { it.startsWith("Service:") }.mapTo(mutableSetOf()) { it.substringAfter(':') })
+        return device.copy(setups = listOf(setup),
+            privacy = device.privacy.copy(blocked = blocked.filterNotTo(mutableSetOf()) { it.startsWith("Service:") }))
     }
 
     /** Preview builds stored the leave timer as {"minutes": 0|1|5|10}, where 0 meant off. */
@@ -73,11 +95,6 @@ object ConfigCodec {
         val migrated = leave - "minutes" + if (minutes == 0) emptyMap() else mapOf("seconds" to JsonPrimitive(minutes * 60L))
         return JsonObject(document + ("automation" to JsonObject(automation + ("afterLeave" to JsonObject(migrated)))))
     }
-
-    /** Older links could name an Android app to open instead of the URL; that is an App service now. */
-    private fun linksWithAppsBecomeApps(config: Config): Config = config.copy(services = config.services.map {
-        if (it.kind == ServiceKind.Link && !it.appPackage.isNullOrBlank()) it.copy(kind = ServiceKind.App) else it
-    })
 
     @Serializable
     private data class LegacyAppearance(
@@ -103,18 +120,38 @@ object ConfigCodec {
 
     fun validate(config: Config): Config {
         require(config.schemaVersion == CURRENT_SCHEMA) { "Unsupported configuration schema" }
-        require(config.checks.size <= 10) { "At most 10 health checks are allowed" }
+        require(config.setups.size in 1..MAX_SETUPS) { "Keep between one and ten setups" }
+        requireUnique(config.setups.map { it.id }, "setup")
+        val names = config.setups.map { it.name.trim() }
+        require(names.none { it.isEmpty() } && names.indices.none { i ->
+            names.take(i).any { it.equals(names[i], ignoreCase = true) }
+        }) { "Setup names must be unique" }
+        require(config.setups.any { it.id == config.activeSetupId }) { "Unknown active setup" }
         config.appearance.validate()
-        validateAdditionalSettings(config)
-        require(config.automation.idleOff.minutes in 1..10_080) { "Idle minutes must be between 1 and 10080" }
-        require(config.automation.afterLeave.seconds in LeaveOff.choices) { "Invalid leave timer delay" }
         require(config.security.afterMinutes in setOf(0, 1, 5, 15)) { "Invalid app lock delay" }
-        requireUnique(config.groups.map { it.id }, "group")
-        requireUnique(config.services.map { it.id }, "service")
-        requireUnique(config.checks.map { it.id }, "health check")
-        requireUnique(config.automation.schedules.map { it.id }, "schedule")
-        config.groups.forEach { require(it.name.isNotBlank()) { "Group name is required" } }
-        config.services.forEach {
+        require(config.pinnedApps.all { it.packageName.isNotBlank() && it.className.isNotBlank() && it.profileSerial >= 0 })
+        require(config.pinnedApps.distinctBy { it.id }.size == config.pinnedApps.size)
+        require(config.privacy.blocked.none { it.startsWith("Service:") }) { "Service exclusions must belong to a setup" }
+        val pinned = config.pinnedApps.mapTo(mutableSetOf()) { usageKey(ItemKind.App, it.id) }
+        config.setups.forEach { validateSetup(it, pinned) }
+        return config
+    }
+
+    private fun validateSetup(setup: Setup, pinned: Set<String>) {
+        require(setup.checks.size <= 10) { "At most 10 health checks are allowed" }
+        require(setup.connectionQuality.valid()) { "Invalid quality thresholds" }
+        val possiblePins = pinned + setup.services.map { usageKey(ItemKind.Service, it.id) }
+        require(setup.dockOrder.distinct().size == setup.dockOrder.size && setup.dockOrder.all { it in possiblePins }) {
+            "Invalid dock entry"
+        }
+        require(setup.automation.idleOff.minutes in 1..10_080) { "Idle minutes must be between 1 and 10080" }
+        require(setup.automation.afterLeave.seconds in LeaveOff.choices) { "Invalid leave timer delay" }
+        requireUnique(setup.groups.map { it.id }, "group")
+        requireUnique(setup.services.map { it.id }, "service")
+        requireUnique(setup.checks.map { it.id }, "health check")
+        requireUnique(setup.automation.schedules.map { it.id }, "schedule")
+        setup.groups.forEach { require(it.name.isNotBlank()) { "Group name is required" } }
+        setup.services.forEach {
             require(it.name.isNotBlank()) { "Service name is required" }
             require(isValidServiceUrl(it.kind, it.url)) { "Invalid service URL: ${it.url}" }
             if (it.kind == ServiceKind.App) {
@@ -127,16 +164,16 @@ object ConfigCodec {
             require(it.probeCertificate?.matches(it.url) != false) { "Invalid probe certificate pin" }
             val icon = it.iconUrl
             require(icon.isNullOrBlank() || WebUrl.isValid(icon)) { "Invalid icon URL" }
-            require(it.groupId == null || config.groups.any { group -> group.id == it.groupId }) { "Unknown service group" }
-            require(it.checkId == null || config.checks.any { check -> check.id == it.checkId }) { "Unknown linked health check" }
+            require(it.groupId == null || setup.groups.any { group -> group.id == it.groupId }) { "Unknown service group" }
+            require(it.checkId == null || setup.checks.any { check -> check.id == it.checkId }) { "Unknown linked health check" }
         }
-        config.checks.forEach {
+        setup.checks.forEach {
             require(it.name.isNotBlank()) { "Health check name is required" }
             require(WebUrl.isValid(it.url)) { "Invalid health check URL: ${it.url}" }
             require(it.timeoutMs in 250..60_000) { "Health timeout must be between 250 and 60000 ms" }
             require(it.acceptStatus in setOf("2xx-3xx", "any")) { "Invalid accepted HTTP status" }
         }
-        config.automation.schedules.forEach {
+        setup.automation.schedules.forEach {
             require(it.time.matches(Regex("\\d{2}:\\d{2}"))) { "Schedule time must be HH:mm" }
             val parsed = runCatching {
                 LocalTime.parse(it.time, DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT))
@@ -144,7 +181,6 @@ object ConfigCodec {
             require(parsed.isSuccess) { "Invalid schedule time: ${it.time}" }
             require(it.days.isNotEmpty()) { "Choose at least one schedule day" }
         }
-        return config
     }
 
     private fun requireUnique(ids: List<String>, label: String) {

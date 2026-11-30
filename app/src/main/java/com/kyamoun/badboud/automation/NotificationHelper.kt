@@ -27,37 +27,37 @@ class NotificationHelper(private val context: Context) {
         ))
     }
 
-    fun idlePrompt(minutes: Int, promptAt: Long): Boolean {
+    fun idlePrompt(setupId: String, minutes: Int, promptAt: Long): Boolean {
         return post(PROMPT_ID, base(context.getString(R.string.idle_prompt_title, minutes))
-            .addAction(action(context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_DISCONNECT, promptAt = promptAt))
-            .addAction(action(context.getString(R.string.keep_action, 30), AlarmScheduler.ACTION_KEEP, promptAt = promptAt))
+            .addAction(action(setupId, context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_DISCONNECT, promptAt = promptAt))
+            .addAction(action(setupId, context.getString(R.string.keep_action, 30), AlarmScheduler.ACTION_KEEP, promptAt = promptAt))
             .build())
     }
 
-    fun leavePrompt(reason: String, promptAt: Long): Boolean =
+    fun leavePrompt(setupId: String, reason: String, promptAt: Long): Boolean =
         post(LEAVE_PROMPT_ID, base(context.getString(R.string.leave_prompt_title))
             .setContentText(reason)
-            .addAction(action(context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_LEAVE_DISCONNECT, promptAt = promptAt))
-            .addAction(action(context.getString(R.string.keep_on_action), AlarmScheduler.ACTION_LEAVE_KEEP, promptAt = promptAt))
+            .addAction(action(setupId, context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_LEAVE_DISCONNECT, promptAt = promptAt))
+            .addAction(action(setupId, context.getString(R.string.keep_on_action), AlarmScheduler.ACTION_LEAVE_KEEP, promptAt = promptAt))
             .build())
 
-    fun turnedOff(minutes: Int) {
+    fun turnedOff(setupId: String, minutes: Int) {
         cancelPrompt()
         post(OFF_ID, base(context.getString(R.string.idle_off_title, minutes))
             .setSilent(true)
-            .addAction(action(context.getString(R.string.turn_on_again_action), AlarmScheduler.ACTION_CONNECT))
+            .addAction(action(setupId, context.getString(R.string.turn_on_again_action), AlarmScheduler.ACTION_CONNECT))
             .build())
     }
 
-    fun timers(minutes: Int? = null) {
+    fun timers(setupId: String, minutes: Int? = null) {
         cancelOff()
         post(STATUS_ID, base(context.getString(
             if (minutes == null) R.string.vpn_is_on else R.string.quick_timer_title,
             minutes ?: 0,
         )).setSilent(true)
-            .addAction(action(context.getString(R.string.timer_thirty), AlarmScheduler.ACTION_QUICK, 30))
-            .addAction(action(context.getString(R.string.timer_hour), AlarmScheduler.ACTION_QUICK, 60))
-            .addAction(action(context.getString(R.string.timer_two_hours), AlarmScheduler.ACTION_QUICK, 120))
+            .addAction(action(setupId, context.getString(R.string.timer_thirty), AlarmScheduler.ACTION_QUICK, 30))
+            .addAction(action(setupId, context.getString(R.string.timer_hour), AlarmScheduler.ACTION_QUICK, 60))
+            .addAction(action(setupId, context.getString(R.string.timer_two_hours), AlarmScheduler.ACTION_QUICK, 120))
             .build())
     }
 
@@ -87,12 +87,13 @@ class NotificationHelper(private val context: Context) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
 
-    private fun action(label: String, action: String, minutes: Int = 0, promptAt: Long = -1): NotificationCompat.Action {
+    private fun action(setupId: String, label: String, action: String, minutes: Int = 0, promptAt: Long = -1): NotificationCompat.Action {
         val intent = Intent(context, AutomationReceiver::class.java).setAction(action)
+            .putExtra(AlarmScheduler.EXTRA_SETUP_ID, setupId)
             .putExtra(AlarmScheduler.EXTRA_MINUTES, minutes)
             .putExtra(AlarmScheduler.EXTRA_PROMPT, promptAt)
-        if (promptAt >= 0) intent.data = Uri.Builder().scheme("badboud").authority("prompt")
-            .appendPath(promptAt.toString()).build()
+        intent.data = Uri.Builder().scheme("badboud").authority("prompt")
+            .appendPath(setupId).appendPath(promptAt.toString()).build()
         val pending = PendingIntent.getBroadcast(context, minutes, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Action.Builder(0, label, pending).build()

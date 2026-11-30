@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.SystemClock
 import com.kyamoun.badboud.data.ConfigStore
 import com.kyamoun.badboud.data.StateStore
+import com.kyamoun.badboud.domain.HOME_SETUP_ID
 import com.kyamoun.badboud.domain.LeavePolicy
 import com.kyamoun.badboud.domain.ScheduleCalendar
 import com.kyamoun.badboud.domain.ScheduleEvent
@@ -30,7 +31,7 @@ class AlarmScheduler(
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val preferences = context.getSharedPreferences("alarms", Context.MODE_PRIVATE)
     private val armed = mutableMapOf<String, Long>()
-    private var calendar: ScheduleCalendar? = null
+    private var calendars: Map<String, ScheduleCalendar>? = null
 
     fun canScheduleExact(): Boolean = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
 
@@ -38,32 +39,33 @@ class AlarmScheduler(
     fun reschedule(resetCalendar: Boolean = false, restore: Boolean = false) {
         if (restore) armed.clear()
         val config = configStore.config.value
-        val enabled = config.vpn.required && config.vpn.provider != VpnProviderId.None
-        val schedules = config.automation.schedules.filter { enabled && it.enabled }
         val zone = ZoneId.systemDefault()
-        val previous = if (resetCalendar) null else calendar ?: try {
-            readCalendar(zone)
-        } catch (_: IllegalArgumentException) {
-            null // Rebuild unreadable alarm metadata from the configured schedules.
+        val now = Instant.now()
+        val previous = if (resetCalendar) emptyMap() else calendars ?: readCalendars(zone)
+        val plans = config.setups.associate { setup ->
+            val schedules = setup.automation.schedules.filter { it.enabled && setup.vpn.required &&
+                setup.vpn.provider != VpnProviderId.None }
+            setup.id to ScheduleCalendar.plan(schedules, now, zone, previous[setup.id])
         }
-        val plan = ScheduleCalendar.plan(schedules, Instant.now(), zone, previous)
-        saveCalendar(plan)
+        saveCalendars(plans)
         // Retire identities from the per-schedule alarm implementation on an upgrade.
         preferences.getStringSet("schedule_ids", null)?.let { old ->
             old.forEach { cancel(ACTION_SCHEDULE, it) }
             preferences.edit().remove("schedule_ids").apply()
         }
-        set(ACTION_SCHEDULE, "calendar", plan.entries.minOfOrNull { it.deadline }, calendar = true)
+        set(ACTION_SCHEDULE, "calendar", plans.values.flatMap { it.entries }.minOfOrNull { it.deadline }, calendar = true)
 
         val state = stateStore.state.value
+        val setup = config.setups.find { it.id == state.ownerSetupId }
+        val enabled = setup != null && setup.vpn.required && setup.vpn.provider != VpnProviderId.None
         val on = enabled && monitor.state.value.vpnActive
-        val idle = config.automation.idleOff
-        val idleDeadline = if (on && idle.enabled && !state.scheduledSession &&
+        val idle = setup?.automation?.idleOff
+        val idleDeadline = if (on && idle?.enabled == true && !state.scheduledSession &&
             state.quickOffAt == null && state.pendingChange == null) {
             state.keepUntil ?: (maxOf(state.lastActivity, state.lastPromptAt ?: 0L) + idle.minutes * 60_000L)
         } else null
         set(ACTION_IDLE, "idle", idleDeadline)
-        val leaveDeadline = if (enabled && config.automation.afterLeave.enabled &&
+        val leaveDeadline = if (enabled && setup.automation.afterLeave.enabled &&
             state.leaveCycle?.promptAt == null && state.pendingChange == null) {
             LeavePolicy.alarmAt(state.leaveCycle?.deadline, state.leaveProtectedUntil)
         } else null
@@ -72,14 +74,24 @@ class AlarmScheduler(
         set(ACTION_VERIFY, "verify", state.pendingChange?.takeUnless { it.guidedTimer }?.verifyAt)
     }
 
-    /** Consume the newest event since the armed deadline. An OFF at the same time wins. */
-    fun dueSchedule(): ScheduleEvent? {
-        val now = Instant.now()
+    /** One latest occurrence per setup. The stable setup order breaks simultaneous ON ties. */
+    fun dueSchedules(now: Instant): List<Pair<String, ScheduleEvent>> {
         val zone = ZoneId.systemDefault()
-        val plan = calendar ?: return null
-        val event = plan.due(now, zone) ?: return null
-        saveCalendar(ScheduleCalendar.plan(plan.entries.map { it.schedule }, now, zone))
-        return event
+        val plans = calendars ?: return emptyList()
+        val due = plans.mapNotNull { (id, plan) -> plan.due(now, zone)?.let { id to it } }
+        if (due.isEmpty()) return emptyList()
+        val consumed = due.map { it.first }.toSet()
+        saveCalendars(plans.mapValues { (id, plan) ->
+            if (id in consumed) ScheduleCalendar.plan(plan.entries.map { it.schedule }, now, zone) else plan
+        })
+        return due
+    }
+
+    private fun readCalendars(zone: ZoneId): Map<String, ScheduleCalendar> = try {
+        preferences.getString("setup_occurrences", null)?.let { Json.decodeFromString<Map<String, ScheduleCalendar>>(it) }
+            ?: readCalendar(zone)?.let { mapOf(HOME_SETUP_ID to it) }.orEmpty()
+    } catch (_: IllegalArgumentException) {
+        emptyMap()
     }
 
     private fun readCalendar(zone: ZoneId): ScheduleCalendar? {
@@ -96,10 +108,10 @@ class AlarmScheduler(
         }
     }
 
-    private fun saveCalendar(plan: ScheduleCalendar) {
-        if (calendar == plan) return
-        preferences.edit().putString("occurrences", Json.encodeToString(plan)).remove("calendar").remove("next").apply()
-        calendar = plan
+    private fun saveCalendars(plans: Map<String, ScheduleCalendar>) {
+        if (calendars == plans && calendars?.keys?.toList() == plans.keys.toList()) return
+        preferences.edit().putString("setup_occurrences", Json.encodeToString(plans)).remove("occurrences").remove("calendar").remove("next").apply()
+        calendars = plans
     }
 
     fun delivered(action: String?) { armed.remove(action) }
@@ -148,6 +160,7 @@ class AlarmScheduler(
         const val ACTION_LEAVE_DISCONNECT = "com.kyamoun.badboud.LEAVE_DISCONNECT"
         const val ACTION_LEAVE_KEEP = "com.kyamoun.badboud.LEAVE_KEEP"
         const val ACTION_QUICK = "com.kyamoun.badboud.QUICK"
+        const val EXTRA_SETUP_ID = "setup_id"
         const val EXTRA_MINUTES = "minutes"
         const val EXTRA_PROMPT = "prompt"
     }

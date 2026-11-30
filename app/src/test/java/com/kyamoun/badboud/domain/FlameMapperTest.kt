@@ -9,7 +9,7 @@ class FlameMapperTest {
     @Test fun importsDistinctBookmarksWithNamedFragments() {
         val apps = """[{"url":"https://lab/ui#status"},{"url":"https://lab/ui#backups"}]"""
         val preview = FlameMapper.map(apps, "[]")
-        val local = Config(services = listOf(Service("local", "Status", "https://lab/ui#status")))
+        val local = Config().editSetup { it.copy(services = listOf(Service("local", "Status", "https://lab/ui#status"))) }
         val merged = FlameMapper.merge(local, preview, preview.services.map { it.id }.toSet())
         assertEquals(listOf("https://lab/ui#status", "https://lab/ui#backups"), merged.services.map { it.url })
     }
@@ -33,7 +33,7 @@ class FlameMapperTest {
 
     @Test fun mergesOnlyCheckedRowsAndDedupesAgainstExistingUrls() {
         val preview = FlameMapper.map(apps, categories)
-        val config = Config(services = listOf(Service("existing", "Media", "https://media.example.test")))
+        val config = Config().editSetup { it.copy(services = listOf(Service("existing", "Media", "https://media.example.test"))) }
         val merged = FlameMapper.merge(config, preview, preview.services.map { it.id }.toSet())
         assertEquals(2, merged.services.size)
         assertEquals(1, merged.groups.size)
@@ -48,7 +48,7 @@ class FlameMapperTest {
     @Test fun reimportAfterEditingAnImportedUrlKeepsBothValidServices() {
         val preview = FlameMapper.map(apps, categories)
         val media = preview.services.first()
-        val existing = Config(services = listOf(media.copy(url = "https://elsewhere.test")))
+        val existing = Config().editSetup { it.copy(services = listOf(media.copy(url = "https://elsewhere.test"))) }
         val merged = FlameMapper.merge(existing, preview, setOf(media.id))
         assertEquals(listOf("https://elsewhere.test", media.url), merged.services.map { it.url })
         assertEquals(merged, ConfigCodec.validate(merged))

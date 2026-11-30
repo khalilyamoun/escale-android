@@ -25,10 +25,10 @@ class ProbeCertificateTest {
         assertEquals("https://[::1]",pin.origin)
         assertFalse(pin.copy(sha256 = "12").matches(url))
         assertFalse(pin.copy(origin = "https://[::1]/malformed").matches(url))
-        val config = Config(services = listOf(Service("s","Dashboard",url,probeCertificate=pin)))
+        val config = Config().editSetup { it.copy(services = listOf(Service("s","Dashboard",url,probeCertificate=pin))) }
         assertEquals(config,ConfigCodec.decode(ConfigCodec.encode(config)))
         assertThrows(IllegalArgumentException::class.java) {
-            ConfigCodec.validate(config.copy(services = listOf(config.services.single().copy(url = "https://different"))))
+            ConfigCodec.validate(config.editSetup { it.copy(services = listOf(config.services.single().copy(url = "https://different"))) })
         }
     }
 }

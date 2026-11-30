@@ -1,4 +1,5 @@
 <resources>
+    <string name="q_service_probe">Service probe</string>
     <string name="q_title">Connection quality</string>
     <string name="q_measure">Probe service URLs</string>
     <string name="q_limit_ms">Median below (ms)</string>

@@ -49,7 +49,7 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
         }
     }
     val theme = LocalTheme.current
-    val counts by produceState<OpenCounts?>(null,service.id) { value = services.usage.counts(ItemKind.Service,service.id,false) }
+    val counts by produceState<OpenCounts?>(null,service.id) { value = services.usage.counts(config.activeSetupId, ItemKind.Service,service.id,false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(service.id) { while(true) { now=System.currentTimeMillis(); delay(15_000) } }
     val dash = stringResource(R.string.q_no_value)
@@ -124,7 +124,7 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                 commands.forEach { cmd ->
                     val label = when {
                         cmd==ServiceCommand.Pin && key in config.dockKeys() -> R.string.unpin_from_home
-                        cmd==ServiceCommand.Block && key in config.privacy.blocked -> R.string.allow_suggestions
+                        cmd==ServiceCommand.Block && key in config.blockedSuggestions -> R.string.allow_suggestions
                         cmd==ServiceCommand.Delete && isApp -> R.string.service_remove
                         else -> cmd.label
                     }

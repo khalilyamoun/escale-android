@@ -1,0 +1,16 @@
+<resources>
+    <string name="setup_vpn_disconnect_first">Disconnect the VPN in %1$s first.</string>
+    <string name="setup_vpn_request_busy">Finish the VPN request in %1$s first.</string>
+    <string name="setup_vpn_unmatched">Skipped because this setup does not own the current VPN.</string>
+    <string name="shared_tailscale_provider">These setups use the same Tailscale app. Switch tailnets in Tailscale.</string>
+    <string name="shared_vpn_provider">These setups use the same VPN app. Only one connection can run at a time.</string>
+    <string name="setup_idle_rearm">Rearm</string>
+    <string name="setup_reschedule">Reschedule</string>
+    <string name="setup_alarms_restored">Alarms restored</string>
+    <string name="setup_trigger_notification">Notification</string>
+    <string name="setup_trigger_idle">Idle alarm</string>
+    <string name="setup_trigger_manual">Manual</string>
+    <string name="setup_trigger_timer_expired">Quick timer expired</string>
+    <string name="setup_trigger_schedule">Schedule %1$s</string>
+    <string name="setup_trigger_tile">Quick Settings</string>
+</resources>

@@ -12,7 +12,7 @@ fun usageKey(kind: ItemKind, id: String) = "${kind.name}:$id"
 
 @Serializable data class OpenEvent(
     val id: String, val kind: ItemKind, val time: Long, val hour: Int, val isoDay: Int,
-    val route: LinkRoute? = null, val external: Boolean = false,
+    val route: LinkRoute? = null, val external: Boolean = false, val setupId: String = HOME_SETUP_ID,
 )
 data class Suggestible(val id: String, val kind: ItemKind, val needsVpn: Boolean = false, val unreachable: Boolean = false) {
     val key = usageKey(kind, id)

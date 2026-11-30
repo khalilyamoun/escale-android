@@ -39,18 +39,23 @@ internal class DashboardRefresh(private val events: MutableSharedFlow<RefreshReq
 @Composable
 internal fun dashboardRefresh(services: AppServices, config: Config, visible: Boolean, home: Boolean): DashboardRefresh {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val events = remember { MutableSharedFlow<RefreshRequest>(extraBufferCapacity = 8) }
+    val setupId = config.activeSetupId
+    val events = remember(setupId) { MutableSharedFlow<RefreshRequest>(extraBufferCapacity = 8) }
     val probes = remember(config.services) {
         config.services.filter { it.probeEnabled && it.url.isNotBlank() }.map { Triple(it.id,it.url,it.probeCertificate) }.toSet()
     }
     val checks = remember(config.checks) { config.checks.toSet() }
-    LaunchedEffect(lifecycle, visible, home, checks, probes, config.connectionQuality.enabled) {
+    LaunchedEffect(lifecycle, setupId, visible, home, checks, probes, config.connectionQuality.enabled) {
         if (!visible) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             screenPower(services.context).collectLatest { on ->
                 if (on) coroutineScope {
-                    fun refreshHealth() = launch { services.healthChecker.refresh(services.configStore.config.value.checks) }
-                    fun refreshProbes(ids: Set<String>? = null) = launch { if (home) services.probes.refresh(ids) }
+                    fun refreshHealth() = launch {
+                        if (services.configStore.config.value.activeSetupId == setupId) {
+                            services.healthChecker.refresh(setupId, config.checks)
+                        }
+                    }
+                    fun refreshProbes(ids: Set<String>? = null) = launch { if (home) services.probes.refresh(setupId, ids) }
                     refreshHealth()
                     refreshProbes()
                     if (home) {

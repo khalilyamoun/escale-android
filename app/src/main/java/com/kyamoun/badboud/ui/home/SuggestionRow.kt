@@ -49,7 +49,7 @@ internal fun homeSuggestions(services: AppServices, config: Config, history: Map
     // Only changes to eligibility, history consent or explicit layout settings invalidate a ranking between resumes.
     val eligibleApps = remember(appsById) { appsById.keys }
     val eligibleServices = remember(config.services) { config.services.map { it.id to it.needsVpn }.toSet() }
-    val excluded = config.privacy.blocked + if (options.position == SuggestionPosition.AboveDock)
+    val excluded = config.blockedSuggestions + if (options.position == SuggestionPosition.AboveDock)
         config.dockKeys() else emptyList()
     var ranked by remember(cleared) { mutableStateOf(emptyList<Suggestible>()) }
     LaunchedEffect(lifecycle,options,eligibleApps,eligibleServices,excluded,cleared,config.privacy.includeExternal) {
@@ -60,7 +60,7 @@ internal fun homeSuggestions(services: AppServices, config: Config, history: Map
                 val down = serverDown
                 val inventory = apps
                 ranked = withContext(Dispatchers.IO) {
-                    val events = services.usage.snapshot(current.privacy.includeExternal,inventory)
+                    val events = services.usage.snapshot(current.activeSetupId,current.privacy.includeExternal,inventory)
                     val now = ZonedDateTime.now()
                     val candidates = current.services.map { service ->
                         val series = probes[service.id]?.takeIf { it.url == service.url }

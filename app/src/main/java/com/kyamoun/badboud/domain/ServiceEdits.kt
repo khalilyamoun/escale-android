@@ -1,7 +1,13 @@
 package com.kyamoun.badboud.domain
 
 /** Save against the latest directory. A missing edited row or a colliding draft ID is a conflict. */
-internal fun Config.saveServiceDraft(original: Service?, draft: Service, group: Group?): Config? {
+internal fun Config.saveServiceDraft(original: Service?, draft: Service, group: Group?, setupId: String = activeSetupId): Config? {
+    val setup = setups.firstOrNull { it.id == setupId } ?: return null
+    val saved = setup.saveServiceDraft(original, draft, group) ?: return null
+    return editSetup(setupId) { saved }
+}
+
+private fun Setup.saveServiceDraft(original: Service?, draft: Service, group: Group?): Setup? {
     val current = services.firstOrNull { it.id == draft.id }
     val updated = if (original == null) {
         if (current != null) return takeIf { current == draft }

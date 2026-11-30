@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -65,7 +66,7 @@ class BadboudApp : Application() {
         })
         scope.launch {
             services.await().configStore.config.map {
-                it.automation.afterLeave.enabled && it.vpn.required && it.vpn.provider != VpnProviderId.None
+                it.setups.any { setup -> setup.automation.afterLeave.enabled && setup.vpn.required && setup.vpn.provider != VpnProviderId.None }
             }.distinctUntilChanged().collect { enabled -> serviceTabs.setEnabled(enabled) }
         }
     }
@@ -115,21 +116,26 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
     val configStore = ConfigStore(context)
     val stateStore = StateStore(context)
     val launcherApps = AppCatalog(context, scope)
-    val usage = UsageHistory(context)
+    val usage = UsageHistory(context, configStore)
     val probes = ProbeHistory(context, configStore, stateStore)
 
     init {
         scope.launch(Dispatchers.IO) {
-            configStore.config.map { it.privacy.includeExternal }.distinctUntilChanged().collect { enabled ->
-                try { usage.setExternalPolling(enabled) } catch (_: java.io.IOException) { /* Retried on resume. */ }
+            combine(configStore.config, configStore.recoveryRequired) { config, recovering ->
+                if (recovering) null else Triple(config.activeSetupId, config.setups.map { it.id }, config.privacy.includeExternal)
+            }.distinctUntilChanged().collect { settings ->
+                if (settings != null) {
+                    try { usage.setExternalPolling(settings.third) } catch (_: java.io.IOException) { /* Retried on resume. */ }
+                }
             }
         }
     }
 
     fun recordAppOpen(id: String) = recordOpen(id, ItemKind.App)
-    fun recordOpen(id: String, kind: ItemKind) {
+    fun recordOpen(id: String, kind: ItemKind, setupId: String = configStore.config.value.activeSetupId) {
+        if (configStore.recoveryRequired.value) return
         val vpn = vpnMonitor.state.value.vpnActive
-        scope.launch { try { usage.record(id,kind,vpn) } catch (_: java.io.IOException) { /* Opening remains available. */ } }
+        scope.launch { try { usage.record(setupId,id,kind,vpn) } catch (_: java.io.IOException) { /* Opening remains available. */ } }
     }
     val healthChecker = HealthChecker()
     val faviconCache = FaviconCache(context)
@@ -139,7 +145,7 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
     val notifications = NotificationHelper(context)
     val scheduler = AlarmScheduler(context, configStore, stateStore, vpnMonitor)
     val automation = AutomationEngine(
-        context, configStore, stateStore, vpnMonitor, vpnRegistry, notifications, scheduler, scope, leaveVisibility
+        context, configStore, stateStore, vpnMonitor, notifications, scheduler, scope, leaveVisibility
     )
 }
 

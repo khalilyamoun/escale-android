@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class UsageRankingTest {
+    @Test fun legacyOpensBelongToTheMigratedSetupAndNewOpensRetainTheirSetupId() {
+        val legacy = """{"id":"s","kind":"Service","time":100,"hour":12,"isoDay":5}"""
+        val event = ConfigCodec.json.decodeFromString(OpenEvent.serializer(), legacy)
+        assertEquals(HOME_SETUP_ID, event.setupId)
+        val work = event.copy(setupId = "work")
+        val encoded = ConfigCodec.json.encodeToString(OpenEvent.serializer(), work)
+        assertEquals(work, ConfigCodec.json.decodeFromString(OpenEvent.serializer(), encoded))
+    }
+
     private val now = 100L*86_400_000
     private val wifi = LinkRoute(false,LinkNetwork.Wifi)
     private val context = RankingContext(now,0,7,wifi,false)

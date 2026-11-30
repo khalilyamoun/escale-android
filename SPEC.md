@@ -60,19 +60,25 @@ first, in safe mode).
 
 ```
 Config {
-  schemaVersion: Int = 2
-  vpn: VpnConfig
-  groups: List<Group>          // ordered, e.g. "Media", "Monitoring"
-  services: List<Service>      // ordered within group
-  checks: List<HealthCheck>    // 0..10
+  schemaVersion: Int = 3
+  activeSetupId: String
+  setups: List<Setup>          // 1..10, in switcher order
   appearance: Appearance
-  automation: Automation
   security: AppLock { enabled, afterMinutes: 0|1|5|15 }
   launcher: LauncherOptions { hideStatusBar, immersive, showWallpaper }
   pinnedApps: List<PinnedApp { packageName, className, profileSerial }>
+  privacy: UsagePreferences { includeExternal, blocked: Set<app keys> }
+}
+Setup {
+  id, name                     // unique IDs and nonblank, case-insensitively unique names
+  vpn: VpnConfig
+  groups: List<Group>
+  services: List<Service>
+  checks: List<HealthCheck>    // 0..10 per setup
   dockOrder: ordered list of typed app and service IDs
-  privacy: UsagePreferences { includeExternal, blocked: Set<kind and ID> }
+  automation: Automation
   connectionQuality: QualitySettings { enabled, latency and loss thresholds }
+  blockedServices: Set<service ID>
 }
 VpnConfig { required: Boolean, provider: VpnProviderId, tunnelName: String?,
             customPackage: String?, connectBeforeOpen: Boolean = false }
@@ -104,22 +110,31 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
 
 ## Screens
 
-1. **First run (setup)**: 4 short steps, each skippable, all editable later in
+1. **First run (setup)**: Five short steps, each skippable, all editable later in
    Settings:
-   1. VPN: "Do you need a VPN to reach your services?" → No / Yes → pick the
+   1. Name the first setup (default “Home”). Explain that a setup keeps its own services and VPN.
+      Give a home lab and a work example. Further setups are optional and available from the title on Home.
+   2. VPN: "Do you need a VPN to reach your services?" → No / Yes → pick the
       provider (list below; installed apps first, detected via PackageManager).
       For WireGuard ask the tunnel name. For "Other app", pick from installed
       apps that are VPN apps if detectable, else any launchable app.
-   2. Services: add manually, import from a Flame URL, import a JSON file, or
+   3. Services: add manually, import from a Flame URL, import a JSON file, or
       skip. Pick the theme and layout with a live preview.
-   3. Health checks: 0 to 10 URLs (suggest the first service URL as the first
+   4. Health checks: 0 to 10 URLs (suggest the first service URL as the first
       check). Allow skipping.
-   4. Automation: idle-off (off/30 min/1 h/2 h, hard/safe) and optional
+   5. Automation: idle-off (off/30 min/1 h/2 h, hard/safe) and optional
       schedules. Ask for notification and exact-alarm permission here, only if
       automation is turned on, with a one-line reason.
 2. **Home**: the services (grid/list/compact, grouped or not), a slim status
    bar on top: the connectivity state + the health summary (e.g. `6/7`), and a
-   VPN control (state + toggle + "on for 30 min" quick action). Pull to refresh
+   VPN control (state + toggle + "on for 30 min" quick action).
+   The active setup name and chevron at top left open a switcher, including on a single-setup install.
+   Each row shows its name, provider and service count. A check marks the active setup. Add opens
+   the name and VPN form, with an optional copy or export-file source. Manage and Settings → Setups
+   support selecting, renaming, ordering, duplicating and deleting with named confirmation. The last setup
+   stays available. A copy receives fresh setup, service, group, check and schedule IDs and starts with
+   empty local history. Switching closes directory overlays, starts at the top and refreshes the new
+   setup’s checks and probes. Pull to refresh
    runs the checks. A tap opens a link in a Custom Tab or its configured native app.
    An App service launches its installed app in the selected profile.
    Search matches service names, hosts, groups and App package names. Ctrl+K opens search, Ctrl+N adds a service,
@@ -144,7 +159,7 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
    Flame), about (version, link to source).
 
 Share target: `ACTION_SEND` with `text/plain` containing a URL opens Add service
-prefilled.
+prefilled. The editor defaults to the active setup and offers the other setups as save destinations.
 
 ## Reachability and the banner
 
@@ -255,6 +270,24 @@ class. Write each provider's intents and quirks in `docs/vpn-providers.md`.
 
 ### Automation engine
 
+Every setup has a schedule calendar. Android supplies one VPN network at a time. The engine
+records the owning setup, provider, tunnel and network handle independently of the Home selection.
+
+- Background ON may start a free VPN or maintain its own session. It skips another setup’s
+  active or pending connection. Simultaneous ON occurrences use the saved setup order.
+  A skipped occurrence is logged and the next occurrence keeps its usual time.
+- OFF, idle, leave and quick expiry act only on a matching session. A manual Connect can
+  use an unattributed VPN. If another setup owns the live VPN or has a pending command, the
+  request names that setup. Finish its request and disconnect there before connecting from
+  the other setup. An external VPN is eligible for automatic control only when the app can identify
+  exactly one matching setup. A named tunnel needs verification. The app cannot select a Tailscale tailnet.
+- Switching Home leaves the VPN connected. Leaving its owner’s dashboard starts the configured
+  leave countdown, including when switching to another setup. Returning to the owner cancels it.
+  A scheduled session or quick timer protects against idle and leave actions, as does an explicit
+  Keep hold for its duration. A new VPN network invalidates the old timers and prompts.
+- Automation log entries retain the setup name at the time of the event. The tile identifies the
+  active setup and uses that setup for its action, including after authentication.
+
 All automation is driven by `AlarmManager` alarms → a `BroadcastReceiver` →
 `goAsync()` + a coroutine, with no permanent foreground service and no polling
 loop. Use `setExactAndAllowWhileIdle` when `canScheduleExactAlarms()`, else
@@ -267,12 +300,12 @@ changes.
   schedule ON starts a "scheduled session": idle-off does not turn the VPN off
   until the next schedule OFF (the Immich night backup use case: ON 22:00, OFF
   14:00).
-- **Idle-off**: activity = (a) the app is in the foreground, (b) the user
-  opened a service from the app, (c) optionally (`countDeviceTraffic`)
+- **Idle-off**: activity = (a) the owning setup is open in the foreground, (b) the user
+  opened one of its services, (c) optionally (`countDeviceTraffic`)
   device-wide traffic from `TrafficStats.getTotalRxBytes/TxBytes` above
   ~200 KB/min since the last check. Third-party apps' traffic cannot be read
   per app on modern Android; say so in the setting's one-line description. When
-  the VPN is on and was turned on by us or is on while idle-off is enabled,
+  idle-off is enabled and the live VPN belongs to this setup,
   schedule an alarm at lastActivity + idleMinutes. When it fires:
   - recompute. If there was activity since, re-arm.
   - Hard: disconnect, log it, post a quiet notification "VPN turned off after
@@ -285,7 +318,7 @@ changes.
 - **Turn off after leaving Badboud** offers Off (default), Immediately, 30 s, 1 min, 5 min and 10 min.
   Start the timer when the last activity stops, including screen-off, closing the app,
   swiping it away or opening another app from the dashboard or home launcher. Rotation
-  and theme changes preserve the visit. Starting either dashboard cancels the timer,
+  and theme changes preserve the visit. Returning to the owning setup in either dashboard cancels the timer,
   including when its lock screen appears. A service Custom Tab that reports visibility
   through its session extends the visit until the tab hides. Browsers without callbacks
   use the activity stop time.
@@ -317,14 +350,18 @@ Settings offers Export, Share and Import. Export and Share produce the same UTF-
 full custom themes, selected theme, VPN, schedules, checks, app lock, pin identities, probe thresholds,
 certificate pins, service notes and suggestion exclusions. Share uses a read-only temporary grant on a cache FileProvider URI.
 
-Import validates the document and previews service, check and custom-theme counts. Replace all
+Import validates the document and previews setups, services, checks and custom themes. Replace all
 restores the entire config. Enabling app lock through restore requires local authentication.
-Merge preserves device settings (including the local idle and leave timers) and current order, appends links by unique URL and App
+Merge matches setups by ID, then by case-insensitive name. It appends unmatched setups within
+the ten-setup limit. Within a match, it preserves the local VPN, timers, thresholds and order, appends links by unique URL and App
 services by package and profile serial, combines pins and
 schedules, and resolves incoming group/check references. Up to ten checks fit. Matching custom
 theme IDs retain their local definition and incoming name collisions receive a numeric suffix.
-Schema 1 migrates on read. Existing services with no kind decode as Link in schema 2.
-Probes, usage events, VPN runtime state, OS roles and permission grants
+Add as new setup is available for a single-setup document, including a migrated backup. It
+creates fresh IDs and preserves device settings. A schema 1 or 2 document becomes one setup
+named “Home” with the legacy IDs, order and settings. The active setup ID must exist. Appearance,
+app lock, launcher preferences, app pins and privacy controls are shared across setups.
+All setups and device settings travel in one document. Probes, usage events, VPN runtime state, OS roles and permission grants
 stay on the device. A malformed local config is archived as `config.corrupt-<time>.json` and starts empty.
 
 ## Home screen role
@@ -348,8 +385,9 @@ dock mixes service IDs with app components and profile serials in one saved orde
 
 Each theme controls placement (off, top, above dock), a count of 3–6, and an optional heading.
 Graphite starts with four suggestions at the top. Each successful service or app open records its
-identity, local hour, weekday, timestamp, VPN state and network transport. The separate local history
-retains up to 5,000 events over 90 days. Privacy can clear history or request special access for
+identity, setup ID, local hour, weekday, timestamp, VPN state and network transport. Each setup
+retains up to 5,000 events over 90 days and ranks only its own history. External events use the active
+setup’s collection interval. Clear history in Privacy clears every setup. Privacy can clear history or request special access for
 external foreground app events. Android supplies timestamps for external events but no historical
 network route. Access can be denied or revoked at any time.
 
@@ -372,7 +410,7 @@ From visible, screen-on Home, probe each enabled service with a URL on resume, p
 every 60 seconds. Limit concurrency to four and total elapsed time to five seconds per probe. Use HEAD,
 retry unsupported HEAD with a one-byte ranged GET and follow at most three HTTP redirects. Any HTTP
 response, including 401 or 500, demonstrates reachability. Health checks keep their independent HTTP
-acceptance rules. Global and per-service switches control probing.
+acceptance rules. Setup and per-service switches control probing.
 
 | Level | Median response time | Loss in the last ten |
 | --- | --- | --- |
@@ -457,7 +495,7 @@ Internal-tool feel, no "AI slop":
   (days of week, DST change, time-zone change, overnight ranges), idle-off
   decision logic (pure function: inputs → Disarm | Rearm(at) | Prompt | TurnOff),
   banner state selection, Flame JSON mapping, config JSON round-trip and
-  migration from schemaVersion 1, health status parsing.
+  migration from schemas 1 and 2, setup identity, duplication, targeted imports, VPN ownership and health status parsing.
 - Keep Android-free logic in pure Kotlin classes (`domain/`) so it is testable.
 - Lint must pass with no errors (`./gradlew lintRelease`).
 - Strings in `strings.xml` (English only for now).

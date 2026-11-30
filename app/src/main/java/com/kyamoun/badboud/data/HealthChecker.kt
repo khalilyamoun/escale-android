@@ -21,27 +21,31 @@ class HealthChecker {
     private val workers = HttpWorkers(10)
     private val mutex = Mutex()
     private val latestRequest = AtomicLong()
+    private var previousSetup: String? = null
     private var previousChecks = emptyMap<String, HealthCheck>()
-    private val _results = MutableStateFlow<Map<String, HealthResult>>(emptyMap())
-    val results: StateFlow<Map<String, HealthResult>> = _results.asStateFlow()
+    private val _results = MutableStateFlow<Map<String, Map<String, HealthResult>>>(emptyMap())
+    val results: StateFlow<Map<String, Map<String, HealthResult>>> = _results.asStateFlow()
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
-    suspend fun refresh(checks: List<HealthCheck>) {
+    suspend fun refresh(setupId: String, checks: List<HealthCheck>) {
         val request = latestRequest.incrementAndGet()
         mutex.withLock {
             // Pull-to-refresh, lifecycle and VPN changes can arrive during the same slow request.
             if (request != latestRequest.get()) return
             val definitions = checks.take(10).associateBy { it.id }
-            val current = _results.value.filterKeys { definitions[it] == previousChecks[it] && it in definitions }
-            _results.value = current
+            val current = _results.value[setupId].orEmpty().filterKeys {
+                previousSetup == setupId && definitions[it] == previousChecks[it] && it in definitions
+            }
+            previousSetup = setupId
+            _results.value = mapOf(setupId to current)
             previousChecks = definitions
             _refreshing.value = true
             try {
                 val checked = coroutineScope {
                     definitions.values.map { check -> async { runCheck(check, current[check.id]) } }.awaitAll()
                 }
-                _results.value = checked.associateBy { it.checkId }
+                _results.value = mapOf(setupId to checked.associateBy { it.checkId })
             } finally {
                 _refreshing.value = false
             }

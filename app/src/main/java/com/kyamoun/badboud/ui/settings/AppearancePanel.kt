@@ -88,9 +88,9 @@ internal fun HomePreview(services: AppServices, theme: Theme, realServices: List
                     color = ui.colors.text)
                 val appearance = Appearance(layoutOverride = theme.layout, columnsOverride = theme.columns,
                     iconStyleOverride = theme.iconStyle, showAddresses = showAddresses)
-                val history by services.probes.history.collectAsStateWithLifecycle()
-                val checks by services.healthChecker.results.collectAsStateWithLifecycle()
                 val config by services.configStore.config.collectAsStateWithLifecycle()
+                val history = services.probes.history.collectAsStateWithLifecycle().value[config.activeSetupId].orEmpty()
+                val checks = services.healthChecker.results.collectAsStateWithLifecycle().value[config.activeSetupId].orEmpty()
                 val indicator: @Composable (Service) -> Unit = { service ->
                     val series = if (!samples) history[service.id] else remember(service.id) {
                         val latency = when (service.id) { "photos" -> 75L; "files" -> 210L; else -> 440L }

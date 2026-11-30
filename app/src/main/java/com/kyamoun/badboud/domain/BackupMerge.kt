@@ -1,7 +1,40 @@
 package com.kyamoun.badboud.domain
 
+internal class SetupLimitExceeded : IllegalArgumentException("Merge would exceed ten setups")
+
 /** Local settings and order take precedence. Incoming references follow their imported records. */
 fun mergeBackup(local: Config, incoming: Config): Config {
+    val setups = local.setups.toMutableList()
+    val incomingIds = incoming.setups.mapTo(mutableSetOf()) { it.id }
+    for (setup in incoming.setups) {
+        val byId = setups.indexOfFirst { it.id == setup.id }
+        // Reserve exact-ID matches before trying names, even when they occur later in the file.
+        val index = if (byId >= 0) byId else setups.indexOfFirst {
+            it.id !in incomingIds && it.name.trim().equals(setup.name.trim(), ignoreCase = true)
+        }
+        if (index >= 0) {
+            setups[index] = mergeSetup(setups[index], setup, local.pinnedApps, incoming.pinnedApps)
+        } else {
+            if (setups.size >= MAX_SETUPS) throw SetupLimitExceeded()
+            setups += setup.copy(name = local.copy(setups = setups).nextSetupName(setup.name))
+        }
+    }
+    val themes = local.appearance.customThemes.toMutableList()
+    for (theme in incoming.appearance.customThemes) {
+        if (themes.none { it.id == theme.id }) {
+            val names = (BuiltInThemes.all + themes).map { it.name.lowercase() }.toSet()
+            var name = theme.name
+            var n = 2
+            while (name.lowercase() in names) name = "${theme.name} (${n++})"
+            themes += theme.copy(name = name)
+        }
+    }
+    return local.copy(setups = setups, appearance = local.appearance.copy(customThemes = themes),
+        pinnedApps = (local.pinnedApps + incoming.pinnedApps).distinctBy { it.id },
+        privacy = local.privacy.copy(blocked = local.privacy.blocked + incoming.privacy.blocked))
+}
+
+private fun mergeSetup(local: Setup, incoming: Setup, localPins: List<PinnedApp>, incomingPins: List<PinnedApp>): Setup {
     val groups = local.groups.toMutableList()
     val groupIds = incoming.groups.associate { group ->
         val id = groups.firstOrNull { it.name.equals(group.name, true) }?.id
@@ -19,8 +52,7 @@ fun mergeBackup(local: Config, incoming: Config): Config {
         check.id to id
     }
     val services = local.services.toMutableList()
-    val block = local.privacy.blocked.toMutableSet()
-    incoming.privacy.blocked.filterTo(block) { it.startsWith("App:") }
+    val blocked = local.blockedServices.toMutableSet()
     val serviceIds = incoming.services.associate { service ->
         val match = when (service.kind) {
             ServiceKind.Link -> {
@@ -33,18 +65,8 @@ fun mergeBackup(local: Config, incoming: Config): Config {
         val id = match?.id ?: uniqueId(service.id, services.map(Service::id)).also {
             services.add(service.copy(id = it, groupId = groupIds[service.groupId], checkId = checkIds[service.checkId]))
         }
-        if (usageKey(ItemKind.Service,service.id) in incoming.privacy.blocked) block += usageKey(ItemKind.Service,id)
+        if (service.id in incoming.blockedServices) blocked += id
         service.id to id
-    }
-    val themes = local.appearance.customThemes.toMutableList()
-    for (theme in incoming.appearance.customThemes) {
-        if (themes.none { it.id == theme.id }) {
-            val names = (BuiltInThemes.all + themes).map { it.name.lowercase() }.toSet()
-            var name = theme.name
-            var n = 2
-            while (name.lowercase() in names) name = "${theme.name} (${n++})"
-            themes += theme.copy(name = name)
-        }
     }
     val schedules = local.automation.schedules.toMutableList()
     for (schedule in incoming.automation.schedules) {
@@ -52,26 +74,14 @@ fun mergeBackup(local: Config, incoming: Config): Config {
             schedules += schedule
         }
     }
-    val remappedDock = incoming.dockKeys().map { key ->
+    val remappedDock = incoming.dockKeys(incomingPins).map { key ->
         if (key.startsWith("Service:")) usageKey(ItemKind.Service, serviceIds.getValue(key.substringAfter(':'))) else key
     }
-    return local.copy(services = services, checks = checks, groups = groups,
-        dockOrder = (local.dockKeys() + remappedDock).distinct(),
-        appearance = local.appearance.copy(customThemes = themes),
-        pinnedApps = (local.pinnedApps + incoming.pinnedApps).distinctBy { it.id },
-        automation = local.automation.copy(schedules = schedules), privacy = local.privacy.copy(blocked = block))
+    val combinedOrder = (local.dockKeys(localPins) + remappedDock).distinct()
+    val order = if (combinedOrder == local.dockKeys(localPins + incomingPins)) local.dockOrder else combinedOrder
+    return local.copy(services = services, checks = checks, groups = groups, dockOrder = order,
+        automation = local.automation.copy(schedules = schedules), blockedServices = blocked)
 }
 
 private fun uniqueId(wanted: String, used: List<String>): String =
     if (wanted !in used) wanted else generateSequence(2) { it + 1 }.map { "$wanted-$it" }.first { it !in used }
-
-fun validateAdditionalSettings(config: Config) {
-    require(config.connectionQuality.valid()) { "Invalid quality thresholds" }
-    require(config.pinnedApps.all { it.packageName.isNotBlank() && it.className.isNotBlank() && it.profileSerial >= 0 })
-    require(config.pinnedApps.distinctBy { it.id }.size == config.pinnedApps.size)
-    val possiblePins = config.services.mapTo(mutableSetOf()) { usageKey(ItemKind.Service, it.id) }
-    config.pinnedApps.mapTo(possiblePins) { usageKey(ItemKind.App, it.id) }
-    require(config.dockOrder.distinct().size == config.dockOrder.size && config.dockOrder.all { it in possiblePins }) {
-        "Invalid dock entry"
-    }
-}
