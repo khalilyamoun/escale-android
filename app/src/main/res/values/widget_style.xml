@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="WidgetText" parent="@android:style/Widget.TextView">
+        <item name="android:fontFamily">@font/geist_regular</item>
+        <item name="android:textColor">@color/widget_preview_ink</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="WidgetTitle" parent="WidgetText">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">@font/geist_semibold</item>
+    </style>
+    <style name="WidgetMuted" parent="WidgetText">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/widget_preview_muted</item>
+    </style>
+    <style name="WidgetAction" parent="WidgetText">
+        <item name="android:fontFamily">@font/geist_medium</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <dimen name="widget_radius">12dp</dimen>
+    <color name="widget_preview_surface">#202124</color>
+    <color name="widget_preview_ink">#EBEBED</color>
+    <color name="widget_preview_muted">#B2B3BA</color>
+    <color name="widget_preview_quality">#B6CA65</color>
+</resources>

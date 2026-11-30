@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_removed">Removed – tap to choose</string>
+    <string name="widget_hidden_service">Service</string>
+    <string name="widget_hidden_index">Service %1$d</string>
+    <string name="widget_pair">%1$s · %2$s</string>
+    <string name="widget_unmonitored">Not monitored</string>
+    <string name="widget_no_monitor">No monitored services</string>
+    <string name="widget_awaiting">%1$s · %2$d pending</string>
+    <string name="widget_reachable">%1$d of %2$d reachable</string>
+    <string name="widget_worst">Worst quality · %1$s</string>
+    <string name="widget_checks">Health checks · %1$d of %2$d up</string>
+    <string name="widget_checked">Last checked · %1$s</string>
+    <string name="widget_not_checked">Awaiting first check</string>
+    <string name="widget_no_schedule">No scheduled change</string>
+    <string name="widget_no_timer">No active timer</string>
+    <string name="widget_quick_deadline">Timer ends at %1$s</string>
+    <string name="widget_idle_deadline">Idle timer · %1$s</string>
+    <string name="widget_leave_deadline">Leave timer · %1$s</string>
+    <string name="widget_waiting_off">Waiting for your reply</string>
+    <string name="widget_30_min">30 min</string>
+    <string name="widget_1_h">1 h</string>
+    <string name="widget_preview_home">Home</string>
+    <string name="widget_preview_photos">Photos</string>
+    <string name="widget_preview_media">Media</string>
+    <string name="widget_preview_connection">Tailscale · Home</string>
+    <string name="widget_preview_reach">5 of 6 reachable</string>
+    <string name="widget_preview_worst">Worst quality · Not reachable</string>
+    <string name="widget_preview_checks">Health checks · 2 of 3 up</string>
+    <string name="widget_preview_checked">Last checked · 14:05</string>
+    <string name="widget_preview_schedule">Turn on at 22:00</string>
+    <string name="widget_preview_timer">Timer ends at 15:30</string>
+    <string name="widget_desc_vpn">See and switch a setup’s VPN.</string>
+    <string name="widget_desc_service">Open one service from a setup.</string>
+    <string name="widget_desc_services">Open services from a setup, a group or a selection.</string>
+    <string name="widget_desc_status">See reachability and refresh a setup’s checks.</string>
+    <string name="widget_desc_timers">See upcoming timers and set a VPN turn-off time.</string>
+</resources>

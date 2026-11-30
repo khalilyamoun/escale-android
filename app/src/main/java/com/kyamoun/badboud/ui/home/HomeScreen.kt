@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
+import com.kyamoun.badboud.quickVpnTimers
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
 import com.kyamoun.badboud.ui.theme.*
@@ -30,7 +31,7 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
                onRefresh: () -> Unit, onVpn: (Boolean) -> Unit, onTimer: (Int) -> Unit,
                onHealth: () -> Unit, onOpen: (Service) -> Unit,
                onMenu: (Service) -> Unit, onEditOrder: (Boolean) -> Unit,
-               lanRevision: Int = 0, openFailed: Boolean = false,
+               lanRevision: Int = 0,
                onMoveMenu: (Service) -> Unit, onUndo: (() -> Unit) -> Unit,
                qualityIndicator: @Composable (Service) -> Unit,
                suggestionsTop: @Composable () -> Unit, suggestionsAboveDock: @Composable () -> Unit,
@@ -60,12 +61,11 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
             }
             if (config.vpn.required && config.vpn.provider != VpnProviderId.None) {
                 val state = when {
-                    shownBanner == Banner.TurnOnVpn && (down > 0 || openFailed) -> R.string.server_unreachable
-                    shownBanner == Banner.TurnOnVpn -> R.string.vpn_suggested
+                    shownBanner == Banner.TurnOnVpn -> R.string.server_unreachable
                     vpnOn -> R.string.tile_vpn_on
                     else -> R.string.tile_vpn_off
                 }
-                VpnControl(services.vpnRegistry.get(config.vpn.provider).displayName, stringResource(state),
+                VpnControl(setupProviderLabel(services, config.vpn.provider), stringResource(state),
                     vpnOn, busy, { onVpn(!vpnOn) }, onTimer)
             }
             if (shownBanner == Banner.ServicesDown || shownBanner == Banner.VpnUnresponsive) {
@@ -112,7 +112,7 @@ private fun VpnControl(provider: String, state: String, vpnOn: Boolean, busy: Bo
             Button(onClick = onToggle, enabled = !busy, shape = MaterialTheme.shapes.small,
                 colors = if (vpnOn) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurface) else ButtonDefaults.buttonColors()
-            ) { Text(stringResource(if (vpnOn) R.string.disconnect else R.string.connect)) }
+            ) { Text(stringResource(if (vpnOn) R.string.vpn_turn_off else R.string.vpn_turn_on)) }
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -138,10 +138,9 @@ private fun QuickTimers(busy: Boolean, onTimer: (Int) -> Unit) {
             LineIcon(LineGlyph.Timer, description = stringResource(R.string.quick_timer))
         }
         DropdownMenu(open, { open = false }) {
-            listOf(30 to R.string.on_thirty_minutes, 60 to R.string.on_one_hour, 120 to R.string.on_two_hours)
-                .forEach { (minutes, label) ->
-                    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { open = false; onTimer(minutes) })
-                }
+            quickVpnTimers.forEach { (minutes, label) ->
+                DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { open = false; onTimer(minutes) })
+            }
         }
     }
 }

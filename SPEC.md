@@ -21,7 +21,7 @@ Package id: `com.kyamoun.badboud`. Display name: `Badboud`.
 Typical flow: open the app → see the services → the banner says "Server
 unreachable · Turn on Tailscale" → one tap turns the VPN on → open Beszel → close
 the app → 30 minutes later the VPN goes off in the background (or the app asks
-first, in safe mode).
+first, if “Ask before turning off” is enabled).
 
 ## Technology (lightweight, modern)
 
@@ -60,11 +60,11 @@ first, in safe mode).
 
 ```
 Config {
-  schemaVersion: Int = 3
+  schemaVersion: Int = 4
   activeSetupId: String
   setups: List<Setup>          // 1..10, in switcher order
   appearance: Appearance
-  security: AppLock { enabled, afterMinutes: 0|1|5|15 }
+  security: AppLock { enabled, afterMinutes: 0|1|5|15, hideWidgetServiceNames: Boolean = false }
   launcher: LauncherOptions { hideStatusBar, immersive, showWallpaper }
   pinnedApps: List<PinnedApp { packageName, className, profileSerial }>
   privacy: UsagePreferences { includeExternal, blocked: Set<app keys> }
@@ -100,9 +100,10 @@ Theme { id, name, isDark, colors, shape: { cornerRadiusDp: 0..20 },
         count: 3..6, showTitle }, baseThemeId? }
 Automation {
   schedules: List<VpnSchedule>          // e.g. ON 22:00, OFF 14:00, days of week
-  idleOff: IdleOff { enabled, minutes: 30|60|120|custom, mode: Hard|Safe,
+  idleOff: IdleOff { enabled, minutes: 30|60|120|custom,
                      countDeviceTraffic: Boolean = false }
-  afterLeave: LeaveOff { seconds: null|0|30|60|300|600 = null (off), mode: Hard|Safe = Hard }  // preview "minutes" migrates on import
+  afterLeave: LeaveOff { seconds: null|0|30|60|300|600 = null (off) }
+  askBeforeTurningOff: Boolean = false  // idle and leave only
   suggestVpn: Boolean = true
 }
 VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
@@ -114,20 +115,18 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
    Settings:
    1. Name the first setup (default “Home”). Explain that a setup keeps its own services and VPN.
       Give a home lab and a work example. Further setups are optional and available from the title on Home.
-   2. VPN: "Do you need a VPN to reach your services?" → No / Yes → pick the
-      provider (list below; installed apps first, detected via PackageManager).
-      For WireGuard ask the tunnel name. For "Other app", pick from installed
-      apps that are VPN apps if detectable, else any launchable app.
+   2. Connection uses the same **VPN app** choice as Add setup and VPN & automation.
+      Choose **No VPN** for direct access. WireGuard has a tunnel name, OpenVPN for Android
+      a profile name, and Other VPN app an installed app or Android VPN settings.
    3. Services: add manually, import from a Flame URL, import a JSON file, or
       skip. Pick the theme and layout with a live preview.
    4. Health checks: 0 to 10 URLs (suggest the first service URL as the first
       check). Allow skipping.
-   5. Automation: idle-off (off/30 min/1 h/2 h, hard/safe) and optional
-      schedules. Ask for notification and exact-alarm permission here, only if
-      automation is turned on, with a one-line reason.
+   5. Automation reuses the per-setup automatic turn-off and schedule controls. Show
+      relevant notification and alarm permission hints when the user enables automation.
 2. **Home**: the services (grid/list/compact, grouped or not), a slim status
    bar on top: the connectivity state + the health summary (e.g. `6/7`), and a
-   VPN control (state + toggle + "on for 30 min" quick action).
+   VPN control with its state, Turn on or Turn off, and a fixed-duration timer menu.
    The active setup name and chevron at top left open a switcher, including on a single-setup install.
    Each row shows its name, provider and service count. A check marks the active setup. Add opens
    the name and VPN form, with an optional copy or export-file source. Manage and Settings → Setups
@@ -150,10 +149,13 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
    app drawer starts an App draft. A shared URL starts a Link draft.
 4. **Health checks**: list with last result, latency, last change time;
    add/edit/delete (max 10, disable "+" at 10).
-5. **VPN & automation**: provider, test buttons ("Connect", "Disconnect" with a
-   result), schedules list (add/edit/delete/enable), idle-off and leave timer settings, a log of
-   the last 50 automation events (time, action, result) — useful to debug
-   "why did my VPN go off".
+5. **VPN & automation** configures the active setup. Home, Settings and a long press on the
+   Quick Settings tile open the same page. With multiple setups the title names the active one. Connection selects the VPN app and tunnel or profile.
+   When opening services holds **Turn on before opening web services** and **Suggest turning on VPN**.
+   **Turn off automatically** contains the independent leave and idle delays, optional phone
+   traffic counting, and one **Ask before turning off** switch. **Schedules** lists recurring
+   actions and an overnight example. Manual actions and quick timers act on the current session.
+   The log keeps the last 50 events with setup, trigger, action and result.
 6. **Settings**: appearance (theme, layout, columns, groups, icons), backup
    (export/import JSON via SAF `CreateDocument`/`OpenDocument`, import from
    Flame), about (version, link to source).
@@ -195,10 +197,9 @@ No background polling of checks.
 
 States and banner (one at a time, priority order):
 - No network → "Offline" (no action).
-- VPN required, VPN off, ≥1 check failing (or no checks configured and a
-  service fails to open) → "Server unreachable · Turn on <Provider>" [Turn on].
-  If `suggestVpn` and VPN is required and off, show the suggestion even before
-  checks finish.
+- With a VPN configured and off, **Suggest turning on VPN** offers Turn on when a health
+  check fails or a service marked Needs VPN fails to open. Pending checks alone are silent.
+  With suggestions disabled, Home still reports failed checks and offers manual VPN control.
 - VPN on, all checks failing → "VPN on, server not responding" [Retry].
 - Some checks failing → "<n> service(s) down" (tap opens Health).
 - All ok → no banner.
@@ -213,12 +214,13 @@ Holding a service opens its icon, copyable URL, quality status and measurement h
 includes its group, linked check, VPN requirement, current VPN, recorded opens in the retained
 90-day window and most recent open. Actions include browser or native launches, sharing, pinning
 to the dock, moving, blocking suggestions and deletion with Undo. A failed VPN-only service
-offers a single action to connect and open. The optional provider setting applies the same
-behavior to ordinary opens. Badboud waits for Android to report an active VPN before launching.
+can offer **Turn on VPN and open** when suggestions are enabled. When an ordinary open would
+already request the VPN, the details sheet shows that action once. An App service that usually opens
+directly can also be opened with the setup’s VPN as a one-time choice. Badboud waits for Android to report an active VPN before launching.
 
 App services use the launcher's cached, profile-badged icon in the directory, dock and
 suggestions. A small VPN glyph marks apps that need the VPN. Opening one requests the
-configured VPN whenever its tunnel is unverified, including when Connect before opening
+configured VPN whenever its tunnel is unverified, including when **Turn on before opening web services**
 is off. The existing direct and guided flows verify the selected tunnel. On failure,
 the app launches with a short notice. A successful launch records service usage and idle
 activity. Apps without Needs VPN open directly. App details show the package, version,
@@ -284,7 +286,7 @@ Built-in providers (verify behaviour defensively, and fall back to Guided):
 - **OpenVPN Connect** (`net.openvpn.openvpn`): Guided (launch the app).
 - **Other app / any VPN**: Guided: launch the chosen package, or open
   `Settings.ACTION_VPN_SETTINGS`. Disconnect is Guided too.
-- **None**: VPN features hidden.
+- **No VPN** hides the setup’s VPN controls and disables its automatic actions.
 
 Declare all known packages in `<queries>`.
 
@@ -299,15 +301,14 @@ records the owning setup, provider, tunnel and network handle independently of t
 - Background ON may start a free VPN or maintain its own session. It skips another setup’s
   active or pending connection. Simultaneous ON occurrences use the saved setup order.
   A skipped occurrence is logged and the next occurrence keeps its usual time.
-- OFF, idle, leave and quick expiry act only on a matching session. A manual Connect can
+- OFF, idle, leave and quick expiry act only on a matching session. A manual Turn on request can
   use an unattributed VPN. If another setup owns the live VPN or has a pending command, the
   request names that setup. Finish its request and disconnect there before connecting from
   the other setup. An external VPN is eligible for automatic control only when the app can identify
   exactly one matching setup. A named tunnel needs verification. The app cannot select a Tailscale tailnet.
 - Switching Home leaves the VPN connected. Leaving its owner’s dashboard starts the configured
   leave countdown, including when switching to another setup. Returning to the owner cancels it.
-  A scheduled session or quick timer protects against idle and leave actions, as does an explicit
-  Keep hold for its duration. A new VPN network invalidates the old timers and prompts.
+  A scheduled session or quick timer protects against idle and leave actions, as does snoozing the idle prompt for 30 minutes. A new VPN network invalidates the old timers and prompts.
 - Automation log entries retain the setup name at the time of the event. The tile identifies the
   active setup and uses that setup for its action, including after authentication.
 
@@ -319,52 +320,38 @@ times may drift by a few minutes). Reschedule everything on `BOOT_COMPLETED`,
 `MY_PACKAGE_REPLACED`, `TIME_SET`/`TIMEZONE_CHANGED`, and whenever the config
 changes.
 
-- **Schedules**: at each enabled schedule time, connect or disconnect. A
-  schedule ON starts a "scheduled session": idle-off does not turn the VPN off
-  until the next schedule OFF (the Immich night backup use case: ON 22:00, OFF
-  14:00).
-- **Idle-off**: activity = (a) the owning setup is open in the foreground, (b) the user
-  opened one of its services, (c) optionally (`countDeviceTraffic`)
-  device-wide traffic from `TrafficStats.getTotalRxBytes/TxBytes` above
-  ~200 KB/min since the last check. Third-party apps' traffic cannot be read
-  per app on modern Android; say so in the setting's one-line description. When
-  idle-off is enabled and the live VPN belongs to this setup,
-  schedule an alarm at lastActivity + idleMinutes. When it fires:
-  - recompute. If there was activity since, re-arm.
-  - Hard: disconnect, log it, post a quiet notification "VPN turned off after
-    30 min idle" with [Turn on again].
-  - Safe: post a notification "Turn off VPN? Idle for 30 min" with actions
-    [Turn off] [Keep 30 min]. Do not turn off without an answer. If not
-    answered, ask again after another idle period (no stacking: replace the
-    same notification id).
-  - Skip it all while a scheduled session is active.
-- **Turn off after leaving Badboud** offers Off (default), Immediately, 30 s, 1 min, 5 min and 10 min.
-  Start the timer when the last activity stops, including screen-off, closing the app,
-  swiping it away or opening another app from the dashboard or home launcher. Rotation
-  and theme changes preserve the visit. Returning to the owning setup in either dashboard cancels the timer,
-  including when its lock screen appears. A service Custom Tab that reports visibility
-  through its session extends the visit until the tab hides. Browsers without callbacks
-  use the activity stop time.
-  - Use the same exact or inexact elapsed-realtime alarms as idle-off. Persist the deadline
-    and VPN network handle across process death. A reboot or replaced VPN session ends the cycle.
-  - At delivery, verify the selected VPN transport and the current visit. A scheduled ON
-    session or quick timer takes precedence. Honor the idle notification’s Keep 30 min hold.
-    Idle-off and leave-off have independent deadlines. A disconnect clears both timers.
-  - Hard (default) requests a disconnect and records the time away in the event log.
-    Guided providers use the existing notification to open the VPN app. Safe posts one
-    notification per departure with Turn off and Keep on. Keeping the VPN on or dismissing
-    the prompt leaves it connected. The next visit and departure start a new cycle.
-- **Quick timers**: "on for 30 min / 1 h / 2 h" from Home, the notification and
-  a Quick Settings tile: connect now, arm a hard off at the end regardless of
-  activity.
-- **Quick Settings tile** (`TileService`): shows the VPN state. Tap toggles.
-  Long-press opens the VPN & automation screen.
+- **Schedules** turn the VPN on or off at the selected local time on the chosen days.
+  For example, turn on at 22:00 and turn off at 14:00 the next day. A scheduled session
+  protects the connection from idle and leave timers until its scheduled turn-off.
+- **When idle** measures time since the owning setup was last on screen or one of its services
+  opened. **Count phone traffic as activity** optionally also resets idle after at least
+  200 KiB/min across all apps, measured with Android’s device-wide traffic counters.
+  Badboud cannot measure individual apps’ tunnel traffic. The alarm rechecks activity at expiry.
+- **After leaving the app** counts time away from the owning setup. Choices are Off, Immediately,
+  30 s, 1 min, 5 min and 10 min. Switching setups, screen-off, leaving for a native app or
+  closing Badboud starts the countdown. Returning cancels it. Rotation and theme changes
+  preserve the visit. A Custom Tab with visibility callbacks extends the visit until the tab hides.
+  The departure and network handle survive process death. A reboot or replaced VPN ends the cycle.
+- **Ask before turning off** applies to both idle and leave. Off requests turn-off immediately at
+  expiry, through the provider’s guided action when necessary. On waits for an affirmative
+  notification reply. If notifications are unavailable the VPN stays on. The idle prompt offers
+  **Turn off** and **Ask again in 30 min**. Snoozing protects the VPN against both triggers for
+  30 minutes. An unanswered idle prompt can repeat after the next idle period. The leave prompt
+  offers **Turn off** and **Keep on** once per departure. Keeping it on ends that departure’s timer.
+  Both triggers check the current owner and network before acting.
+- **Keep on for 30 min**, **Keep on for 1 h** and **Keep on for 2 h** are the same fixed timers
+  on Home, in VPN & automation and in the status notification. They turn on the VPN if necessary
+  and request turn-off at expiry. They and scheduled turn-offs use their own explicit deadlines
+  regardless of the idle/leave confirmation setting.
+- The **Quick Settings tile** identifies the active setup. Tapping while off starts **Keep on
+  for 30 min**. Tapping while on requests **Turn off**. Long-press opens VPN & automation.
 - Log each automation event (trigger, action, result, latency) to a ring buffer
   of 50 entries in state storage.
 
 Notifications: one channel "VPN automation" (default importance), one channel
 "Service alerts" (reserved, unused for now). Request `POST_NOTIFICATIONS` on
-API 33+ only when automation is enabled.
+API 33+ from the notification permission row. Alarm access controls delivery precision.
+WireGuard tunnel control is requested separately for the named tunnel.
 
 ## Configuration backup
 
@@ -382,10 +369,46 @@ schedules, and resolves incoming group/check references. Up to ten checks fit. M
 theme IDs retain their local definition and incoming name collisions receive a numeric suffix.
 Add as new setup is available for a single-setup document, including a migrated backup. It
 creates fresh IDs and preserves device settings. A schema 1 or 2 document becomes one setup
-named “Home” with the legacy IDs, order and settings. The active setup ID must exist. Appearance,
+named “Home” with the legacy IDs, order and settings. Schema 4 migrates each setup in schemas
+1–3 independently. **Ask before turning off** becomes true if an enabled idle or leave trigger
+used Safe. With an omitted mode, legacy idle used Safe and leave used Hard. A disabled trigger
+does not contribute. Both enabled triggers then follow the shared choice. Exports write schema 4
+and omit the two former mode fields. The active setup ID must exist. Appearance,
 app lock, launcher preferences, app pins and privacy controls are shared across setups.
 All setups and device settings travel in one document. Probes, usage events, VPN runtime state, OS roles and permission grants
 stay on the device. A malformed local config is archived as `config.corrupt-<time>.json` and starts empty.
+
+## Home screen widgets
+
+Each launcher widget is bound to a setup by ID. Adding one opens its configuration.
+Android 12 and later also offer reconfiguration from the launcher. Settings → Widgets and
+the optional Add a widget row at the end of onboarding support pinning on compatible launchers.
+
+| Widget | Default size | Contents and actions |
+| --- | --- | --- |
+| VPN switch | 1 × 1 | Tap to change the bound setup’s VPN. Wider sizes show its setup and provider. |
+| Services | 3 × 3 | Scroll through all services, one group or a selection. The header names the setup and controls its VPN. |
+| Status | 3 × 2 | Reachable count, worst measured quality, health checks up and last check time. Tap to refresh this setup, at most once a minute across its Status widgets. |
+| Single service | 1 × 1 | Open one Link or App service. Its icon and quality indicator follow the setup’s service configuration. |
+| VPN timers | 3 × 2 | Next enabled schedule, active timer deadlines in local time, and controls for 30 minutes, one hour or turning off. |
+
+Opening a service goes through the unlocked dashboard and its usual connect-before-open,
+Android profile and missing-app handling. The device-wide widget privacy switch replaces
+service names and identifying icons with generic entries whenever app lock is enabled.
+Deleting a selected setup, group or service gives the affected widget a tap-to-choose action.
+Renames follow the stored IDs. Launcher instance IDs and bindings stay on the device.
+
+VPN widgets use the automation engine’s owner, provider, tunnel and network-handle checks.
+A widget cannot take over another setup’s pending command or disconnect an unowned connection.
+The widget identifies the owner when known. Pending changes carry a verification deadline
+and suppress duplicate commands. A timeout shows the observed connection state and a hint.
+Guided providers, permission prompts and app lock use a direct activity tap. Background
+commands use a broadcast and the same verification alarm as Home and Quick Settings.
+
+Widget views update on live VPN changes, automation, setup edits, measurements, theme changes,
+boot and package replacement. Android can also redraw them every 30 minutes. Redrawing reads
+cached results. Network checks run on an explicit Status refresh or through existing dashboard
+monitoring. Countdown displays use local deadline times, including the next day when applicable.
 
 ## Home screen role
 
@@ -518,7 +541,7 @@ Internal-tool feel, no "AI slop":
   (days of week, DST change, time-zone change, overnight ranges), idle-off
   decision logic (pure function: inputs → Disarm | Rearm(at) | Prompt | TurnOff),
   banner state selection, Flame JSON mapping, config JSON round-trip and
-  migration from schemas 1 and 2, setup identity, duplication, targeted imports, VPN ownership and health status parsing.
+  migration from schemas 1 through 3, setup identity, duplication, targeted imports, VPN ownership and health status parsing.
 - Keep Android-free logic in pure Kotlin classes (`domain/`) so it is testable.
 - Lint must pass with no errors (`./gradlew lintRelease`).
 - Strings in `strings.xml` (English only for now).

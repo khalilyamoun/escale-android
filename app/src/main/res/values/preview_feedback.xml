@@ -1,8 +1,6 @@
 <resources>
     <string name="service_notes">Service notes</string>
     <string name="notes_hint">Account name or maintenance notes. Keep passwords in your password manager.</string>
-    <string name="connect_before_open">Connect before opening</string>
-    <string name="connect_before_help">Connect before opening links marked Needs VPN. Apps marked Needs VPN already connect automatically.</string>
     <string name="open_native">Open the Android app</string>
     <string name="native_unavailable">The configured Android app is unavailable.</string>
     <string name="share_url">Share URL</string>
@@ -17,7 +15,7 @@
     <string name="latency_history">Latency · last 50 probes</string>
     <string name="opens_90">Recorded opens · 90 days</string>
     <string name="last_opened">Last recorded open</string>
-    <string name="vpn_state_now">VPN now</string>
+    <string name="vpn_state_now">VPN status</string>
     <string name="detail_yes">Yes</string>
     <string name="detail_no">No</string>
     <string name="copied_url">URL copied</string>

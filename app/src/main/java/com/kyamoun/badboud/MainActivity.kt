@@ -43,6 +43,8 @@ import com.kyamoun.badboud.domain.parseSharedText
 import com.kyamoun.badboud.launcher.readHomeRole
 import com.kyamoun.badboud.launcher.sharedSetupId
 import com.kyamoun.badboud.ui.service.ShareCapture
+import com.kyamoun.badboud.ui.service.ShareDestination
+import com.kyamoun.badboud.widget.*
 import com.kyamoun.badboud.ui.service.ShareCaptureScreen
 import com.kyamoun.badboud.ui.BadboudRoot
 import com.kyamoun.badboud.ui.EntryScreen
@@ -55,11 +57,12 @@ import com.kyamoun.badboud.ui.theme.TextAction
 import kotlinx.coroutines.launch
 
 open class MainActivity : FragmentActivity() {
-    private val homeHost get() = this !is DashboardActivity
+    private val homeHost get() = this::class.java == MainActivity::class.java
     private lateinit var session: LockSession
     private lateinit var authenticator: LocalAuthenticator
     private var services by mutableStateOf<AppServices?>(null)
     private var deviceSecure by mutableStateOf(false)
+    private lateinit var widgetLaunches: WidgetLaunches
     private lateinit var capture: ShareCapture
     private var openAutomation by mutableStateOf(false)
     private var pendingTileSetupId by mutableStateOf<String?>(null)
@@ -98,6 +101,7 @@ open class MainActivity : FragmentActivity() {
         session = ViewModelProvider(this)[LockSession::class.java]
         authenticator = LocalAuthenticator(this, session) { setLockEnabled(true) }
         capture = ViewModelProvider(this)[ShareCapture::class.java]
+        widgetLaunches = ViewModelProvider(this)[WidgetLaunches::class.java]
         if (launchIntent.action != Intent.ACTION_SEND) setIntent(launchIntent)
         val fromHistory = launchIntent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         consumeIntent(launchIntent, acceptShare = savedInstanceState == null && !fromHistory, newTask = isTaskRoot)
@@ -132,6 +136,10 @@ open class MainActivity : FragmentActivity() {
                         val shareForm = key(incoming?.id) { rememberSaveableStateHolder() }
                         val runtime by ready.stateStore.state.collectAsStateWithLifecycle()
                         var drawerDraft by rememberSaveable { mutableStateOf<String?>(null) }
+                        BackHandler(enabled = widgetLaunches.overShare && !locked && incoming != null) {
+                            widgetLaunches.consumed(widgetLaunches.pending)
+                            widgetLaunches.showAboveShare(false)
+                        }
                         when {
                             drawerOpen && (!locked || homeHost) -> AppDrawer(ready, config.pinnedApps,
                                 allowPin = !locked, onClose = { drawerOpen = false }, onAddService = { service ->
@@ -155,8 +163,12 @@ open class MainActivity : FragmentActivity() {
                             }
                             locked -> {
                                 val publicHome = homeHost && !protectedAreaRequested
-                                BackHandler(enabled = homeHost || incoming != null) {
-                                    if (incoming != null) cancelShare() else protectedAreaRequested = false
+                                BackHandler(enabled = homeHost || incoming != null || widgetLaunches.pending != null) {
+                                    if (widgetLaunches.pending != null) {
+                                        widgetLaunches.consumed(widgetLaunches.pending)
+                                        widgetLaunches.showAboveShare(false)
+                                        if (incoming == null && !homeHost) moveTaskToBack(true)
+                                    } else if (incoming != null) cancelShare() else protectedAreaRequested = false
                                 }
                                 LockScreen(publicHome = publicHome, errorMessage = ProcessAuthentication.errorMessage,
                                     launcherActions = if (homeHost) {
@@ -167,16 +179,26 @@ open class MainActivity : FragmentActivity() {
                                 }
                                 AutomaticUnlock()
                             }
-                            incoming != null && runtime.setupComplete -> shareForm.SaveableStateProvider("form") {
+                            this@MainActivity is WidgetConfigureActivity -> screens.SaveableStateProvider("widget-config") {
+                                this@MainActivity.WidgetConfiguration(ready, config)
+                            }
+                            incoming != null && !widgetLaunches.overShare && runtime.setupComplete -> shareForm.SaveableStateProvider("form") {
                                 ShareCaptureScreen(ready, config, capture, incoming, ::cancelShare)
                             }
                             else -> screens.SaveableStateProvider(if (runtime.setupComplete) "dashboard" else "onboarding") {
                                 var setupStep by rememberSaveable { mutableIntStateOf(0) }
                                 DispatchPendingTile(ready)
+                                val widgetService = prepareWidgetLaunch(ready, widgetLaunches, config,
+                                    runtime.setupComplete && fragmentsResumed && interactive)
+                                val widgetDestination = widgetService?.let { ShareDestination(it.setupId, it.serviceId, open = true) }
                                 key(config.activeSetupId) {
                                     BadboudRoot(
                                         services = ready, config = config, setupStep = setupStep, onSetupStep = { setupStep = it },
-                                        shareDestination = capture.destination, onShareArrived = capture::arrived,
+                                        shareDestination = widgetDestination ?: capture.destination, onShareArrived = { at ->
+                                            if (widgetService != null && at == widgetDestination && widgetLaunches.pending?.service == widgetService)
+                                                widgetLaunches.consumed(widgetLaunches.pending)
+                                            else capture.arrived(at)
+                                        },
                                         initialVpnScreen = openAutomation,
                                         deviceSecure = deviceSecure, launcherMode = homeHost,
                                         onOpenDrawer = ::openDrawer,
@@ -366,21 +388,31 @@ open class MainActivity : FragmentActivity() {
     }
 
     private fun consumeIntent(intent: Intent?, acceptShare: Boolean = true, newTask: Boolean = false) {
+        if (this is WidgetConfigureActivity) {
+            protectedAreaRequested = true
+            return
+        }
         // DashboardActivity is exported. Only the private alias accepts a tile command.
         if (intent?.component?.className == "${packageName}.TileDashboard" && intent.hasExtra(VpnTileService.TILE_CONNECT)) {
             pendingTileSetupId = intent.getStringExtra(AlarmScheduler.EXTRA_SETUP_ID)
             pendingTileConnect = intent.getBooleanExtra(VpnTileService.TILE_CONNECT, false)
         }
         openAutomation = intent?.getBooleanExtra("open_automation", false) == true || intent?.action == QS_PREFERENCES
+        if (acceptShare && intent?.component?.className == "${packageName}.WidgetDashboard") {
+            widgetLaunches.receive(this, intent, capture.request != null)
+            setIntent(Intent(this, DashboardActivity::class.java).setAction(Intent.ACTION_MAIN))
+        }
         if (acceptShare && intent?.action == Intent.ACTION_SEND && intent.type?.substringBefore(';')?.trim() == "text/plain") {
             val body = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotEmpty() }
                 ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
             val draft = parseSharedText(body, intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT),
                 intent.getCharSequenceExtra(Intent.EXTRA_TITLE))
+            widgetLaunches.consumed(widgetLaunches.pending)
+            widgetLaunches.showAboveShare(false)
             capture.receive(draft, sharedSetupId(intent), newTask)
             openAutomation = false
         }
-        if (openAutomation || capture.request != null) {
+        if (openAutomation || capture.request != null || widgetLaunches.pending != null) {
             protectedAreaRequested = true
             drawerOpen = false
         }

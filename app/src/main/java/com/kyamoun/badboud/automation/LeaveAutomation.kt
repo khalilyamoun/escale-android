@@ -5,6 +5,7 @@ import com.kyamoun.badboud.R
 import com.kyamoun.badboud.data.ConfigStore
 import com.kyamoun.badboud.data.PendingChange
 import com.kyamoun.badboud.data.StateStore
+import com.kyamoun.badboud.domain.allowsLeaveRetry
 import com.kyamoun.badboud.domain.LeaveAnswer
 import com.kyamoun.badboud.domain.LeaveCycle
 import com.kyamoun.badboud.domain.LeaveDecision
@@ -73,9 +74,14 @@ internal class LeaveAutomation(
         val handle = cycle.vpnHandle
         val connected = handle != null && selectedHandle() == handle
         val input = LeaveInput(now, setting, cycle.deadline, connected, visible(config.id),
-            state.scheduledSession, state.quickOffAt != null, state.leaveProtectedUntil, cycle.promptAt)
+            state.scheduledSession, state.quickOffAt != null, state.leaveProtectedUntil, cycle.promptAt,
+            askBeforeTurningOff = config.automation.askBeforeTurningOff)
         val decision = LeavePolicy.decide(input, answer)
         if (decision == LeaveDecision.Clear) {
+            if (answer?.keepOn == true && connected && !input.foreground && !input.quickTimer && !input.scheduledSession) {
+                states.log(context.getString(R.string.setup_trigger_notification), context.getString(R.string.keep_on_action),
+                    context.getString(R.string.leave_kept_on), setupName = config.name)
+            }
             clear()
             return
         }
@@ -83,8 +89,9 @@ internal class LeaveAutomation(
 
         val stillDue = {
             val current = owner()
-            current?.id == config.id && !visible(config.id) && current.automation.afterLeave == setting && current.vpn.sameTunnelAs(config.vpn) &&
-                eligible(handle)
+            current?.id == config.id && !visible(config.id) && current.automation.afterLeave == setting &&
+                current.automation.askBeforeTurningOff == config.automation.askBeforeTurningOff &&
+                current.vpn.sameTunnelAs(config.vpn) && eligible(handle)
         }
         val elapsed = (setting.seconds ?: 0) + (now - cycle.deadline).coerceAtLeast(0) / 1_000L
         val reason = when {
@@ -93,7 +100,7 @@ internal class LeaveAutomation(
             else -> context.getString(R.string.left_setup_reason, config.name, (elapsed / 60).toInt())
         }
         if (decision == LeaveDecision.TurnOff) {
-            commands.start(false, reason, setupId = config.id, stillDue = stillDue)
+            commands.start(false, reason, setupId = config.id, stillDue = stillDue, leaveConfirmed = answer != null)
         } else {
             states.update { it.copy(leaveCycle = cycle.copy(promptAt = now)) }
             if (!stillDue()) {
@@ -101,14 +108,14 @@ internal class LeaveAutomation(
                 return
             }
             val posted = notifications.leavePrompt(config.id, reason, now)
-            states.log(reason, context.getString(R.string.leave_ask_action), context.getString(
+            states.log(reason, context.getString(R.string.vpn_ask_before_off), context.getString(
                 if (posted) R.string.idle_waiting_answer else R.string.idle_notification_unavailable), setupName = config.name)
         }
     }
 
     fun mayRetry(change: PendingChange): Boolean {
         if (visible(change.setupId)) return false
-        return owner()?.automation?.afterLeave?.enabled == true &&
+        return owner()?.automation?.allowsLeaveRetry(change.leaveDelaySeconds, change.leaveConfirmed) == true &&
             change.initialHandle?.let(::eligible) == true
     }
 

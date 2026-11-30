@@ -40,13 +40,16 @@ class VpnTileService : TileService() {
                 }
             }.collect { (name, value) ->
                 qsTile?.apply {
-                    label = name
-                    state = value
-                    if (Build.VERSION.SDK_INT >= 29) subtitle = getString(when (value) {
-                        Tile.STATE_ACTIVE -> R.string.tile_vpn_on
-                        Tile.STATE_INACTIVE -> R.string.tile_vpn_off
-                        else -> R.string.no_vpn_provider
+                    val action = getString(when (value) {
+                        Tile.STATE_ACTIVE -> R.string.vpn_turn_off
+                        Tile.STATE_INACTIVE -> R.string.keep_on_30_min
+                        else -> R.string.setup_no_vpn
                     })
+                    val nameAndAction = getString(R.string.vpn_tile_action, name, action)
+                    label = if (Build.VERSION.SDK_INT >= 29) name else nameAndAction
+                    state = value
+                    contentDescription = nameAndAction
+                    if (Build.VERSION.SDK_INT >= 29) subtitle = action
                     updateTile()
                 }
             }
@@ -75,7 +78,8 @@ class VpnTileService : TileService() {
             }
             val result = if (!connect)
                 services.automation.setVpn(false, getString(R.string.setup_trigger_tile), foreground = true, setupId = config.activeSetupId)
-            else services.automation.quickTimer(30, foreground = true, setupId = config.activeSetupId)
+            else services.automation.quickTimer(30, foreground = true, setupId = config.activeSetupId,
+                trigger = getString(R.string.setup_trigger_tile))
             val intent = when (result) {
                 is VpnResult.NeedsUser -> result.intent
                 is VpnResult.Failed -> Intent(this@VpnTileService, DashboardActivity::class.java)

@@ -1,5 +1,112 @@
 # Implementation notes
 
+## Home screen widgets
+
+VPN switch, Services, Status, Single service and VPN timers each keep a launcher-specific
+binding. A widget can follow Work while Home displays another setup. Services can show one
+group or a hand-picked list. Tapping a service opens its setup through the dashboard, including
+app lock and the normal VPN, missing-app and work-profile flows.
+
+The VPN switch and timer buttons recheck the setup, provider, ownership and live network
+at dispatch. A second tap while a change is in flight cannot reverse the first. Direct
+commands persist their verification deadline. A guided action opens an activity and can
+continue an existing handoff. Status reads per-setup measurements from private storage.
+Only its refresh tap requests new probes and health checks from the widget, at most once
+per setup per minute. All five support a 30-minute launcher redraw and live updates.
+
+The changed Kotlin sources compiled in short batches with Kotlin 2.4.21 and the cached
+project dependencies. AAPT2 linked the manifest, layouts and previews against SDK 37.2.
+All 196 JVM tests passed. Launcher rendering and provider handoffs still need a device.
+
+### Widget files
+
+Kotlin paths below start at `com/kyamoun/badboud/`.
+
+| Directory | Files |
+| --- | --- |
+| `widget/` | `WidgetProviders.kt`, `WidgetUpdates.kt`, `WidgetViews.kt`, `WidgetAppearance.kt`, `WidgetSummaries.kt`, `WidgetCollectionService.kt` |
+| `widget/` | `WidgetConfigureActivity.kt`, `WidgetForm.kt`, `WidgetChooser.kt`, `WidgetStore.kt`, `WidgetPin.kt` |
+| `widget/` | `WidgetIntents.kt`, `WidgetLaunches.kt`, `WidgetRefresh.kt` |
+| `widget/` | `WidgetVpnCommand.kt`, `WidgetVpnControls.kt`, `WidgetVpnDispatch.kt`, `WidgetVpnReceiver.kt` |
+| App and UI | `BadboudApp.kt`, `MainActivity.kt`, `ui/BadboudRoot.kt`, `ui/automation/ForegroundVpnRequests.kt`, `ui/setup/SetupScreen.kt`, `app/src/main/AndroidManifest.xml` |
+| `automation/` | `AlarmScheduler.kt`, `AutomationEngine.kt`, `BootReceiver.kt`, `VpnCommands.kt` |
+| `data/` | `FaviconCache.kt`, `HealthChecker.kt`, `ProbeHistory.kt`, `SetupTimerDeadlines.kt`, `StateStore.kt` |
+| `domain/` | `AppLock.kt`, `Contrast.kt`, `Models.kt`, `WidgetBinding.kt`, `WidgetRefresh.kt`, `WidgetStatus.kt`, `WidgetVpnPolicy.kt` |
+| `res/layout/` | `widget_message.xml`, `widget_preview_services.xml`, `widget_row.xml`, `widget_service.xml`, `widget_service_compact.xml`, `widget_services.xml`, `widget_status.xml`, `widget_timers.xml`, `widget_vpn.xml`, `widget_vpn_compact.xml` |
+| `res/drawable/` | `widget_cross.xml`, `widget_dot.xml`, `widget_key.xml`, `widget_ring.xml`, `widget_surface.xml`, and `widget_preview_{service,services,status,timers,vpn}.xml` |
+| `res/xml/` | `widget_{service,services,status,timers,vpn}_info.xml` |
+| `res/values/` | `widget_config_strings.xml`, `widget_navigation.xml`, `widget_style.xml`, `widget_views.xml`, `widget_vpn.xml`, plus `res/values-v31/widget_dimensions.xml` |
+| Tests | `data/AutomationSessionTest.kt`, `data/SetupTimerDeadlinesTest.kt`, `domain/WidgetBindingTest.kt`, `domain/WidgetRefreshTest.kt`, `domain/WidgetStatusTest.kt`, `domain/WidgetVpnPolicyTest.kt` |
+| Documentation | `SPEC.md`, `NOTES.md` |
+
+### Widget device checks
+
+- On API 26–30, add all five from the widget picker, inspect preview images and cancel
+  configuration. On API 31+, inspect layout previews, long-press to reconfigure, and resize
+  the 1 × 1 widgets. Try pinning from Settings and onboarding with supported and unsupported launchers.
+- Use two setups and two widget instances. Test Tailscale, a named WireGuard tunnel,
+  a guided provider and denied tunnel permission. Tap twice, switch VPN apps mid-command
+  and try turning off Work from Home’s widget. Check the owner name and the actual VPN
+  state on a timeout. Repeat with two setups sharing a provider and with an external VPN.
+- Change the VPN from its app, Badboud, the tile, a schedule and a timer. Watch all
+  instances, including a non-active setup. Kill the Badboud process mid-verification,
+  then check recovery after the alarm, a reboot and a package update. Test deferred
+  alarms in Doze with exact-alarm permission disabled.
+- Open Link and App services from a collection and a single widget. Test connect-before-open,
+  a missing app, a paused work profile, authentication cancellation and rotation while unlocking.
+  Enable name hiding and check cached rows, icons, initials and TalkBack descriptions.
+- Rename and delete bound setups, groups and services. Check that renames appear and the
+  removed state opens the picker. Refresh an inactive setup’s Status twice, switch offline
+  and check the last measurement time. Compare timer deadlines with the setup’s automation
+  screen across midnight and a time-zone change.
+- Check system light/dark changes, custom theme contrast, large text, long setup names,
+  rounded corners and scrolling on a small launcher grid.
+
+## VPN settings review
+
+Home’s menu, Settings and a long press on the Quick Settings tile all open **VPN & automation** for
+the active setup. With several setups, the title also names the one being edited. Onboarding and Add setup reuse its connection fields. Each setup still owns its
+VPN, opening rules, timers and schedules.
+
+| Before and where it appeared | After | What it does and why it changed |
+| --- | --- | --- |
+| VPN required + Provider during onboarding and on the VPN page, a separate VPN picker in Add setup | Connection → VPN app, including No VPN | One choice enables the setup’s VPN controls and selects the app. No VPN disables them. |
+| Tunnel, profile and custom package in two different forms | Connection → Tunnel name, Profile name or App to open | One set of fields selects the WireGuard tunnel, OpenVPN profile, other installed app or Android VPN settings. Only the selected app’s fields appear. |
+| Connect before opening beside the provider, Needs VPN in the editor and details | When opening services → Turn on before opening web services, with Needs VPN stays per service | The setup switch applies to marked web services. A marked Android app already requests the VPN. The editor explains the difference. Details show Needs VPN beside the live VPN status. |
+| Suggest VPN under automation, and Open and Turn on VPN and open could do the same thing in service details | When opening services → Suggest turning on VPN | Home waits for a failed check or failed service open. Failed web-service and Flame actions respect the switch. Details offer both opening actions only when they have different effects. |
+| Idle-off enabled/presets/custom and Count device traffic, in onboarding and automation | Turn off automatically → When idle and Count phone traffic as activity | Off disables idle. Otherwise the delay measures inactivity in this setup. Optionally, at least 200 KiB/min across all phone apps also counts as activity. |
+| Turn off after leaving Badboud with its own mode | Turn off automatically → After leaving the app | Counts time away from this setup, including switching setups. Returning cancels the countdown. |
+| Hard/Safe in both idle and leave | Turn off automatically → Ask before turning off | One switch makes both triggers wait for confirmation. Explicit schedules and fixed timers keep their deadlines. |
+| On/Off schedule rows with the overnight example only in onboarding | Schedules → Turn on / Turn off | Pick days and a local time. The same list and example appear during onboarding and later. |
+| Test connection, Connect, Disconnect, and differently worded Home actions | Turn on / Turn off | These are manual actions on the selected setup’s connection. Provider-specific guidance still names the controls in the provider’s app. |
+| On for 30 min, bare durations, and notification shortcuts | Keep on for 30 min / 1 h / 2 h | Home, the VPN page and the status notification share fixed timer choices. The tile starts the 30-minute timer when off and turns the VPN off when on. The event log names the action and its setup. |
+| Keep 30 min in the idle question and Keep on in the leave question | Ask again in 30 min and Keep on | The first postpones an idle question and protects against leaving during that interval. The second ends this departure’s timer. A fixed timer requests turn-off at expiry. |
+| Notification and exact-alarm prompts near timer controls, and WireGuard permission among provider settings | Android permissions and WireGuard tunnel control under Connection | Notifications deliver questions and guided actions. Exact alarms improve timing. Tunnel control grants access to the named WireGuard tunnel. Starting a quick timer no longer opens a second permission dialog. |
+
+Schema 4 writes one `automation.askBeforeTurningOff` value per setup. On upgrade or import from
+schemas 1–3 it becomes true when either **enabled** trigger used Safe. Missing legacy modes mean
+Safe for idle and Hard for leave. Disabled triggers do not contribute. Thus if the two enabled
+triggers disagreed, both now ask. A fresh setup defaults to off. Replace all restores the flag.
+Merge keeps the local value in a matched setup and takes the incoming value in a new setup.
+
+The standalone Kotlin 2.4.21 compiler checked the changed sources against the cached release
+dependencies and SDK 37.2. AAPT2 linked the resources. All 176 repository JVM tests passed,
+including migration, saved notification replies, provider retries and service opening. APK
+packaging, release shrinking and lint remain for the maintainer.
+
+### Device checks
+
+- Open VPN & automation from Settings, Home and the tile. Check Back returns to the expected
+  screen. Select No VPN and each VPN app in onboarding, Add setup and Settings. Verify WireGuard
+  tunnel permission, OpenVPN profiles and another installed VPN app on a phone.
+- Set different delays for leaving and idle. Leave, return, switch setups and generate phone
+  traffic. Check both settings of Ask before turning off, including stale notification replies
+  after changing it. Repeat with notifications denied, exact alarms denied and Doze.
+- Compare the 30-minute timer from Home, settings, the status notification and the tile. Compare
+  expiry with Ask again in 30 min and Keep on. Check setup names, action verbs and times in the log.
+- Try marked and unmarked web and app services with the VPN on and off. Check a pending probe,
+  a failed check, Flame failure and a service long press with suggestions enabled and disabled.
+
 ## Share a service
 
 A text share opens the Web service editor with Name focused. Android 10 and later can suggest
@@ -60,7 +167,7 @@ runtime verification remain for the maintainer.
 ### Setup device checks
 
 - Upgrade a configured v2 install with a mixed dock, app lock, work-profile service, scheduled VPN
-  and recorded opens. Check Home’s IDs, order and history, then export and inspect schema 3.
+  and recorded opens. Check Home’s IDs, order and history, then export and inspect the current schema.
 - Name the first setup, skip the optional onboarding steps and reopen Home. Add a second machine,
   duplicate it, rename it, reorder it and confirm a named deletion. Try the one- and ten-setup limits.
   Check the switcher on a small screen, with large text and with TalkBack.
@@ -80,7 +187,7 @@ runtime verification remain for the maintainer.
 
 ## Turn off after leaving Badboud
 
-The setting defaults to Off and Hard. Schema 2 backups include the delay and mode.
+The leave timer defaults to Off. Schema 2 backups include its original delay and mode.
 Replace all restores them, and Merge keeps the local timer preferences.
 
 The alarm belongs to a departure and the VPN network active at that time. A connection
@@ -90,8 +197,8 @@ network retires the previous departure. When Android hides the VPN owner, Badbou
 a previously verified connection to identify a specific provider. Named tunnels also
 need verification. The “any VPN” choice accepts any active VPN transport.
 
-Safe asks once per departure. The idle and leave prompts have separate actions, so
-Keep on ends the leave cycle and Keep 30 min protects the connection for its duration.
+With confirmation enabled, Badboud asks once per departure. Keep on ends the leave cycle.
+Ask again in 30 min on the idle notification protects the connection for that interval.
 Closing a task after its timer starts leaves the alarm armed. A reporting Custom Tab
 keeps the visit open through a live browser session. If Android kills Badboud while
 that tab is visible, the browser loses the callback connection and a later hide cannot
@@ -115,8 +222,8 @@ remain for the maintainer.
   and reboot during the countdown. Check the inexact-alarm hint and the event time.
 - Try a verified direct provider, a guided provider, a different VPN and a named tunnel.
   Disconnect and reconnect externally before expiry. Try idle-off first and leave-off
-  first, an active scheduled ON session, a quick timer and an idle Keep 30 min hold.
-- In Safe mode try Turn off, Keep on, dismissal, notifications denied and returning
+  first, an active scheduled ON session, a quick timer and an idle notification snooze.
+- With Ask before turning off enabled, try Turn off, Keep on, dismissal, notifications denied and returning
   before answering. Open and leave again to start another cycle. Confirm one leave
   prompt per departure and a reason such as “Left Badboud 5 min ago” in the log.
 
@@ -165,7 +272,7 @@ unverified for this change.
 - Startup loads configuration and runtime state on an I/O dispatcher. The activity, tile and receivers use the same initialized services. Foreground activity tracking survives removal of the dashboard during app lock. Health polling follows the activity lifecycle and runs at 30-second intervals only on Home.
 - VPN state comes from default-route capabilities and a callback for VPN transports. Control requests retain pending verification across process death and support Tailscale’s single legacy retry. Android can hide the VPN owner UID. When a pre-existing VPN makes attribution ambiguous, Badboud asks the user to confirm the selected provider or tunnel before opening the service.
 - Calendar alarms keep the due occurrence through inexact delivery. If several events became due, the newest determines the action, with OFF winning ties. A spring gap advances by the gap and an autumn overlap uses the earlier offset once. Time and zone changes recalculate the calendar. Relative timers use elapsed-realtime alarms and persisted deadlines.
-- Safe prompts replace the previous notification and recheck the prompt and policy before accepting an action. Disabled notifications are logged. A fixed timer takes priority over idle-off. Direct background requests use callbacks and a verification alarm so a receiver can return while the provider responds.
+- Confirmation prompts replace the previous notification and recheck the prompt and policy before accepting an action. Disabled notifications are logged. A fixed timer takes priority over idle-off. Direct background requests use callbacks and a verification alarm so a receiver can return while the provider responds.
 - Services, groups, providers and schedules update the latest config. Title suggestions respect manual edits. Edited checks get fresh results. Flame imports scope group identities to the source and deduplicate URLs. SAF import reads the JSON stream off the main thread, migrates its document version and validates references before presenting it. Favicon caches distinguish source URLs sharing a host.
 - The tile, alarm and notification actions use immutable pending intents. A separate explicit network callback lets Android wake the private receiver while idle-off is enabled or a quick timer awaits connection. Its pending intent is mutable so Android can supply the network handle, which the receiver checks against current capabilities. External entry points are the dashboard activity, the optional HOME alias and the permission-protected tile service. Package visibility includes launchable apps, known providers and VPN services.
 
@@ -233,7 +340,7 @@ in the API 33 adaptive-icon resources. Gradle and release shrinking await the ma
 - Build with SDK 37.2, run the unit tests and release lint, then check the signed and unsigned R8 builds and measure the release APK.
 - Test API 26–29 with fingerprint plus PIN and with a credential alone. Test API 30+ with strong biometrics, a credential, cancellation, biometric lockout and a device without a secure lock. Rotate during authentication. Test all four delays, cold starts, process death, screen-off, Recents, shared URLs, SAF return and tile long-press while locked.
 - Exercise Tailscale primary and legacy actions, WireGuard permission and remote control, and both OpenVPN apps. Check an external VPN, split tunnels, always-on policy, rapid conflicting commands, and provider launches from the tile on both sides of API 34.
-- Verify hard and safe idle-off, Keep 30 min, unanswered and stale prompts, traffic counter resets, fixed timers and the 22:00–14:00 scheduled session. Repeat under Doze, notification denial, exact-alarm denial, reboot, process death, time changes and timezone changes.
+- Verify immediate and confirmed idle turn-off, Ask again in 30 min, unanswered and stale prompts, traffic counter resets, fixed timers and the 22:00–14:00 scheduled session. Repeat under Doze, notification denial, exact-alarm denial, reboot, process death, time changes and timezone changes.
 - Verify Android 17 LAN permission, local-only Wi-Fi, Share, SAF, Flame selections, icon overrides, Home-only polling and drag ordering. Check small screens, large text, tablets, alternate themes, TalkBack and adaptive/themed launcher masks.
 
 
@@ -253,7 +360,7 @@ in the API 33 adaptive-icon resources. Gradle and release shrinking await the ma
 | --- | --- |
 | Home service search | Finds a service by name, hostname or group when its tile is off-screen. |
 | Keyboard shortcuts | Ctrl+K, Ctrl+N and Ctrl+R keep search, creation and refresh accessible from a tablet keyboard. Enter opens the first search match. |
-| Connect before opening | An optional VPN setting waits for Android to observe the connection before opening a VPN-only service. A pending open can be cancelled. |
+| Turn on before opening web services | An optional VPN setting waits for Android to observe the connection before opening a marked web service. A pending open can be cancelled. |
 | Service notes | Keeps a rack location or maintenance hint with its service. Notes travel in the regular JSON backup, so credentials belong in a password manager. |
 | Share status | Sends a brief network, VPN and check-count summary through the system chooser without including endpoints or notes. |
 | Duplicate service | Starts a draft from an existing entry. A new ID and an empty certificate pin let the copy acquire its own trust and history. |
@@ -290,7 +397,7 @@ matching, and replacement detection. Device checks still cover Android’s hostn
 Standalone Kotlin 2.4.21 compiled the final application against the 58 cached release artifacts and SDK 37.2. AAPT2 linked the resources and manifest, and all 101 JVM tests passed. Gradle packaging, R8 and lint remain for the maintainer.
 
 - SAF imports accept up to 1 MiB of UTF-8 JSON. If the private configuration cannot be read or an invalid file cannot be archived, Retry reloads the original. Public launcher actions stay available during recovery. On a low-storage test device, verify failed automation writes show the storage message and the drawer still launches apps.
-- Start a VPN-based ad blocker, then try the Tailscale Connect test and a VPN-only service. Verify the installed receiver's primary and alternate actions. With idle-off disabled, start a guided quick timer, leave for the provider and kill the Badboud process. Check the network wakeup and original hard-off deadline during inexact alarm delivery.
+- Start a VPN-based ad blocker, then try the Tailscale Turn on action and a VPN-only service. Verify the installed receiver's primary and alternate actions. With idle-off disabled, start a guided quick timer, leave for the provider and kill the Badboud process. Check the network wakeup and original hard-off deadline during inexact alarm delivery.
 - With the device unlocked and Badboud locked, tap the tile, cancel, rotate and unlock. Confirm the original action executes once. Repeat with an expired background grace period and on both sides of API 34. From the launcher's manual Unlock page, Back should return to public Home.
 - Edit notes in one task while moving or deleting the service in the other. Try a second finger during a cross-group drag and edge scroll. Check that a redirect to an unreachable host reports the destination error and that disabling every probe leaves the history file's timestamp stable.
 
@@ -338,7 +445,7 @@ Checked in Compose source. Each box covers the named screen or state. Visual and
 - [x] VPN provider, tests, guided confirmation, permissions and failure. Test controls wrap. Confirmation and timer permission explanations can scroll with their actions.
 - [x] Schedule list, empty, active, disabled and reorder. The shared section heading and empty message lead into Add schedule.
 - [x] Schedule editor. The time field explains its format and the weekday grid reduces its column count as text grows. Delete stays distinct.
-- [x] Idle-off. Off, presets, custom time, hard/safe and device traffic use shared setting rows. An invalid custom interval shows the permitted range.
+- [x] Idle-off. Off, presets, custom time, phone traffic and confirmation use shared setting rows. An invalid custom interval shows the permitted range.
 - [x] Quick timers. Duration choices wrap. The active deadline sits under the explanation, and the Home menu exposes the same three durations.
 - [x] Event log. Each result sits with its timestamp and latency. Spacing separates events and the empty list has a single message.
 
@@ -358,7 +465,7 @@ Checked in Compose source. Each box covers the named screen or state. Visual and
 
 ### Verification and device checks
 
-The standalone Kotlin 2.4.21 compiler checked the changed files in bounded batches with the Compose compiler plugin, cached release libraries and SDK 37.2. AAPT2 compiled and linked the resources. All three existing theme JVM tests passed. The two detail sheets use the pinned Material 3 version’s deprecated bottom-sheet state helper. Gradle packaging, release shrinking and lint await the maintainer build.
+The standalone Kotlin 2.4.21 compiler checked the changed files in bounded batches with the Compose compiler plugin, cached release libraries and SDK 37.2. AAPT2 compiled and linked the resources. All three existing theme JVM tests passed. That earlier pass recorded a deprecation in the detail sheets. The service sheet now uses the pinned Material 3 bottom-sheet state API. Gradle packaging, release shrinking and lint await the maintainer build.
 
 Across the ten built-in palettes, primary, muted, warning and error text have a minimum measured contrast of 4.97:1 on the three opaque surfaces. The lowest label contrast after compositing each wallpaper surface over black and white is 4.67:1. Text on filled accent buttons reaches at least 5.65:1. Quality marks reach 3.28:1 on opaque surfaces and 3.08:1 in the wallpaper calculation. These figures use enabled, steady-state sRGB colors. User-defined palettes retain their editable colors and the contrast warning.
 

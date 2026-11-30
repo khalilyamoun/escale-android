@@ -1,0 +1,20 @@
+<resources>
+    <string name="widget_vpn_name">VPN switch</string>
+    <string name="widget_services_name">Services</string>
+    <string name="widget_status_name">Status</string>
+    <string name="widget_service_name">Single service</string>
+    <string name="widget_timers_name">VPN timers</string>
+    <string name="widgets_title">Widgets</string>
+    <string name="widgets_add">Add a widget</string>
+    <string name="widgets_help">Add services, status or VPN controls to your home screen.</string>
+    <string name="widgets_manual">Touch and hold an empty space on your home screen, then choose Widgets and Badboud.</string>
+    <string name="widgets_hide_names">Hide service names on widgets while app lock is on</string>
+    <string name="widget_setup_choose">Choose a setup</string>
+    <string name="widget_service_label">Service</string>
+    <string name="widget_service_choose">Choose a service</string>
+    <string name="widget_filter_all">All services</string>
+    <string name="widget_filter_group">One group</string>
+    <string name="widget_filter_picked">Selected services</string>
+    <string name="widget_group_choose">Choose a group</string>
+    <string name="widget_save_changed">The selection changed. Choose again.</string>
+</resources>

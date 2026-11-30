@@ -1,0 +1,13 @@
+<resources>
+    <string name="vpn_turn_on">Turn on</string>
+    <string name="vpn_turn_off">Turn off</string>
+    <string name="keep_on_30_min">Keep on for 30 min</string>
+    <string name="keep_on_1_hour">Keep on for 1 h</string>
+    <string name="keep_on_2_hours">Keep on for 2 h</string>
+    <string name="settings_vpn_summary">VPN app, timers and schedules for %1$s.</string>
+    <string name="vpn_setup_title">%1$s · %2$s</string>
+    <string name="flame_unavailable">Could not reach Flame.</string>
+    <string name="service_vpn_unconfigured">Applies when you choose a VPN app for this setup.</string>
+    <string name="service_vpn_app">Try to turn on the VPN before launching this app.</string>
+    <string name="service_vpn_web">Follows “%1$s” for this setup.</string>
+</resources>

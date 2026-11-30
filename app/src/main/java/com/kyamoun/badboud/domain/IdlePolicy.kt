@@ -1,5 +1,9 @@
 package com.kyamoun.badboud.domain
 
+/** Recheck the idle rule before sending or retrying an unattended turn-off command. */
+internal fun Automation.allowsIdleTurnOff(minutes: Int): Boolean =
+    idleOff.enabled && idleOff.minutes == minutes && !askBeforeTurningOff
+
 data class IdleInput(
     val now: Long,
     val lastActivity: Long,
@@ -10,6 +14,7 @@ data class IdleInput(
     val lastPromptAt: Long? = null,
     val trafficActive: Boolean = false,
     val keepUntil: Long? = null,
+    val askBeforeTurningOff: Boolean,
 )
 
 sealed interface IdleDecision {
@@ -29,7 +34,7 @@ object IdlePolicy {
         val prompt = input.lastPromptAt?.coerceAtMost(input.now) ?: Long.MIN_VALUE
         val deadline = input.keepUntil ?: (maxOf(activity, prompt) + period)
         if (input.now < deadline) return IdleDecision.Rearm(deadline)
-        return if (input.idle.mode == IdleMode.Safe) IdleDecision.Prompt else IdleDecision.TurnOff
+        return if (input.askBeforeTurningOff) IdleDecision.Prompt else IdleDecision.TurnOff
     }
 
     /** Global counters cannot identify traffic from individual third-party apps. */

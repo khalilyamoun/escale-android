@@ -22,6 +22,14 @@ object Contrast {
         return (maxOf(first, second) + 0.05) / (minOf(first, second) + 0.05)
     }
 
+    /** An imported palette can use the same color for text and surface. Paper and Ink cover every surface. */
+    internal fun readableOnSurface(colors: ThemeColors, preferred: String): String {
+        if (ratio(preferred, colors.surface) >= 4.5) return preferred
+        return listOf(colors.text, colors.textMuted, colors.onAccent,
+            BuiltInThemes.byId.getValue("paper").colors.surface, BuiltInThemes.byId.getValue("ink").colors.background)
+            .first { ratio(it, colors.surface) >= 4.5 }
+    }
+
     fun minimumTextContrast(colors: ThemeColors): Double {
         val surfaces = listOf(colors.background, colors.surface, colors.surfaceRaised)
         val labels = listOf(colors.text, colors.textMuted, colors.warning, colors.unreachable)

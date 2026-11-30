@@ -157,7 +157,11 @@ internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, 
             onShareArrived(destination)
         }
     }
-    LaunchedEffect(initialVpnScreen) { if (initialVpnScreen) { screen = Screen.Automation; onAutomationConsumed() } }
+    LaunchedEffect(initialVpnScreen) { if (initialVpnScreen) {
+        returnScreen = if (runtime.setupComplete) Screen.Home else Screen.Setup
+        screen = Screen.Automation
+        onAutomationConsumed()
+    } }
     LaunchedEffect(drawerDraft) {
         if (drawerDraft != null) {
             editorSession++
@@ -173,7 +177,7 @@ internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, 
             Screen.Service -> returnScreen
             Screen.Flame -> returnScreen
             Screen.Appearance, Screen.Launcher, Screen.Privacy, Screen.Quality -> Screen.Settings
-            Screen.Setups -> returnScreen
+            Screen.Setups, Screen.Automation -> returnScreen
             else -> if (runtime.setupComplete) Screen.Home else Screen.Setup
         }
     }
@@ -202,7 +206,8 @@ internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, 
             Screen.Setup -> stringResource(R.string.setup_step,setupStep + 1)
             Screen.Service -> stringResource(if (editingService) R.string.edit_service else R.string.add_service)
             Screen.Health -> stringResource(R.string.health_checks)
-            Screen.Automation -> stringResource(R.string.vpn_automation)
+            Screen.Automation -> if (config.setups.size == 1) stringResource(R.string.vpn_automation) else
+                stringResource(R.string.vpn_setup_title, stringResource(R.string.vpn_automation), config.activeSetup.name)
             Screen.Settings -> stringResource(R.string.settings)
             Screen.Flame -> stringResource(R.string.import_flame)
             Screen.Appearance -> stringResource(R.string.appearance)
@@ -234,7 +239,9 @@ internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, 
                         DropdownMenuItem(text = { Text(stringResource(R.string.refresh)) }, onClick = { homeMenu = false; refresh() })
                         DropdownMenuItem(text = { Text(stringResource(R.string.share_status)) }, onClick={ homeMenu=false; shareStatus() })
                         DropdownMenuItem(text = { Text(stringResource(R.string.health_checks)) },onClick = { homeMenu = false; screen = Screen.Health })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.vpn_automation)) },onClick = { homeMenu = false; screen = Screen.Automation })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.vpn_automation)) },onClick = {
+                            homeMenu = false; returnScreen = Screen.Home; screen = Screen.Automation
+                        })
                         DropdownMenuItem(text = { Text(stringResource(R.string.settings)) },onClick = { homeMenu = false; screen = Screen.Settings })
                         DropdownMenuItem(text = { Text(stringResource(if (editOrder) R.string.done else R.string.edit)) },
                             onClick = { homeMenu = false; editOrder = !editOrder })
@@ -274,7 +281,7 @@ internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, 
                         HomeScreen(services,config,results,network.hasNetwork,network.internetValidated,
                             selectedVpn,refreshing,vpnActions.busy,editOrder,banner,::refresh,vpnActions.toggle,vpnActions.timer,
                             { screen = Screen.Health },{ openService(it) },{ menuService = it.id },{ editOrder = it },
-                            lanRevision,openFailed,onMoveMenu={ moving=it.id },onUndo=::undoMove,
+                            lanRevision,onMoveMenu={ moving=it.id },onUndo=::undoMove,
                             qualityIndicator={ QualityIndicator(it,config.connectionQuality,probes[it.id],results[it.checkId]) },
                             suggestionsTop={ if (position==SuggestionPosition.Top) row() },
                             suggestionsAboveDock={ if (position==SuggestionPosition.AboveDock) row() },
@@ -289,7 +296,7 @@ internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, 
                         }
                     },::update,::addService,backup.importFile,{
                         returnScreen = Screen.Setup; screen = Screen.Flame
-                    },results,refreshing,::refresh,::saveCheck,::deleteCheck,vpnActions.busy,{ vpnActions.toggle(true) })
+                    },results,refreshing,::refresh,::saveCheck,::deleteCheck,selectedVpn,vpnActions.busy,vpnActions.toggle)
                     Screen.Service -> key(editorSession) {
                         val original = initialService.takeIf { editingService }
                         ServiceEditor(services,config,initialService,null,
@@ -309,7 +316,7 @@ internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, 
                             } }
                         }
                     Screen.Automation -> AutomationScreen(services,config,{ value -> updateSetup { it.copy(vpn = value(it.vpn)) } },
-                        { value -> updateSetup { it.copy(automation = value(it.automation)) } },vpnActions.busy,{ vpnActions.toggle(true) },{ vpnActions.toggle(false) },vpnActions.timer)
+                        { value -> updateSetup { it.copy(automation = value(it.automation)) } },selectedVpn,vpnActions.busy,vpnActions.toggle,vpnActions.timer)
                     Screen.Settings -> SettingsScreen(config,BuildConfig.VERSION_NAME,
                         { value -> update { it.copy(appearance = value(it.appearance)) } },{ transform -> updateSetup { current ->
                             val groups = transform(current.groups)
@@ -329,6 +336,11 @@ internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, 
                             ActionRow(stringResource(R.string.setups), stringResource(R.string.settings_setups_help)) {
                                 returnScreen = Screen.Settings; screen = Screen.Setups
                             }
+                            ActionRow(stringResource(R.string.vpn_automation),
+                                stringResource(R.string.settings_vpn_summary, config.activeSetup.name)) {
+                                returnScreen = Screen.Settings; screen = Screen.Automation
+                            }
+                            com.kyamoun.badboud.widget.WidgetSettingsRow(services, config)
                             ActionRow(stringResource(R.string.launcher_options_title), stringResource(R.string.settings_launcher_help)) { screen=Screen.Launcher }
                             ActionRow(stringResource(R.string.q_title), stringResource(R.string.settings_quality_help)) { screen=Screen.Quality }
                             ActionRow(stringResource(R.string.usage_privacy), stringResource(R.string.settings_privacy_help)) { screen=Screen.Privacy }
@@ -346,7 +358,9 @@ internal fun BadboudRoot(services: AppServices, config: Config, setupStep: Int, 
                     Screen.Privacy -> PrivacySettings(services,config.privacy,{ enabled ->
                         update { it.copy(privacy=it.privacy.copy(includeExternal=enabled)) }
                     },::report)
-                    Screen.Flame -> FlameScreen(services,config.vpn.required,{ vpnActions.toggle(true) },{ chosen,groups ->
+                    Screen.Flame -> FlameScreen(services,config.vpn.required && config.vpn.provider != VpnProviderId.None &&
+                        config.automation.suggestVpn && !selectedVpn,
+                        { vpnActions.toggle(true) },{ chosen,groups ->
                         scope.launch {
                             runCatching { services.configStore.updateActive(setupId) { current ->
                                 FlameMapper.merge(current,FlamePreview(groups,chosen),chosen.map { it.id }.toSet())

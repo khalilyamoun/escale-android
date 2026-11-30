@@ -11,18 +11,22 @@ class BannerSelectorTest {
         assertEquals(Banner.Offline, BannerSelector.select(input(false).copy(networkAvailable = false)))
     }
 
-    @Test fun suggestsVpnWhileChecksArePending() {
-        assertEquals(Banner.TurnOnVpn, BannerSelector.select(input(null)))
-        assertEquals(Banner.TurnOnVpn, BannerSelector.select(input()))
+    @Test fun waitsForEvidenceBeforeSuggestingVpn() {
+        assertEquals(Banner.None, BannerSelector.select(input(null)))
+        assertEquals(Banner.None, BannerSelector.select(input()))
         assertEquals(Banner.None, BannerSelector.select(input(null).copy(suggestVpn = false)))
     }
 
-    @Test fun failedChecksSuggestVpnEvenWhenAutomaticSuggestionsAreDisabled() {
-        assertEquals(Banner.TurnOnVpn, BannerSelector.select(input(false).copy(suggestVpn = false)))
+    @Test fun turningOffSuggestionsKeepsFailedChecksVisible() {
+        assertEquals(Banner.TurnOnVpn, BannerSelector.select(input(false)))
+        assertEquals(Banner.ServicesDown, BannerSelector.select(input(false).copy(suggestVpn = false)))
     }
 
-    @Test fun failedOpenCanSuggestVpnWhenNoChecksExist() {
-        assertEquals(Banner.TurnOnVpn, BannerSelector.select(input().copy(suggestVpn = false, serviceOpenFailed = true)))
+    @Test fun failedServiceOpenRespectsSuggestionsEvenWithAnUnrelatedPassingCheck() {
+        for (checks in listOf(input(), input(true))) {
+            assertEquals(Banner.TurnOnVpn, BannerSelector.select(checks.copy(serviceOpenFailed = true)))
+            assertEquals(Banner.None, BannerSelector.select(checks.copy(serviceOpenFailed = true, suggestVpn = false)))
+        }
     }
 
     @Test fun distinguishesTotalAndPartialFailureWhileVpnIsOn() {

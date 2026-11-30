@@ -27,7 +27,7 @@ import java.time.format.TextStyle
 import java.util.UUID
 
 @Composable
-internal fun ScheduleList(schedules: List<VpnSchedule>, showExample: Boolean, onReorder: (String, Int) -> Unit,
+internal fun ScheduleList(schedules: List<VpnSchedule>, onReorder: (String, Int) -> Unit,
                           onChange: ((List<VpnSchedule>) -> List<VpnSchedule>) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -40,9 +40,7 @@ internal fun ScheduleList(schedules: List<VpnSchedule>, showExample: Boolean, on
             Text(stringResource(if (ordering) R.string.done else R.string.edit))
         }
     }
-    SettingDescription(stringResource(R.string.help_schedule))
-    if (showExample) SettingDescription(stringResource(R.string.help_schedule_example))
-    if (schedules.isEmpty() && !showExample) EmptyState(stringResource(R.string.no_schedules))
+    SettingDescription(stringResource(R.string.vpn_schedule_example))
     OrderedRows(schedules, VpnSchedule::id, VpnSchedule::time, ordering, { ordering = it },
         { editingId = it.id }, onReorder, Modifier.fillMaxWidth().heightIn(max = 360.dp)) { schedule ->
         Row(Modifier.fillMaxWidth(),verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -77,7 +75,8 @@ private fun ScheduleEditor(original: VpnSchedule?, onDismiss: () -> Unit,
     FormDialog(onDismissRequest = onDismiss,title = { Text(stringResource(if (original == null) R.string.add_schedule else R.string.edit_schedule)) },text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ChoiceField(stringResource(R.string.action),VpnAction.entries.toList(),action,
-                { if (it == VpnAction.On) stringResource(R.string.on) else stringResource(R.string.off) },{ action = it })
+                { stringResource(if (it == VpnAction.On) R.string.vpn_turn_on else R.string.vpn_turn_off) }, { action = it },
+                detail = if (action == VpnAction.On) stringResource(R.string.vpn_schedule_hold) else null)
             OutlinedTextField(time,{ time = it },label = { Text(stringResource(R.string.time_24h)) },singleLine = true,
                 modifier = Modifier.fillMaxWidth(), textStyle = endpointInputStyle(),
                 supportingText = if (!valid) ({ Text(stringResource(R.string.schedule_time_hint)) }) else null,

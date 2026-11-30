@@ -10,7 +10,7 @@ import com.kyamoun.badboud.vpn.CONTROL_TUNNELS
 import com.kyamoun.badboud.vpn.Capability
 import com.kyamoun.badboud.vpn.VpnController
 import com.kyamoun.badboud.vpn.VpnResult
-import com.kyamoun.badboud.vpn.guidedIntent
+import com.kyamoun.badboud.vpn.guidedVpnAction
 
 class WireGuardController(private val config: () -> VpnConfig) : VpnController {
     override val id = VpnProviderId.WireGuard
@@ -22,9 +22,10 @@ class WireGuardController(private val config: () -> VpnConfig) : VpnController {
 
     private fun send(ctx: Context, on: Boolean): VpnResult {
         val tunnel = config().tunnelName?.trim()
-        if (tunnel.isNullOrEmpty() || !isInstalled(ctx) ||
-            ctx.checkSelfPermission(CONTROL_TUNNELS) != PackageManager.PERMISSION_GRANTED) {
-            return fallback(ctx)
+        if (!isInstalled(ctx)) return fallback(ctx, on)
+        if (tunnel.isNullOrEmpty()) return guidance(ctx, on, R.string.wireguard_tunnel_hint)
+        if (ctx.checkSelfPermission(CONTROL_TUNNELS) != PackageManager.PERMISSION_GRANTED) {
+            return guidance(ctx, on, R.string.wireguard_control_hint)
         }
         return runCatching {
             ctx.sendBroadcast(Intent(
@@ -32,10 +33,11 @@ class WireGuardController(private val config: () -> VpnConfig) : VpnController {
                 else "com.wireguard.android.action.SET_TUNNEL_DOWN",
             ).setPackage(packageName).putExtra("tunnel", tunnel))
             VpnResult.Sent
-        }.getOrElse { fallback(ctx) }
+        }.getOrElse { fallback(ctx, on) }
     }
 
-    fun fallback(ctx: Context): VpnResult.NeedsUser = VpnResult.NeedsUser(
-        guidedIntent(ctx, packageName), ctx.getString(R.string.wireguard_remote_hint),
-    )
+    fun fallback(ctx: Context, on: Boolean): VpnResult.NeedsUser = guidance(ctx, on, R.string.wireguard_remote_hint)
+
+    private fun guidance(ctx: Context, on: Boolean, message: Int) =
+        guidedVpnAction(ctx, packageName, on, ctx.getString(message))
 }

@@ -2,6 +2,10 @@ package com.kyamoun.badboud.domain
 
 import kotlinx.serialization.Serializable
 
+/** An old pending command without its original delay cannot establish that it is still due. */
+internal fun Automation.allowsLeaveRetry(seconds: Int?, confirmed: Boolean): Boolean =
+    seconds != null && afterLeave.seconds == seconds && askBeforeTurningOff == confirmed
+
 @Serializable
 data class LeaveCycle(val deadline: Long, val vpnHandle: Long?, val promptAt: Long? = null) {
     /** A departure during a connect request can follow that connection when Android assigns its handle. */
@@ -23,6 +27,7 @@ data class LeaveInput(
     val quickTimer: Boolean,
     val keepUntil: Long?,
     val promptAt: Long?,
+    val askBeforeTurningOff: Boolean,
 )
 
 data class LeaveAnswer(val promptAt: Long, val keepOn: Boolean)
@@ -36,7 +41,7 @@ object LeavePolicy {
         deadline?.let { maxOf(it, keepUntil ?: it) }
 
     fun decide(input: LeaveInput, answer: LeaveAnswer? = null): LeaveDecision {
-        if (answer != null && (input.setting.mode != IdleMode.Safe || answer.promptAt != input.promptAt)) {
+        if (answer != null && (!input.askBeforeTurningOff || answer.promptAt != input.promptAt)) {
             return LeaveDecision.Wait
         }
         val due = alarmAt(input.deadline, input.keepUntil) ?: return LeaveDecision.Clear
@@ -44,7 +49,7 @@ object LeavePolicy {
             input.scheduledSession || input.quickTimer) return LeaveDecision.Clear
         if (answer?.keepOn == true) return LeaveDecision.Clear
         if (input.now < due) return LeaveDecision.Wait
-        if (answer != null || input.setting.mode == IdleMode.Hard) return LeaveDecision.TurnOff
+        if (answer != null || !input.askBeforeTurningOff) return LeaveDecision.TurnOff
         return if (input.promptAt == null) LeaveDecision.Prompt else LeaveDecision.Wait
     }
 

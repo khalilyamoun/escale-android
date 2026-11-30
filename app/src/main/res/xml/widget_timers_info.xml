@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp"
+    android:minHeight="116dp"
+    android:minResizeWidth="150dp"
+    android:minResizeHeight="108dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:configure="com.kyamoun.badboud.widget.WidgetConfigureActivity"
+    android:initialLayout="@layout/widget_message"
+    android:previewLayout="@layout/widget_timers"
+    android:previewImage="@drawable/widget_preview_timers"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable"
+    android:updatePeriodMillis="1800000"
+    android:description="@string/widget_desc_timers" />

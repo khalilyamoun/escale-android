@@ -20,7 +20,7 @@ class ConfigCodecTest {
                 checks = listOf(HealthCheck("server", "Server", "http://10.0.0.1:3000/health", 2_500, "any")),
                 automation = Automation(
                     listOf(VpnSchedule("night", VpnAction.On, "22:30", setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))),
-                    IdleOff(true, 42, IdleMode.Hard, true), false,
+                    IdleOff(true, 42, countDeviceTraffic = true), suggestVpn = false, askBeforeTurningOff = true,
                 ),
             )
         }
@@ -31,21 +31,63 @@ class ConfigCodecTest {
 
     @Test fun schemaOneMissingOptionalFieldsMigratesUsingDefaults() {
         val migrated = ConfigCodec.decode("""{"schemaVersion":1,"services":[{"id":"a","name":"Server","url":"https://example.test"}],"appearance":{"theme":"Paper","layout":"List","columns":2,"showGroups":true,"iconStyle":"Favicon"}}""")
-        assertEquals(3, migrated.schemaVersion)
+        assertEquals(4, migrated.schemaVersion)
         assertEquals("paper", migrated.appearance.selectedThemeId)
         assertEquals(Layout.List, migrated.appearance.layout)
         assertEquals(2, migrated.appearance.columns)
         assertTrue(migrated.services.single().needsVpn)
         assertFalse(migrated.automation.idleOff.enabled)
-        assertEquals(LeaveOff(null, IdleMode.Hard), migrated.automation.afterLeave)
+        assertEquals(LeaveOff(), migrated.automation.afterLeave)
         assertEquals(AppLock(), migrated.security)
         assertEquals(migrated, ConfigCodec.decode(ConfigCodec.encode(migrated)))
     }
 
     @Test fun olderSchemaTwoAutomationKeepsItsIdleSettingsAndDefaultsLeaveTimerToOff() {
         val config = ConfigCodec.decode("""{"schemaVersion":2,"automation":{"idleOff":{"enabled":true,"minutes":45,"mode":"Safe"}}}""")
-        assertEquals(IdleOff(true, 45, IdleMode.Safe), config.automation.idleOff)
-        assertEquals(LeaveOff(null, IdleMode.Hard), config.automation.afterLeave)
+        assertTrue(config.automation.askBeforeTurningOff)
+        assertEquals(IdleOff(true, 45), config.automation.idleOff)
+        assertEquals(LeaveOff(), config.automation.afterLeave)
+    }
+
+    @Test fun onlyEnabledLegacyTriggersContributeToTheSharedPrompt() {
+        val rules = listOf(
+            """"idleOff":{"enabled":true},"afterLeave":{"seconds":30,"mode":"Hard"}""" to true,
+            """"idleOff":{"enabled":true,"mode":"Hard"},"afterLeave":{"seconds":0,"mode":"Safe"}""" to true,
+            """"idleOff":{"enabled":false,"mode":"Safe"},"afterLeave":{"seconds":30}""" to false,
+            """"idleOff":{"enabled":true,"mode":"Hard"},"afterLeave":{"seconds":null,"mode":"Safe"}""" to false,
+            """"afterLeave":{"minutes":0,"mode":"Safe"}""" to false,
+            """"afterLeave":{"minutes":5,"mode":"Safe"}""" to true,
+            """"afterLeave":{"minutes":5,"seconds":null,"mode":"Safe"}""" to false,
+        )
+        for (version in 1..3) for ((fields, ask) in rules) {
+            val config = ConfigCodec.decode(legacyAutomation(version, fields).byteInputStream())
+            assertEquals("v$version $fields", ask, config.automation.askBeforeTurningOff)
+            val saved = ConfigCodec.encode(config)
+            assertFalse("\"mode\"" in saved)
+            assertEquals(config, ConfigCodec.decode(saved))
+        }
+        for (version in 1..3) {
+            expectInvalid { ConfigCodec.decode(legacyAutomation(version, """"idleOff":{"enabled":false,"mode":"Typo"}""")) }
+            expectInvalid { ConfigCodec.decode(legacyAutomation(version, """"afterLeave":{"mode":null}""")) }
+        }
+    }
+
+    @Test fun schemaThreeMigratesEachSetupIndependently() {
+        val document = """{"schemaVersion":3,"activeSetupId":"office","setups":[
+            {"id":"home","name":"Home","automation":{"idleOff":{"enabled":true,"mode":"Safe"}}},
+            {"id":"office","name":"Office","automation":{"afterLeave":{"seconds":0,"mode":"Hard"}}}]}"""
+        val decoded = ConfigCodec.decodeWithMigration(document)
+        assertTrue(decoded.migrated)
+        assertEquals(listOf("home", "office"), decoded.config.setups.map { it.id })
+        assertEquals(listOf(true, false), decoded.config.setups.map { it.automation.askBeforeTurningOff })
+        assertEquals("office", decoded.config.activeSetupId)
+        assertFalse(ConfigCodec.decodeWithMigration(ConfigCodec.encode(decoded.config)).migrated)
+    }
+
+    private fun legacyAutomation(version: Int, fields: String): String {
+        val automation = """"automation":{$fields}"""
+        return if (version < 3) """{"schemaVersion":$version,$automation}""" else
+            """{"schemaVersion":3,"activeSetupId":"home","setups":[{"id":"home","name":"Home",$automation}]}"""
     }
 
     @Test fun leaveTimerAcceptsOnlyItsDelaysOnImportAndMigratesPreviewMinutes() {
@@ -56,12 +98,12 @@ class ConfigCodecTest {
             """{"schemaVersion":2,"automation":{"afterLeave":{"seconds":$seconds,"mode":"Safe"}}}"""
         ).automation.afterLeave
 
-        assertEquals(LeaveOff(null, IdleMode.Hard), decode(0))
-        for (minutes in listOf(1, 5, 10)) assertEquals(LeaveOff(minutes * 60, IdleMode.Hard), decode(minutes))
+        assertEquals(LeaveOff(), decode(0))
+        for (minutes in listOf(1, 5, 10)) assertEquals(LeaveOff(minutes * 60), decode(minutes))
         for (minutes in listOf(-1, 2, 15)) expectInvalid { decode(minutes) }
         for (seconds in listOf(0, 30, 60, 300, 600)) {
             val leave = decodeSeconds(seconds)
-            assertEquals(LeaveOff(seconds, IdleMode.Safe), leave)
+            assertEquals(LeaveOff(seconds), leave)
             val config = Config().editSetup { it.copy(automation = Automation(afterLeave = leave)) }
             assertEquals(config, ConfigCodec.decode(ConfigCodec.encode(config)))
         }
@@ -70,7 +112,9 @@ class ConfigCodecTest {
 
     @Test fun unknownFieldsAreIgnoredButUnknownSchemaIsRejected() {
         assertEquals(Config(), ConfigCodec.decode("""{"schemaVersion":1,"futureFeature":true}"""))
-        expectInvalid { ConfigCodec.decode("""{"schemaVersion":4}""") }
+        expectInvalid {
+            ConfigCodec.decode("""{"schemaVersion":5,"setups":[{"id":"home","name":"Home"}],"activeSetupId":"home"}""")
+        }
         expectInvalid { ConfigCodec.decode("""{"success":true,"data":[]}""") }
     }
 

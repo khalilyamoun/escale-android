@@ -2,13 +2,24 @@ package com.kyamoun.badboud.automation
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.TrafficStats
 import androidx.core.content.IntentCompat
 import android.os.SystemClock
 import android.provider.Settings
+import com.kyamoun.badboud.ProcessAuthentication
+import com.kyamoun.badboud.widget.WidgetVpnCommand
+import com.kyamoun.badboud.domain.WidgetVpnChange
+import com.kyamoun.badboud.domain.WidgetVpnPolicy
+import com.kyamoun.badboud.domain.WidgetVpnState
+import com.kyamoun.badboud.vpn.Capability
+import com.kyamoun.badboud.vpn.CONTROL_TUNNELS
+import com.kyamoun.badboud.vpn.VpnRegistry
+import com.kyamoun.badboud.vpn.guidedIntent
 import com.kyamoun.badboud.R
+import com.kyamoun.badboud.quickVpnTimers
 import com.kyamoun.badboud.data.AutomationStorageException
 import com.kyamoun.badboud.data.ConfigStore
 import com.kyamoun.badboud.data.PendingChange
@@ -16,7 +27,6 @@ import com.kyamoun.badboud.data.StateStore
 import com.kyamoun.badboud.domain.HOME_SETUP_ID
 import com.kyamoun.badboud.domain.IdleDecision
 import com.kyamoun.badboud.domain.IdleInput
-import com.kyamoun.badboud.domain.IdleMode
 import com.kyamoun.badboud.domain.IdlePolicy
 import com.kyamoun.badboud.domain.LeaveAnswer
 import com.kyamoun.badboud.domain.LeaveVisibility
@@ -129,13 +139,15 @@ class AutomationEngine(
         val oldActive = lastConfig?.activeSetupId
         val visitChanged = foreground && oldActive != null && oldActive != config.activeSetupId &&
             (oldActive == state.ownerSetupId || config.activeSetupId == state.ownerSetupId)
-        if (visitChanged || previous?.automation?.idleOff != current?.automation?.idleOff) {
+        val confirmationChanged = previous?.automation?.askBeforeTurningOff != current?.automation?.askBeforeTurningOff
+        if (visitChanged || confirmationChanged || previous?.automation?.idleOff != current?.automation?.idleOff) {
             val now = System.currentTimeMillis()
             stateStore.update { it.copy(lastActivity = now, trafficBytes = totalTraffic(), trafficAt = now,
                 pendingPrompt = false, lastPromptAt = null, keepUntil = null) }
             notifications.cancelPrompt()
+            if (state.pendingChange?.idleMinutes != null) commands.supersede()
         }
-        if (previous?.automation?.afterLeave != current?.automation?.afterLeave) {
+        if (confirmationChanged || previous?.automation?.afterLeave != current?.automation?.afterLeave) {
             leave.clear()
             if (state.pendingChange?.fromLeave == true) commands.supersede()
         }
@@ -202,7 +214,7 @@ class AutomationEngine(
         ) }
         if (state.bootCount != boot && state.leaveCycle?.promptAt != null) notifications.cancelLeavePrompt()
         if (difference != 0L && state.pendingPrompt && state.lastPromptAt != null) {
-            owner()?.let { notifications.idlePrompt(it.id, it.automation.idleOff.minutes, state.lastPromptAt + difference) }
+            owner()?.let { notifications.idlePrompt(it.id, it.name, it.automation.idleOff.minutes, state.lastPromptAt + difference) }
         }
     }
 
@@ -237,8 +249,7 @@ class AutomationEngine(
             val state = stateStore.state.value
             if (state.pendingChange == null && config != null && config.vpn.required && config.vpn.provider != VpnProviderId.None &&
                 (state.turnedOnByUs || config.automation.idleOff.enabled || state.quickOffAt != null)) {
-                val minutes = state.quickOffAt?.let { ((it - now + 59_999) / 60_000).coerceAtLeast(0).toInt() }
-                notifications.timers(config.id, minutes)
+                notifications.timers(config.id, config.name, state.quickOffAt)
             }
         } else if (!on && (previous == true || (before.vpnNetworkHandle != null && !monitor.awaitingLegacyVpn))) {
             stateStore.update { state -> state.copy(vpnNetworkHandle = null, vpnSessionStart = null, turnedOnByUs = false,
@@ -252,7 +263,7 @@ class AutomationEngine(
             notifications.cancelStatus()
         }
         if (previous != null && previous != on && owner() != null) {
-            stateStore.log(context.getString(R.string.system), context.getString(if (on) R.string.tile_vpn_on else R.string.tile_vpn_off), context.getString(R.string.vpn_system_confirmed), setupName = owner()?.name)
+            stateStore.log(context.getString(R.string.system), context.getString(if (on) R.string.tile_vpn_on else R.string.tile_vpn_off), context.getString(R.string.vpn_action_complete), setupName = owner()?.name)
         }
         if (on && before.pendingChange?.guidedTimer == true && before.quickOffAt != null && before.quickOffAt <= now) {
             handleDeadlines(now)
@@ -320,14 +331,73 @@ class AutomationEngine(
         notifications.cancelPrompt()
     }
 
+    /** Widgets are bound to their own setup even when another dashboard is active. Call on IO. */
+    internal fun widgetVpn(setup: Setup): WidgetVpnState {
+        val config = configStore.config.value
+        val runtime = stateStore.state.value
+        val network = monitor.currentVpnState()
+        val provider = VpnRegistry { setup.vpn }.selected()
+        val guided = provider.capability == Capability.Guided || !provider.isInstalled(context) ||
+            (setup.vpn.provider == VpnProviderId.WireGuard && (setup.vpn.tunnelName.isNullOrBlank() ||
+                context.checkSelfPermission(CONTROL_TUNNELS) != PackageManager.PERMISSION_GRANTED))
+        val change = runtime.pendingChange?.let {
+            WidgetVpnChange(it.setupId, it.on, it.timerMinutes, it.startedAt, it.verifyAt, it.guided)
+        }
+        return WidgetVpnPolicy.derive(setup, network.vpnActive, network.vpnHandle, session.owner(config, runtime, network),
+            change, runtime.widgetVpnNotice, guided, System.currentTimeMillis())
+    }
+
+    /** A broadcast dispatches and returns. The existing verification alarm survives process death. */
+    internal suspend fun requestWidgetVpn(command: WidgetVpnCommand, foreground: Boolean): VpnResult {
+        val reply = if (foreground) CompletableDeferred<VpnResult>() else null
+        var accepted = false
+        suspend fun authorized(): Boolean {
+            val config = configStore.config.value
+            if (configStore.recoveryRequired.value || !command.isBound(context, config)) return false
+            return !config.security.enabled || foreground && withContext(Dispatchers.Main.immediate) {
+                !ProcessAuthentication.needsUnlock(configStore.config.value.security)
+            }
+        }
+        try {
+            val error = serialized {
+                if (!authorized()) return@serialized
+                val config = configStore.config.value
+                val setup = config.setups.find { it.id == command.setupId } ?: return@serialized
+                val now = System.currentTimeMillis()
+                val runtime = stateStore.state.value
+                val state = widgetVpn(setup)
+                if (!state.canDispatch(command.on, command.minutes, command.expectedHandle, command.resumeAt,
+                        foreground, now, runtime.lastWidgetTapAt)) return@serialized
+                accepted = true
+                if (command.resumeAt != null) {
+                    // Continue an existing handoff without issuing a duplicate provider command.
+                    stateStore.update { it.copy(lastWidgetTapAt = now) }
+                    val provider = VpnRegistry { setup.vpn }.selected()
+                    reply?.complete(VpnResult.NeedsUser(guidedIntent(context, provider.packageName),
+                        state.detail ?: context.getString(R.string.widget_vpn_needs_app)))
+                } else {
+                    // Use background precedence even for the activity path. A widget never takes over another VPN.
+                    commands.start(command.on, context.getString(R.string.widget_vpn_trigger), timer = command.minutes,
+                        setupId = setup.id, reply = reply, widgetStillValid = {
+                            authorized() && monitor.currentVpnState().vpnHandle == command.expectedHandle
+                        })
+                }
+            }
+            if (error != null) return VpnResult.Failed(error)
+            if (!accepted) return VpnResult.Failed(context.getString(R.string.widget_vpn_stale))
+            return reply?.await() ?: VpnResult.Sent
+        } finally { reply?.cancel() }
+    }
+
     suspend fun setVpn(on: Boolean, trigger: String, foreground: Boolean = false,
                        setupId: String = configStore.config.value.activeSetupId): VpnResult =
         request(on, trigger, null, foreground, setupId)
 
     suspend fun quickTimer(minutes: Int, foreground: Boolean = false,
-                           setupId: String = configStore.config.value.activeSetupId): VpnResult {
-        require(minutes in setOf(30, 60, 120))
-        return request(true, context.getString(R.string.quick_timer), minutes, foreground, setupId)
+                           setupId: String = configStore.config.value.activeSetupId,
+                           trigger: String = context.getString(R.string.quick_timer)): VpnResult {
+        require(quickVpnTimers.any { it.first == minutes })
+        return request(true, trigger, minutes, foreground, setupId)
     }
 
     private suspend fun request(on: Boolean, trigger: String, minutes: Int?, foreground: Boolean, setupId: String): VpnResult {
@@ -370,20 +440,20 @@ class AutomationEngine(
                 if (setup.id != targetId || commands.selectedHandle(monitor.currentVpnState()) == null) return@serialized
                 val idle = setup.automation.idleOff
                 if (!state.pendingPrompt || state.lastPromptAt != intent.getLongExtra(AlarmScheduler.EXTRA_PROMPT, -1) ||
-                    !idle.enabled || idle.mode != IdleMode.Safe || state.scheduledSession || ownerInForeground() ||
+                    !idle.enabled || !setup.automation.askBeforeTurningOff || state.scheduledSession || ownerInForeground() ||
                     !monitor.state.value.vpnActive) return@serialized
                 if (intent.action == AlarmScheduler.ACTION_DISCONNECT) commands.start(false, context.getString(R.string.setup_trigger_notification), setupId = targetId)
                 else {
-                    val until = now + 30 * 60_000L
-                    stateStore.update { it.copy(lastActivity = now, pendingPrompt = false, lastPromptAt = null,
-                        keepUntil = until, leaveHoldUntil = until.takeIf { setup.automation.afterLeave.enabled }) }
+                    stateStore.update { it.snoozeIdle(now, setup.automation.afterLeave.enabled) }
                     notifications.cancelPrompt()
-                    stateStore.log(context.getString(R.string.setup_trigger_notification), context.getString(R.string.keep_on_action), context.getString(R.string.idle_rearmed), setupName = setup.name)
+                    notifications.cancelLeavePrompt()
+                    stateStore.log(context.getString(R.string.setup_trigger_notification), context.getString(R.string.idle_ask_again), context.getString(R.string.idle_rearmed), setupName = setup.name)
                 }
             }
             AlarmScheduler.ACTION_QUICK -> {
                 val minutes = intent.getIntExtra(AlarmScheduler.EXTRA_MINUTES, 0)
-                if (minutes in setOf(30, 60, 120)) commands.start(true, context.getString(R.string.quick_timer), timer = minutes, setupId = targetId)
+                if (quickVpnTimers.any { it.first == minutes }) commands.start(true,
+                    context.getString(R.string.setup_trigger_notification), timer = minutes, setupId = targetId)
             }
         }
     }
@@ -427,23 +497,24 @@ class AutomationEngine(
         val bytes = totalTraffic()
         val traffic = idle.countDeviceTraffic && IdlePolicy.trafficIsActive(state.trafficBytes, bytes, now - state.trafficAt)
         val decision = IdlePolicy.decide(IdleInput(now, state.lastActivity, idle, monitor.state.value.vpnActive,
-            state.scheduledSession, foreground, state.lastPromptAt, traffic, state.keepUntil))
+            state.scheduledSession, foreground, state.lastPromptAt, traffic, state.keepUntil,
+            askBeforeTurningOff = setup.automation.askBeforeTurningOff))
         stateStore.update { it.copy(trafficBytes = bytes, trafficAt = now) }
         when (decision) {
             IdleDecision.Disarm -> Unit
             is IdleDecision.Rearm -> if (foreground || traffic) {
                 stateStore.update { it.copy(lastActivity = now, keepUntil = null, pendingPrompt = false, lastPromptAt = null) }
                 notifications.cancelPrompt()
-                stateStore.log(context.getString(R.string.setup_trigger_idle), context.getString(R.string.setup_idle_rearm), context.getString(
+                stateStore.log(context.getString(R.string.vpn_when_idle), context.getString(R.string.setup_idle_rearm), context.getString(
                     if (foreground) R.string.idle_app_active else R.string.idle_traffic_active), setupName = setup.name)
             }
             IdleDecision.Prompt -> {
                 stateStore.update { it.copy(pendingPrompt = true, lastPromptAt = now, keepUntil = null) }
-                val posted = notifications.idlePrompt(setup.id, idle.minutes, now)
-                stateStore.log(context.getString(R.string.setup_trigger_idle), context.getString(R.string.leave_ask_action), context.getString(
+                val posted = notifications.idlePrompt(setup.id, setup.name, idle.minutes, now)
+                stateStore.log(context.getString(R.string.vpn_when_idle), context.getString(R.string.vpn_ask_before_off), context.getString(
                     if (posted) R.string.idle_waiting_answer else R.string.idle_notification_unavailable), setupName = setup.name)
             }
-            IdleDecision.TurnOff -> commands.start(false, context.getString(R.string.setup_trigger_idle), idle = idle.minutes, setupId = setup.id)
+            IdleDecision.TurnOff -> commands.start(false, context.getString(R.string.vpn_when_idle), idle = idle.minutes, setupId = setup.id)
         }
     }
 

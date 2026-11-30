@@ -1,0 +1,25 @@
+<resources>
+    <string name="vpn_connection">Connection</string>
+    <string name="vpn_app">VPN app</string>
+    <string name="vpn_app_help">Choose No VPN if this setup can be reached directly.</string>
+    <string name="vpn_app_to_open">App to open</string>
+    <string name="system_vpn_settings">Android VPN settings</string>
+    <string name="when_opening_services">When opening services</string>
+    <string name="vpn_before_web">Turn on before opening web services</string>
+    <string name="vpn_before_web_help">Wait for the VPN when opening a web service marked Needs VPN.</string>
+    <string name="vpn_suggest_on">Suggest turning on VPN</string>
+    <string name="vpn_suggest_on_help">Offer to turn on the VPN when a server is unreachable.</string>
+    <string name="turn_off_automatically">Turn off automatically</string>
+    <string name="vpn_after_leaving">After leaving the app</string>
+    <string name="vpn_after_leaving_help">Counts time off screen, including setup switches.</string>
+    <string name="vpn_when_idle">When idle</string>
+    <string name="vpn_when_idle_help">Resets on setup use or, if enabled, phone traffic.</string>
+    <string name="vpn_count_traffic">Count phone traffic as activity</string>
+    <string name="vpn_count_traffic_help">About 200 KB/min across all apps resets the idle timer.</string>
+    <string name="vpn_ask_before_off">Ask before turning off</string>
+    <string name="vpn_ask_before_off_help">Wait for your reply when the leave or idle timer ends.</string>
+    <string name="vpn_schedule_example">For example, turn on at 22:00 and turn off at 14:00 the next day.</string>
+    <string name="vpn_schedule_hold">Leave and idle timers pause until the next scheduled turn-off.</string>
+    <string name="vpn_permissions">Android permissions</string>
+    <string name="vpn_notifications_help">Show VPN questions and actions in notifications.</string>
+</resources>

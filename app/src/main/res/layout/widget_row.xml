@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_row" android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:paddingStart="2dp" android:paddingEnd="4dp" android:orientation="horizontal" xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint">
+    <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="center">
+        <ImageView android:id="@+id/widget_icon" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_badboud" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_gravity="center"/>
+        <TextView style="@style/WidgetTitle" android:id="@+id/widget_initial" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:visibility="gone"/>
+    </FrameLayout>
+    <TextView style="@style/WidgetText" android:id="@+id/widget_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="5dp" android:text="@string/widget_preview_photos"/>
+    <ImageView android:id="@+id/widget_quality" android:layout_width="9dp" android:layout_height="9dp" android:src="@drawable/widget_dot" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:tint="@color/widget_preview_quality"/>
+</LinearLayout>

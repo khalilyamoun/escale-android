@@ -32,11 +32,14 @@ class ConfigStoreTest {
     }
 
     @Test fun upgradesLegacyStorageOnceAndPreservesTheCurrentDocumentOnLaterReads() {
-        for (version in listOf(1, 2)) {
+        for (version in 1..3) {
             val path = File(directory.newFolder("v$version"), "config.json")
-            path.writeText("""{"schemaVersion":$version,"groups":[{"id":"g","name":"Media"}]}""")
+            val fields = """"groups":[{"id":"g","name":"Media"}],"automation":{"idleOff":{"enabled":true}}"""
+            path.writeText(if (version < 3) """{"schemaVersion":$version,$fields}""" else
+                """{"schemaVersion":3,"setups":[{"id":"home","name":"Home",$fields}],"activeSetupId":"home"}""")
             val migrated = ConfigStore(path).config.value
             val stored = path.readText()
+            assertTrue(migrated.automation.askBeforeTurningOff)
             assertFalse(ConfigCodec.decodeWithMigration(stored).migrated)
             assertEquals(migrated, ConfigCodec.decode(stored))
             assertEquals(listOf(Group("g", "Media")), migrated.groups)

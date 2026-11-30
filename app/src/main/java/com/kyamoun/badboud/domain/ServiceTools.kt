@@ -23,6 +23,16 @@ fun shouldConnectBeforeOpen(
     vpn: VpnConfig, service: Service, selectedVpnConnected: Boolean, explicit: Boolean = false,
 ): Boolean = !selectedVpnConnected && requiresVpnBeforeOpen(vpn, service, explicit)
 
+/** The details sheet offers a second action only when it changes how the service opens. */
+enum class VpnOpenAction { Open, TurnOnAndOpen, OfferBoth }
+
+fun vpnOpenAction(vpn: VpnConfig, service: Service, verified: Boolean, suggestRecovery: Boolean): VpnOpenAction = when {
+    shouldConnectBeforeOpen(vpn, service, verified) -> VpnOpenAction.TurnOnAndOpen
+    (service.kind == ServiceKind.App || suggestRecovery) && shouldConnectBeforeOpen(vpn, service, verified, explicit = true) ->
+        VpnOpenAction.OfferBoth
+    else -> VpnOpenAction.Open
+}
+
 fun searchServices(services: List<Service>, groups: List<Group>, query: String): List<Service> {
     val words = query.trim().lowercase(Locale.ROOT).split(Regex("\\s+")).filter(String::isNotBlank)
     if (words.isEmpty()) return services

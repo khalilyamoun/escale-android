@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_surface" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center" android:padding="2dp">
+        <TextView android:id="@+id/widget_title" style="@style/WidgetTitle"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:gravity="center" android:maxLines="3" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="15sp" android:autoSizeStepGranularity="1sp"
+            android:text="@string/tile_vpn_off"/>
+        <TextView android:id="@+id/widget_hint" style="@style/WidgetMuted"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1"
+            android:textSize="10sp" android:gravity="center" android:visibility="gone"/>
+    </LinearLayout>
+</FrameLayout>

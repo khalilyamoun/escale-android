@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
+import com.kyamoun.badboud.domain.ConfigCodec
+import com.kyamoun.badboud.widget.WidgetVpnCommand
 import com.kyamoun.badboud.domain.VpnProviderId
 import com.kyamoun.badboud.vpn.VpnResult
 import com.kyamoun.badboud.vpn.needsTunnelPermission
@@ -16,7 +18,8 @@ import kotlinx.coroutines.launch
 
 /** Retains one user command through rotation. Activity launchers and callbacks stay with the current UI. */
 internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : ViewModel() {
-    data class Command(val on: Boolean, val minutes: Int?, val trigger: String = "", val setupId: String? = null)
+    data class Command(val on: Boolean, val minutes: Int?, val trigger: String = "", val setupId: String? = null,
+                       val widget: WidgetVpnCommand? = null)
 
     sealed interface Step {
         data object Idle : Step
@@ -28,7 +31,8 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
     private var canNotify = false
     private var services: AppServices? = null
     var step by mutableStateOf<Step>(saved.get<Boolean>("vpnOn")?.let {
-        Step.TunnelPermission(Command(it, saved.get<Int>("vpnMinutes"), saved.get<String>("vpnTrigger").orEmpty(), saved.get<String>("vpnSetupId")),
+        Step.TunnelPermission(Command(it, saved.get<Int>("vpnMinutes"), saved.get<String>("vpnTrigger").orEmpty(), saved.get<String>("vpnSetupId"),
+            saved.get<String>("vpnWidget")?.let { json -> ConfigCodec.json.decodeFromString<WidgetVpnCommand>(json) }),
             saved.get<Boolean>("tunnelAsked") == true)
     } ?: Step.Idle)
         private set
@@ -46,6 +50,7 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
                     saved["vpnMinutes"] = command.minutes
                     saved["vpnTrigger"] = command.trigger
                     saved["vpnSetupId"] = command.setupId
+                    saved["vpnWidget"] = command.widget?.let { ConfigCodec.json.encodeToString(WidgetVpnCommand.serializer(), it) }
                     saved["tunnelAsked"] = false
                     step = Step.TunnelPermission(command, false)
                 } else dispatch(app, command)
@@ -71,6 +76,7 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
         saved.remove<Int>("vpnMinutes")
         saved.remove<String>("vpnTrigger")
         saved.remove<String>("vpnSetupId")
+        saved.remove<String>("vpnWidget")
         saved.remove<Boolean>("tunnelAsked")
         services = app
         step = Step.Working
@@ -82,8 +88,9 @@ internal class ForegroundVpnRequests(private val saved: SavedStateHandle) : View
         val result = try {
             val id = command.setupId ?: app.configStore.config.value.activeSetupId
             val trigger = command.trigger.ifEmpty { app.context.getString(R.string.setup_trigger_manual) }
-            if (command.minutes == null) app.automation.setVpn(command.on, trigger, foreground = true, setupId = id)
-            else app.automation.quickTimer(command.minutes, foreground = true, setupId = id)
+            if (command.widget != null) app.automation.requestWidgetVpn(command.widget, foreground = true)
+            else if (command.minutes == null) app.automation.setVpn(command.on, trigger, foreground = true, setupId = id)
+            else app.automation.quickTimer(command.minutes, foreground = true, setupId = id, trigger = trigger)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {

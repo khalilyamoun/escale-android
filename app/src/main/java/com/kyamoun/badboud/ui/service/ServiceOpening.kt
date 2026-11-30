@@ -105,6 +105,7 @@ internal fun serviceOpening(
             ServiceKind.Link -> openLink(context, service.url, request.target, linkIntent)
         }
         if (ok) {
+            onOpenFailed(false)
             if (unverified) Toast.makeText(context, R.string.service_open_without_vpn, Toast.LENGTH_SHORT).show()
             services.recordOpen(service.id, ItemKind.Service, setupId)
             services.scope.launch { services.automation.recordActivity(setupId) }

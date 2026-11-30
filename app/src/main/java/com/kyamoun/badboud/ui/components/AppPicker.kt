@@ -38,7 +38,7 @@ fun AppPickerDialog(vpnFirst: Boolean, onPick: (String?) -> Unit, onDismiss: () 
         apps?.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
     }
     AppChoiceDialog(search, { search = it }, onDismiss) {
-        item { AppChoiceRow(stringResource(R.string.none), null, onClick = { onPick(null) }) }
+        item { AppChoiceRow(stringResource(if (vpnFirst) R.string.system_vpn_settings else R.string.none), null, onClick = { onPick(null) }) }
         when {
             matches == null -> item { LoadingLine() }
             matches.isEmpty() -> item {

@@ -1,6 +1,7 @@
 package com.kyamoun.badboud.data
 
 import android.content.Context
+import com.kyamoun.badboud.domain.WidgetVpnNotice
 import com.kyamoun.badboud.domain.HOME_SETUP_ID
 import com.kyamoun.badboud.domain.LeaveCycle
 import com.kyamoun.badboud.domain.Setup
@@ -46,6 +47,9 @@ data class PendingChange(
     val setupId: String = HOME_SETUP_ID,
     val foreground: Boolean = false,
     val setupName: String? = null,
+    val leaveDelaySeconds: Int? = null,
+    val leaveConfirmed: Boolean = false,
+    val fromWidget: Boolean = false,
 ) {
     val guidedTimer: Boolean get() = guided && timerMinutes != null
 }
@@ -76,17 +80,25 @@ data class RuntimeState(
     val verifiedHandle: Long? = null,
     val verifiedPackageUid: Int? = null,
     val leaveCycle: LeaveCycle? = null,
-    // Activity restarts the idle timer. Its explicit Keep 30 min still protects a later departure.
+    // Activity restarts the idle timer. An explicit 30-minute snooze still protects a later departure.
     val leaveHoldUntil: Long? = null,
+    val widgetVpnNotice: WidgetVpnNotice? = null,
+    val lastWidgetTapAt: Long? = null,
 ) {
     val leaveProtectedUntil: Long? get() = keepUntil ?: leaveHoldUntil
+
+    fun snoozeIdle(now: Long, afterLeaveEnabled: Boolean): RuntimeState {
+        val until = now + 30 * 60_000L
+        return copy(lastActivity = now, pendingPrompt = false, lastPromptAt = null, keepUntil = until,
+            leaveHoldUntil = until.takeIf { afterLeaveEnabled }, leaveCycle = leaveCycle?.copy(promptAt = null))
+    }
 
     /** Replacing or adopting a live network retires every deadline belonging to the old session. */
     fun forVpnSession(owner: Setup?, handle: Long?, now: Long, bytes: Long): RuntimeState = RuntimeState(
         ownerSetupId = owner?.id, ownerVpn = owner?.vpn, vpnNetworkHandle = handle,
         vpnSessionStart = now.takeIf { handle != null }, lastActivity = now,
         trafficAt = now, trafficBytes = bytes, clockOffset = clockOffset, bootCount = bootCount,
-        logs = logs, setupComplete = setupComplete,
+        logs = logs, setupComplete = setupComplete, lastWidgetTapAt = lastWidgetTapAt,
     )
 
     fun verified(vpn: VpnConfig, handle: Long?, ownerUid: Int?): Boolean =

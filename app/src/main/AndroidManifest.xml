@@ -82,6 +82,55 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+        <activity-alias android:name=".WidgetDashboard" android:targetActivity=".DashboardActivity"
+            android:exported="false"/>
+        <activity android:name=".widget.WidgetConfigureActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
+            </intent-filter>
+        </activity>
+        <receiver android:name=".widget.WidgetVpnReceiver" android:exported="false"/>
+        <receiver android:name=".widget.WidgetRefreshReceiver" android:exported="false"/>
+        <receiver android:name=".widget.WidgetPinReceiver" android:exported="false"/>
+        <service android:name=".widget.WidgetCollectionService" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS"/>
+        <service android:name=".widget.WidgetRefreshJob" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <receiver android:name=".widget.VpnWidget" android:exported="false"
+            android:label="@string/widget_vpn_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_vpn_info"/>
+        </receiver>
+        <receiver android:name=".widget.ServicesWidget" android:exported="false"
+            android:label="@string/widget_services_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_services_info"/>
+        </receiver>
+        <receiver android:name=".widget.StatusWidget" android:exported="false"
+            android:label="@string/widget_status_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_status_info"/>
+        </receiver>
+        <receiver android:name=".widget.ServiceWidget" android:exported="false"
+            android:label="@string/widget_service_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_service_info"/>
+        </receiver>
+        <receiver android:name=".widget.TimersWidget" android:exported="false"
+            android:label="@string/widget_timers_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_timers_info"/>
+        </receiver>
         <!-- Only the tile can deliver a deferred command to the dashboard through this entry. -->
         <activity-alias android:name=".TileDashboard" android:targetActivity=".DashboardActivity"
             android:exported="false"/>

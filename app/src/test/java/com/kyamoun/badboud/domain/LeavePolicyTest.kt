@@ -13,9 +13,21 @@ class LeavePolicyTest {
     private val due = LeaveInput(
         now = leftAt + 5 * minute, setting = setting, deadline = LeavePolicy.deadline(leftAt, setting),
         selectedVpnConnected = true, foreground = false, scheduledSession = false, quickTimer = false,
-        keepUntil = null, promptAt = null,
+        keepUntil = null, promptAt = null, askBeforeTurningOff = false,
     )
-    private val safe = due.copy(setting = setting.copy(mode = IdleMode.Safe))
+    private val ask = due.copy(askBeforeTurningOff = true)
+
+    @Test fun aLeaveRetryRequiresTheOriginalDelayAndConfirmation() {
+        val rule = Automation(afterLeave = LeaveOff(0))
+        assertTrue(rule.allowsLeaveRetry(0, confirmed = false))
+        assertFalse(rule.allowsLeaveRetry(null, confirmed = false))
+        assertFalse(rule.copy(afterLeave = LeaveOff()).allowsLeaveRetry(0, confirmed = false))
+        assertFalse(rule.copy(afterLeave = LeaveOff(30)).allowsLeaveRetry(0, confirmed = false))
+        val askFirst = rule.copy(askBeforeTurningOff = true)
+        assertFalse(askFirst.allowsLeaveRetry(0, confirmed = false))
+        assertTrue(askFirst.allowsLeaveRetry(0, confirmed = true))
+        assertFalse(rule.allowsLeaveRetry(0, confirmed = true))
+    }
 
     @Test fun savedDeadlineSurvivesEarlyAndLateDelivery() {
         for (minutes in listOf(1, 5, 10)) {
@@ -44,7 +56,7 @@ class LeavePolicyTest {
     }
 
     @Test fun idleAndLeaveEachHonorTheirOwnDeadline() {
-        val idle = IdleInput(due.now, leftAt, IdleOff(true, 10, IdleMode.Hard), vpnOn = true)
+        val idle = IdleInput(due.now, leftAt, IdleOff(true, 10), vpnOn = true, askBeforeTurningOff = false)
         assertEquals(LeaveDecision.TurnOff, LeavePolicy.decide(due))
         assertEquals(IdleDecision.Rearm(leftAt + 10 * minute), IdlePolicy.decide(idle))
 
@@ -67,23 +79,25 @@ class LeavePolicyTest {
         assertEquals(connected, waiting.onConnection(17L, connecting = true))
     }
 
-    @Test fun safeAsksOnceAndOnlyTheCurrentAnswerApplies() {
-        assertEquals(LeaveDecision.Prompt, LeavePolicy.decide(safe))
-        val asked = safe.copy(promptAt = safe.now, now = safe.now + 30 * minute)
+    @Test fun asksOnceAndOnlyTheCurrentAnswerApplies() {
+        assertEquals(LeaveDecision.Prompt, LeavePolicy.decide(ask))
+        val asked = ask.copy(promptAt = ask.now, now = ask.now + 30 * minute)
         assertEquals(LeaveDecision.Wait, LeavePolicy.decide(asked))
         for (keep in listOf(false, true)) {
-            assertEquals(LeaveDecision.Wait, LeavePolicy.decide(asked, LeaveAnswer(safe.now - 1, keep)))
-            assertEquals(LeaveDecision.Wait, LeavePolicy.decide(safe, LeaveAnswer(safe.now, keep)))
-            assertEquals(LeaveDecision.Wait, LeavePolicy.decide(safe.copy(selectedVpnConnected = false),
-                LeaveAnswer(safe.now, keep)))
+            assertEquals(LeaveDecision.Wait, LeavePolicy.decide(asked, LeaveAnswer(ask.now - 1, keep)))
+            assertEquals(LeaveDecision.Wait, LeavePolicy.decide(ask, LeaveAnswer(ask.now, keep)))
+            assertEquals(LeaveDecision.Wait, LeavePolicy.decide(ask.copy(selectedVpnConnected = false),
+                LeaveAnswer(ask.now, keep)))
         }
-        assertEquals(LeaveDecision.Clear, LeavePolicy.decide(asked, LeaveAnswer(safe.now, keepOn = true)))
-        assertEquals(LeaveDecision.TurnOff, LeavePolicy.decide(asked, LeaveAnswer(safe.now, keepOn = false)))
+        assertEquals(LeaveDecision.Clear, LeavePolicy.decide(asked, LeaveAnswer(ask.now, keepOn = true)))
+        assertEquals(LeaveDecision.TurnOff, LeavePolicy.decide(asked, LeaveAnswer(ask.now, keepOn = false)))
+        assertEquals(LeaveDecision.Wait, LeavePolicy.decide(asked.copy(askBeforeTurningOff = false),
+            LeaveAnswer(ask.now, keepOn = false)))
     }
 
     @Test fun protectedSessionOrQuickTimerBlocksEvenAnAcceptedPrompt() {
-        val asked = safe.copy(promptAt = safe.now)
-        val turnOff = LeaveAnswer(safe.now, keepOn = false)
+        val asked = ask.copy(promptAt = ask.now)
+        val turnOff = LeaveAnswer(ask.now, keepOn = false)
         for (input in listOf(asked.copy(scheduledSession = true), asked.copy(quickTimer = true),
             asked.copy(foreground = true), asked.copy(selectedVpnConnected = false))) {
             assertEquals(LeaveDecision.Clear, LeavePolicy.decide(input))
@@ -91,7 +105,7 @@ class LeavePolicyTest {
         }
     }
 
-    @Test fun keepUntilCanExtendTheDeadlineAndAlsoGuardsSafeConfirmation() {
+    @Test fun keepUntilCanExtendTheDeadlineAndAlsoGuardsConfirmation() {
         val until = due.now + 30 * minute
         assertEquals(until, LeavePolicy.alarmAt(due.deadline, until))
         assertEquals(due.deadline, LeavePolicy.alarmAt(due.deadline, due.now - minute))
@@ -99,9 +113,9 @@ class LeavePolicyTest {
         val held = due.copy(keepUntil = until)
         assertEquals(LeaveDecision.Wait, LeavePolicy.decide(held))
         assertEquals(LeaveDecision.TurnOff, LeavePolicy.decide(held.copy(now = until)))
-        val asked = held.copy(setting = safe.setting, promptAt = safe.now)
-        assertEquals(LeaveDecision.Wait, LeavePolicy.decide(asked, LeaveAnswer(safe.now, keepOn = false)))
-        assertEquals(LeaveDecision.Clear, LeavePolicy.decide(asked, LeaveAnswer(safe.now, keepOn = true)))
+        val asked = held.copy(askBeforeTurningOff = true, promptAt = ask.now)
+        assertEquals(LeaveDecision.Wait, LeavePolicy.decide(asked, LeaveAnswer(ask.now, keepOn = false)))
+        assertEquals(LeaveDecision.Clear, LeavePolicy.decide(asked, LeaveAnswer(ask.now, keepOn = true)))
     }
 
     @Test fun identifiedOwnerOrVerifiedSessionCanMatchTheSelectedVpn() {

@@ -10,7 +10,7 @@ class SetupTest {
         vpn = VpnConfig(true, VpnProviderId.WireGuard, "lab"),
         groups = listOf(Group("g", "Storage")), services = listOf(service),
         checks = listOf(HealthCheck("c", "Files", service.url)),
-        automation = Automation(schedules = listOf(VpnSchedule("alarms"))),
+        automation = Automation(schedules = listOf(VpnSchedule("alarms")), askBeforeTurningOff = true),
         dockOrder = listOf("Service:s", "App:${app.id}"), blockedServices = setOf("s"))
     private val work = Setup("work", "Work", services = listOf(Service("s", "Status", "https://status.test")))
     private val config = Config(setups = listOf(home, work), activeSetupId = work.id, pinnedApps = listOf(app))
@@ -33,7 +33,7 @@ class SetupTest {
                 "dockOrder":["Service:s"],"privacy":{"includeExternal":true,"blocked":["Service:s","App:a"]},
                 "connectionQuality":{"enabled":false},"security":{"enabled":true,"afterMinutes":5}}"""
             val migrated = ConfigCodec.decode(doc)
-            assertEquals(3, migrated.schemaVersion)
+            assertEquals(4, migrated.schemaVersion)
             assertEquals("Home", migrated.setups.single().name)
             assertEquals(migrated.setups.single().id, migrated.activeSetupId)
             assertEquals(listOf("s", "g", "c", "night"), listOf(migrated.services.single().id,
@@ -50,7 +50,7 @@ class SetupTest {
         }
     }
 
-    @Test fun schemaThreeValidatesInactiveSetupsAndRoundTripsTheirOrder() {
+    @Test fun validatesInactiveSetupsAndRoundTripsTheirOrder() {
         assertEquals(config, ConfigCodec.decode(ConfigCodec.encode(config)))
         val invalid = listOf(config.copy(setups = emptyList()), config.copy(activeSetupId = "gone"),
             config.copy(setups = listOf(home, work.copy(id = home.id))),
@@ -60,8 +60,8 @@ class SetupTest {
             config.copy(setups = listOf(home.copy(checks = emptyList()), work)),
             config.copy(setups = (1..11).map { Setup("s$it", "Setup $it") }, activeSetupId = "s1"))
         for (value in invalid) assertThrows(IllegalArgumentException::class.java) { ConfigCodec.validate(value) }
-        for (doc in listOf("""{"schemaVersion":3}""", """{"schemaVersion":3,"activeSetupId":"home"}""",
-            """{"schemaVersion":3,"setups":[]}""")) {
+        for (version in 3..4) for (doc in listOf("""{"schemaVersion":$version}""",
+            """{"schemaVersion":$version,"activeSetupId":"home"}""", """{"schemaVersion":$version,"setups":[]}""")) {
             assertThrows(IllegalArgumentException::class.java) { ConfigCodec.decode(doc) }
         }
     }
@@ -80,6 +80,7 @@ class SetupTest {
         val duplicate = result.activeSetup
         val added = duplicate.services.single()
         assertEquals(home.vpn, duplicate.vpn)
+        assertTrue(duplicate.automation.askBeforeTurningOff)
         assertEquals("Second lab", duplicate.name)
         assertNotEquals(home.id, duplicate.id)
         assertNotEquals(service.id, added.id)
@@ -104,6 +105,7 @@ class SetupTest {
         assertEquals(local.appearance, result.appearance)
         assertEquals(local.pinnedApps, result.pinnedApps)
         assertEquals("Home (2)", result.activeSetup.name)
+        assertTrue(result.automation.askBeforeTurningOff)
         assertEquals(listOf("Service:${result.services.single().id}"), result.dockOrder)
         assertThrows(IllegalArgumentException::class.java) { result.addAsNewSetup(config) }
         assertEquals(result, ConfigCodec.decode(ConfigCodec.encode(result)))

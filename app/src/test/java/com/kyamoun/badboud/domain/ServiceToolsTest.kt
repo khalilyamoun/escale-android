@@ -4,6 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ServiceToolsTest {
+    @Test fun detailsOfferTwoActionsOnlyWhenTheyOpenDifferently() {
+        val vpn = VpnConfig(required = true, provider = VpnProviderId.WireGuard)
+        val web = Service("web", "Photos", "https://photos.lan")
+        val app = web.copy(kind = ServiceKind.App, appPackage = "org.example.photos")
+        assertEquals(VpnOpenAction.Open, vpnOpenAction(vpn, web, false, suggestRecovery = false))
+        assertEquals(VpnOpenAction.OfferBoth, vpnOpenAction(vpn, web, false, suggestRecovery = true))
+        assertEquals(VpnOpenAction.TurnOnAndOpen, vpnOpenAction(vpn.copy(connectBeforeOpen = true), web, false, true))
+        assertEquals(VpnOpenAction.TurnOnAndOpen, vpnOpenAction(vpn, app, false, true))
+        assertEquals(VpnOpenAction.OfferBoth, vpnOpenAction(vpn, app.copy(needsVpn = false), false, false))
+        assertEquals(VpnOpenAction.Open, vpnOpenAction(vpn, app, verified = true, suggestRecovery = true))
+        assertEquals(VpnOpenAction.Open, vpnOpenAction(vpn.copy(required = false), app, false, true))
+    }
+
     private val nas = Service("n", "NAS", "https://login:secret@files.lan/p?token=hidden", "g")
     private val photo = Service("p", "Photos", "https://nas.lan", "g")
     private val groups = listOf(Group("g", "Storage"))

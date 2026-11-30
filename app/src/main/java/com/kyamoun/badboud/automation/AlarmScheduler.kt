@@ -10,7 +10,7 @@ import android.os.SystemClock
 import com.kyamoun.badboud.data.ConfigStore
 import com.kyamoun.badboud.data.StateStore
 import com.kyamoun.badboud.domain.HOME_SETUP_ID
-import com.kyamoun.badboud.domain.LeavePolicy
+import com.kyamoun.badboud.data.timerDeadlines
 import com.kyamoun.badboud.domain.ScheduleCalendar
 import com.kyamoun.badboud.domain.ScheduleEvent
 import com.kyamoun.badboud.domain.VpnProviderId
@@ -57,20 +57,10 @@ class AlarmScheduler(
 
         val state = stateStore.state.value
         val setup = config.setups.find { it.id == state.ownerSetupId }
-        val enabled = setup != null && setup.vpn.required && setup.vpn.provider != VpnProviderId.None
-        val on = enabled && monitor.state.value.vpnActive
-        val idle = setup?.automation?.idleOff
-        val idleDeadline = if (on && idle?.enabled == true && !state.scheduledSession &&
-            state.quickOffAt == null && state.pendingChange == null) {
-            state.keepUntil ?: (maxOf(state.lastActivity, state.lastPromptAt ?: 0L) + idle.minutes * 60_000L)
-        } else null
-        set(ACTION_IDLE, "idle", idleDeadline)
-        val leaveDeadline = if (enabled && setup.automation.afterLeave.enabled &&
-            state.leaveCycle?.promptAt == null && state.pendingChange == null) {
-            LeavePolicy.alarmAt(state.leaveCycle?.deadline, state.leaveProtectedUntil)
-        } else null
-        set(ACTION_LEAVE, "leave", leaveDeadline)
-        set(ACTION_QUICK_OFF, "quick", state.quickOffAt.takeIf { enabled })
+        val deadlines = state.timerDeadlines(setup, monitor.state.value.vpnActive)
+        set(ACTION_IDLE, "idle", deadlines.idle)
+        set(ACTION_LEAVE, "leave", deadlines.leave)
+        set(ACTION_QUICK_OFF, "quick", deadlines.quick)
         set(ACTION_VERIFY, "verify", state.pendingChange?.takeUnless { it.guidedTimer }?.verifyAt)
     }
 

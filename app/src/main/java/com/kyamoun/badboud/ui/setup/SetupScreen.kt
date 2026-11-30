@@ -21,6 +21,7 @@ import com.kyamoun.badboud.ui.components.*
 import kotlinx.coroutines.launch
 import com.kyamoun.badboud.ui.health.HealthScreen
 import com.kyamoun.badboud.ui.settings.*
+import com.kyamoun.badboud.widget.AddWidgetRow
 
 @Composable
 fun SetupScreen(services: AppServices, config: Config, step: Int, onStep: (Int) -> Unit,
@@ -28,7 +29,7 @@ fun SetupScreen(services: AppServices, config: Config, step: Int, onStep: (Int) 
                 onAddService: () -> Unit, onImport: () -> Unit, onFlame: () -> Unit,
                 results: Map<String,HealthResult>, refreshing: Boolean, onRefresh: () -> Unit,
                 onSaveCheck: (HealthCheck) -> Unit, onDeleteCheck: (String) -> Unit,
-                busy: Boolean, onTestConnect: () -> Unit) {
+                vpnOn: Boolean, busy: Boolean, onToggle: (Boolean) -> Unit) {
     val setupId = config.activeSetupId
     var firstName by rememberSaveable(setupId) { mutableStateOf(config.activeSetup.name) }
     val nameTaken = firstName.isNotBlank() && !config.isSetupNameAvailable(firstName, setupId)
@@ -49,14 +50,9 @@ fun SetupScreen(services: AppServices, config: Config, step: Int, onStep: (Int) 
                         supportingText = if (nameTaken) ({ Text(stringResource(R.string.setup_name_taken)) }) else null)
                 }
                 1 -> FormColumn {
-                    Section(stringResource(R.string.setup_vpn_question)) {
-                        SettingDescription(stringResource(R.string.help_setup_vpn))
-                        ProviderPanel(services,config.vpn) { change -> onConfig { current ->
-                            current.editSetup(setupId) { it.copy(vpn = change(it.vpn)) }
-                        } }
-                        if (config.vpn.required && config.vpn.provider != VpnProviderId.None)
-                            TextAction(enabled = !busy, onClick = onTestConnect) { Text(stringResource(R.string.test_connection)) }
-                    }
+                    VpnConnectionSection(services, config, vpnOn, busy, { change ->
+                        onConfig { current -> current.editSetup(setupId) { it.copy(vpn = change(it.vpn)) } }
+                    }, onToggle)
                 }
                 2 -> FormColumn {
                     Section(stringResource(R.string.services)) {
@@ -79,14 +75,12 @@ fun SetupScreen(services: AppServices, config: Config, step: Int, onStep: (Int) 
                     }
                 }
                 else -> FormColumn {
-                    Section(stringResource(R.string.automation)) {
-                        SettingDescription(stringResource(R.string.help_setup_automation))
-                        if (config.vpn.required && config.vpn.provider != VpnProviderId.None)
-                            AutomationPanel(services, config.automation, showScheduleExample = true) { change ->
-                                onConfig { current -> current.editSetup(setupId) { it.copy(automation = change(it.automation)) } }
-                            }
-                        else EmptyState(stringResource(R.string.vpn_not_configured))
-                    }
+                    if (config.vpn.required && config.vpn.provider != VpnProviderId.None) {
+                        AutomationPanel(services, setupId, config.automation, onboarding = true) { change ->
+                            onConfig { current -> current.editSetup(setupId) { it.copy(automation = change(it.automation)) } }
+                        }
+                    } else EmptyState(stringResource(R.string.vpn_not_configured))
+                    AddWidgetRow()
                 }
             }
         }

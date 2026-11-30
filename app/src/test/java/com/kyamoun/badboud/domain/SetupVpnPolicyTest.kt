@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SetupVpnPolicyTest {
+    @Test fun choosingNoVpnPausesTheConnectionAndAnotherAppGetsItsOwnTunnel() {
+        val vpn = VpnConfig(true, VpnProviderId.WireGuard, tunnelName = "home", connectBeforeOpen = true)
+        val paused = vpn.withProvider(VpnProviderId.None)
+        assertFalse(paused.required)
+        assertEquals(vpn, paused.withProvider(VpnProviderId.WireGuard))
+        assertEquals(VpnConfig(true, VpnProviderId.OpenVpnAndroid, connectBeforeOpen = true),
+            paused.withProvider(VpnProviderId.OpenVpnAndroid))
+        val custom = VpnConfig(true, VpnProviderId.Other, customPackage = "example.vpn")
+        assertEquals(custom, custom.withProvider(VpnProviderId.Tailscale).withProvider(VpnProviderId.Other))
+    }
+
     @Test fun twoSetupsUsingOneProviderNeedAnOwnerForThisNetwork() {
         val matches = listOf("home", "work")
         assertNull(SetupVpnPolicy.owner(null, false, matches))

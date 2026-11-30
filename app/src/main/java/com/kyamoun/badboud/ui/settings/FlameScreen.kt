@@ -31,7 +31,7 @@ import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FlameScreen(services: AppServices, vpnAvailable: Boolean, onVpn: () -> Unit,
+fun FlameScreen(services: AppServices, offerVpn: Boolean, onVpn: () -> Unit,
                 onImport: (List<Service>, List<Group>) -> Unit) {
     var url by rememberSaveable { mutableStateOf("") }
     val id = rememberSaveable { UUID.randomUUID().toString() }
@@ -64,8 +64,9 @@ fun FlameScreen(services: AppServices, vpnAvailable: Boolean, onVpn: () -> Unit,
                     }
                     if (draft.loading) LoadingLine()
                     if (draft.error) {
-                        Text(stringResource(R.string.flame_unreachable), color = MaterialTheme.colorScheme.error)
-                        if (vpnAvailable) TextAction(onClick = onVpn) { Text(stringResource(R.string.turn_on_vpn)) }
+                        Text(stringResource(if (offerVpn) R.string.flame_unreachable else R.string.flame_unavailable),
+                            color = MaterialTheme.colorScheme.error)
+                        if (offerVpn) TextAction(onClick = onVpn) { Text(stringResource(R.string.vpn_turn_on)) }
                     }
                 }
             }

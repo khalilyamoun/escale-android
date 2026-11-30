@@ -5,6 +5,6 @@
     <string name="leave_immediately">Immediately</string>
     <string name="timer_seconds">%1$d s</string>
     <string name="leave_prompt_title">Turn off VPN?</string>
-    <string name="leave_ask_action">Ask to turn off</string>
     <string name="keep_on_action">Keep on</string>
+    <string name="leave_kept_on">Skipped this departure</string>
 </resources>

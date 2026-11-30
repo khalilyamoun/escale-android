@@ -53,7 +53,7 @@ class WholeBackupTest {
                 probeCertificate=ProbeCertificate("https://lab","AB".repeat(32)),notes="Rack 2")),
             checks=listOf(HealthCheck("c","NAS","https://lab",800,"any")),
             automation=Automation(listOf(VpnSchedule("cron",VpnAction.Off,"04:22",setOf(DayOfWeek.SUNDAY),false)),
-                IdleOff(true,43,IdleMode.Hard,true),false,afterLeave=LeaveOff(300, IdleMode.Safe)),
+                IdleOff(true,43,countDeviceTraffic=true),false,afterLeave=LeaveOff(300),askBeforeTurningOff=true),
             dockOrder=listOf("Service:s","App:${pin.id}"),
             blockedServices=setOf("s"),
             connectionQuality=QualitySettings(false,100,200,350,900,2,11,25,45),
@@ -86,6 +86,7 @@ class WholeBackupTest {
         assertEquals("Lab (2)",merged.appearance.customThemes.last().name)
         assertEquals(local.security,merged.security)
         assertEquals(local.automation.afterLeave, merged.automation.afterLeave)
+        assertEquals(local.automation.askBeforeTurningOff, merged.automation.askBeforeTurningOff)
         assertEquals(local.appearance.selectedThemeId,merged.appearance.selectedThemeId)
         assertEquals(merged,mergeBackup(merged,config))
         assertEquals(merged,ConfigCodec.decode(ConfigCodec.encode(merged)))

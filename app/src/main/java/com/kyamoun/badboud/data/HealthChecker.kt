@@ -1,12 +1,19 @@
 package com.kyamoun.badboud.data
 
+import android.content.Context
 import com.kyamoun.badboud.domain.HealthCheck
 import com.kyamoun.badboud.domain.HealthResult
 import com.kyamoun.badboud.domain.HealthStatus
+import com.kyamoun.badboud.domain.Setup
 import com.kyamoun.badboud.domain.WebUrl
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
-import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,37 +24,74 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class HealthChecker {
+@Serializable
+private data class CheckedEndpoint(val definition: HealthCheck, val result: HealthResult)
+
+class HealthChecker(context: Context, private val configs: ConfigStore) {
     private val workers = HttpWorkers(10)
     private val mutex = Mutex()
-    private val latestRequest = AtomicLong()
-    private var previousSetup: String? = null
-    private var previousChecks = emptyMap<String, HealthCheck>()
-    private val _results = MutableStateFlow<Map<String, Map<String, HealthResult>>>(emptyMap())
-    val results: StateFlow<Map<String, Map<String, HealthResult>>> = _results.asStateFlow()
+    private val requests = mutableSetOf<String>()
+    private val batches = Array(16) { Mutex() }
+    private val disk = HistoryFile(File(context.noBackupFilesDir, "last-health-checks.json"),
+        MapSerializer(String.serializer(), MapSerializer(String.serializer(), CheckedEndpoint.serializer())))
+    @Volatile private var snapshots = disk.read(emptyMap())
+    private val _results = MutableStateFlow(currentResults())
+    val results = _results.asStateFlow()
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
-    suspend fun refresh(setupId: String, checks: List<HealthCheck>) {
-        val request = latestRequest.incrementAndGet()
-        mutex.withLock {
-            // Pull-to-refresh, lifecycle and VPN changes can arrive during the same slow request.
-            if (request != latestRequest.get()) return
-            val definitions = checks.take(10).associateBy { it.id }
-            val current = _results.value[setupId].orEmpty().filterKeys {
-                previousSetup == setupId && definitions[it] == previousChecks[it] && it in definitions
+    /** An edited URL or acceptance rule must never inherit an old result for the same ID. */
+    internal fun resultsFor(setup: Setup): Map<String, HealthResult> {
+        val records = snapshots[setup.id].orEmpty()
+        return setup.checks.mapNotNull { check ->
+            records[check.id]?.takeIf { it.definition == check }?.let { check.id to it.result }
+        }.toMap()
+    }
+
+    private fun currentResults() = configs.config.value.setups.associate { it.id to resultsFor(it) }
+
+    suspend fun refresh(setupId: String, checks: List<HealthCheck>) = withContext(Dispatchers.IO) {
+        val initial = snapshots[setupId]
+        batches[(setupId.hashCode() and Int.MAX_VALUE) % batches.size].withLock {
+            val setup = configs.config.value.setups.find { it.id == setupId } ?: return@withLock
+            if (configs.recoveryRequired.value || setup.checks != checks) return@withLock
+            val last = snapshots[setupId]
+            if (last !== initial && checks.all { last?.get(it.id)?.definition == it }) return@withLock
+            runBatch(setup)
+        }
+    }
+
+    private suspend fun runBatch(setup: Setup) {
+        val setupId = setup.id
+        val previous = mutex.withLock {
+            requests.add(setupId)
+            _results.value = currentResults()
+            _refreshing.value = configs.config.value.activeSetupId in requests
+            resultsFor(setup)
+        }
+        try {
+            val checked = coroutineScope {
+                setup.checks.take(10).map { check -> async { CheckedEndpoint(check, runCheck(check, previous[check.id])) } }.awaitAll()
             }
-            previousSetup = setupId
-            _results.value = mapOf(setupId to current)
-            previousChecks = definitions
-            _refreshing.value = true
-            try {
-                val checked = coroutineScope {
-                    definitions.values.map { check -> async { runCheck(check, current[check.id]) } }.awaitAll()
+            mutex.withLock {
+                if (configs.recoveryRequired.value) return@withLock
+                val setups = configs.config.value.setups
+                val current = setups.find { it.id == setupId } ?: return@withLock
+                val records = checked.filter { it.definition in current.checks }.associateBy { it.definition.id }
+                val next = snapshots.filterKeys { id -> setups.any { it.id == id } } + (setupId to records)
+                if (next != snapshots) {
+                    snapshots = next
+                    try { disk.write(next) } catch (_: java.io.IOException) { /* Keep the latest measurements in memory. */ }
                 }
-                _results.value = mapOf(setupId to checked.associateBy { it.checkId })
-            } finally {
-                _refreshing.value = false
+                _results.value = currentResults()
+            }
+        } finally {
+            // Cancellation of a Home refresh (or a stopped widget job) must release its busy indicator.
+            withContext(kotlinx.coroutines.NonCancellable) {
+                mutex.withLock {
+                    requests.remove(setupId)
+                    _refreshing.value = configs.config.value.activeSetupId in requests
+                }
             }
         }
     }

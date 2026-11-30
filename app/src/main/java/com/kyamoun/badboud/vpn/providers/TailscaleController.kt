@@ -8,7 +8,7 @@ import com.kyamoun.badboud.domain.VpnProviderId
 import com.kyamoun.badboud.vpn.Capability
 import com.kyamoun.badboud.vpn.VpnController
 import com.kyamoun.badboud.vpn.VpnResult
-import com.kyamoun.badboud.vpn.guidedIntent
+import com.kyamoun.badboud.vpn.guidedVpnAction
 
 class TailscaleController : VpnController {
     override val id = VpnProviderId.Tailscale
@@ -35,8 +35,8 @@ class TailscaleController : VpnController {
         }.getOrElse { fallback(ctx, on) }
     }
 
-    fun fallback(ctx: Context, on: Boolean): VpnResult.NeedsUser = VpnResult.NeedsUser(
-        guidedIntent(ctx, packageName),
+    fun fallback(ctx: Context, on: Boolean): VpnResult.NeedsUser = guidedVpnAction(
+        ctx, packageName, on,
         ctx.getString(if (on) R.string.tailscale_connect_hint else R.string.tailscale_disconnect_hint),
     )
 }

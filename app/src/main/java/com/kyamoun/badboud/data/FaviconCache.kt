@@ -15,7 +15,6 @@ import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class PageMetadata(val title: String?, val iconUrl: String?)
@@ -50,7 +49,12 @@ class FaviconCache(context: Context) {
         PageMetadata(title, icon)
     }
 
-    suspend fun load(service: Service): Bitmap? = try { withContext(Dispatchers.IO) {
+    suspend fun load(service: Service): Bitmap? = load(service, cachedOnly = false)
+
+    /** Launcher widgets can draw an existing icon without fetching a site's metadata in the background. */
+    internal suspend fun cached(service: Service): Bitmap? = load(service, cachedOnly = true)
+
+    private suspend fun load(service: Service, cachedOnly: Boolean): Bitmap? = try { withContext(Dispatchers.IO) {
         val uri = runCatching { URI(service.url) }.getOrNull() ?: return@withContext null
         val host = uri.host ?: return@withContext null
         if (!isHttp(service.url)) return@withContext null
@@ -63,9 +67,14 @@ class FaviconCache(context: Context) {
             else "$hostKey-${sha1(source)}"
         val memoryKey = "$key:$source"
         memory.get(memoryKey)?.let { return@withContext it }
-        locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
-            memory.get(memoryKey)?.let { return@withLock it }
-            directory.mkdirs()
+        val lock = locks[(key.hashCode() and Int.MAX_VALUE) % locks.size]
+        if (cachedOnly) {
+            // A launcher refresh must not wait for an in-flight foreground download.
+            if (!lock.tryLock()) return@withContext null
+        } else lock.lock()
+        try {
+            memory.get(memoryKey)?.let { return@withContext it }
+            if (!cachedOnly) directory.mkdirs()
             val cached = File(directory, "$key.png")
             val sourceFile = File(directory, "$key.source")
             // A local-host miss before Android 17 LAN permission is granted must be retried after grant.
@@ -76,6 +85,7 @@ class FaviconCache(context: Context) {
             val failed = File(directory, "$key.failed$permissionSuffix")
             val previousSource = sourceFile.takeIf(File::exists)?.readText()
             if (previousSource != source) {
+                if (cachedOnly) return@withContext null
                 cached.delete()
                 failed.delete()
                 sourceFile.writeText(source)
@@ -83,12 +93,13 @@ class FaviconCache(context: Context) {
             if (cached.exists()) {
                 BitmapFactory.decodeFile(cached.path)?.let {
                     memory.put(memoryKey, it)
-                    return@withLock it
+                    return@withContext it
                 }
                 cached.delete()
             }
+            if (cachedOnly) return@withContext null
             if (failed.exists() && System.currentTimeMillis() - failed.lastModified() in 0 until 86_400_000L) {
-                return@withLock null
+                return@withContext null
             }
             val bitmap = if (explicit != null) fetchBitmap(explicit) else {
                 fetchBitmap("$origin/apple-touch-icon.png")
@@ -97,7 +108,7 @@ class FaviconCache(context: Context) {
             }
             if (bitmap == null) {
                 failed.writeText("failed")
-                return@withLock null
+                return@withContext null
             }
             val temp = File(directory, "$key.tmp")
             runCatching {
@@ -107,6 +118,8 @@ class FaviconCache(context: Context) {
             failed.delete()
             memory.put(memoryKey, bitmap)
             bitmap
+        } finally {
+            lock.unlock()
         }
     } } catch (cancelled: CancellationException) {
         throw cancelled

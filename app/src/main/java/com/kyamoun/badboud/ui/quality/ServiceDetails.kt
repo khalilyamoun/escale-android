@@ -56,8 +56,12 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
     val enabled = config.connectionQuality.enabled && service.probeEnabled
     val selectedVpnConnected by services.automation.verifiedConnection.collectAsStateWithLifecycle(
         initialValue = services.automation.isSelectedVpnConnected())
-    val canConnect = !vpnBusy && shouldConnectBeforeOpen(config.vpn, service, selectedVpnConnected, explicit = true)
-    ModalBottomSheet(onDismissRequest=onDismiss,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+    val last = series?.takeIf { it.url == service.url }?.samples?.lastOrNull()
+    val unreachable = (enabled && last?.error != null) || linked?.up == false
+    val vpnAction = if (isApp && appStatus != AppStatus.Available) VpnOpenAction.Open else
+        vpnOpenAction(config.vpn, service, selectedVpnConnected, config.automation.suggestVpn && unreachable)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(
+        SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -91,11 +95,6 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                 if (isApp) EndpointText(service.url)
                 ServiceDiagnostics(service,config.connectionQuality,series,now,onCertificate)
             }
-            val last = series?.takeIf { it.url == service.url }?.samples?.lastOrNull()
-            if (!isApp && !vpnOn && requiresVpnBeforeOpen(config.vpn, service, explicit = true) &&
-                (enabled && last?.error != null || linked?.up == false)) {
-                SheetAction(R.string.vpn_then_open,LineGlyph.Vpn,enabled=!vpnBusy,onClick=onConnectOpen)
-            }
             val check = config.checks.find { it.id==service.checkId }
             DetailGrid(listOf(
                 DetailValue(R.string.group,config.groups.find { it.id==service.groupId }?.name ?: stringResource(R.string.ungrouped)),
@@ -123,20 +122,22 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                 }
                 commands.forEach { cmd ->
                     val label = when {
+                        cmd == ServiceCommand.Open && vpnAction == VpnOpenAction.TurnOnAndOpen -> R.string.vpn_then_open
                         cmd==ServiceCommand.Pin && key in config.dockKeys() -> R.string.unpin_from_home
                         cmd==ServiceCommand.Block && key in config.blockedSuggestions -> R.string.allow_suggestions
                         cmd==ServiceCommand.Delete && isApp -> R.string.service_remove
                         else -> cmd.label
                     }
                     val available = when (cmd) {
+                        ServiceCommand.Open -> vpnAction != VpnOpenAction.TurnOnAndOpen || !vpnBusy
                         ServiceCommand.AppInfo -> appStatus == AppStatus.Available
                         ServiceCommand.Recheck -> enabled
                         else -> true
                     }
                     SheetAction(label,cmd.icon,enabled=available,danger=cmd==ServiceCommand.Delete) { onAction(cmd) }
-                    if (cmd == ServiceCommand.Open && isApp)
+                    if (cmd == ServiceCommand.Open && vpnAction == VpnOpenAction.OfferBoth)
                         SheetAction(R.string.vpn_then_open, LineGlyph.Vpn,
-                            enabled = canConnect && appStatus == AppStatus.Available, onClick = onConnectOpen)
+                            enabled = !vpnBusy, onClick = onConnectOpen)
                 }
             }
         }

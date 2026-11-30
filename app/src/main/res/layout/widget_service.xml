@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint">
+    <ImageView android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_surface" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="horizontal" android:gravity="center_vertical" android:padding="4dp">
+        <FrameLayout android:layout_width="25dp" android:layout_height="25dp">
+            <ImageView android:id="@+id/widget_icon" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:scaleType="fitCenter" android:src="@drawable/ic_badboud" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/widget_initial" style="@style/WidgetTitle" android:layout_gravity="center"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"/>
+        </FrameLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:paddingStart="4dp" android:paddingEnd="2dp">
+            <TextView android:id="@+id/widget_title" style="@style/WidgetTitle"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/widget_preview_photos"/>
+            <TextView android:id="@+id/widget_subtitle" style="@style/WidgetMuted"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/widget_preview_home"/>
+        </LinearLayout>
+        <ImageView android:id="@+id/widget_quality" android:layout_width="9dp" android:layout_height="9dp"
+            android:src="@drawable/widget_dot" android:tint="@color/widget_preview_quality" android:importantForAccessibility="no"/>
+    </LinearLayout>
+</FrameLayout>

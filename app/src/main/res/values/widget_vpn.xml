@@ -1,0 +1,13 @@
+<resources>
+    <string name="widget_vpn_trigger">Widget</string>
+    <string name="widget_vpn_connecting">Connecting…</string>
+    <string name="widget_vpn_turning_off">Turning off…</string>
+    <string name="widget_vpn_needs_app">Needs the VPN app</string>
+    <string name="widget_vpn_error_on">Error · VPN on</string>
+    <string name="widget_vpn_error_unconfirmed">Error · VPN unconfirmed</string>
+    <string name="widget_vpn_error_off">Error · VPN off</string>
+    <string name="widget_vpn_timed_out">The VPN change timed out.</string>
+    <string name="widget_vpn_other_connection">Another VPN is active</string>
+    <string name="widget_vpn_other_setup">In use by %1$s</string>
+    <string name="widget_vpn_stale">The VPN or widget settings changed.</string>
+</resources>

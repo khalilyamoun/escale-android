@@ -1,20 +1,17 @@
 package com.kyamoun.badboud.ui.automation
 
-import android.Manifest
-import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
+import com.kyamoun.badboud.ui.components.setupProviderLabel
 import com.kyamoun.badboud.ui.components.FormDialog
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,7 +38,6 @@ internal fun vpnActions(services: AppServices, setupId: String, report: (String)
     val activity = LocalActivity.current
     val requests: ForegroundVpnRequests = viewModel()
     val step = requests.step
-    var pendingTimer by rememberSaveable(setupId) { mutableStateOf<Int?>(null) }
     val registry = checkNotNull(LocalActivityResultRegistryOwner.current).activityResultRegistry
     var permission by remember(registry) { mutableStateOf<ActivityResultLauncher<String>?>(null) }
     DisposableEffect(registry, lifecycleOwner, requests) {
@@ -76,9 +72,9 @@ internal fun vpnActions(services: AppServices, setupId: String, report: (String)
     val scope = rememberCoroutineScope()
     if (allowed && guide != null && handle != null && dismissedGuide != guide.startedAt) {
         val vpn = guide.vpn
-        val provider = services.vpnRegistry.get(vpn.provider).displayName
+        val provider = setupProviderLabel(services, vpn.provider)
         val label = if (vpn.provider in setOf(VpnProviderId.WireGuard, VpnProviderId.OpenVpnAndroid) &&
-            !vpn.tunnelName.isNullOrBlank()) "$provider (${vpn.tunnelName})" else provider
+            !vpn.tunnelName.isNullOrBlank()) stringResource(R.string.vpn_tunnel_label, provider, vpn.tunnelName) else provider
         fun dismiss() {
             dismissedGuide = guide.startedAt
             if (services.configStore.config.value.activeSetupId == guide.setupId) cancel()
@@ -133,22 +129,5 @@ internal fun vpnActions(services: AppServices, setupId: String, report: (String)
 
     fun vpn(on: Boolean) = requests.request(services, ForegroundVpnRequests.Command(on, null, setupId = setupId))
     fun runTimer(minutes: Int) = requests.request(services, ForegroundVpnRequests.Command(true, minutes, setupId = setupId))
-    val timerPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        pendingTimer?.let(::runTimer); pendingTimer = null
-    }
-    fun timer(minutes: Int) {
-        if (Build.VERSION.SDK_INT >= 33 && !NotificationManagerCompat.from(context).areNotificationsEnabled())
-            pendingTimer = minutes
-        else runTimer(minutes)
-    }
-    if (pendingTimer != null) FormDialog(onDismissRequest = { pendingTimer = null },
-        title = { Text(stringResource(R.string.quick_timer)) },
-        text = { Text(stringResource(R.string.notification_reason)) },
-        confirmButton = { TextAction(onClick = {
-            if (Build.VERSION.SDK_INT >= 33) timerPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }) { Text(stringResource(R.string.allow_notifications)) } },
-        dismissButton = { TextAction(onClick = { pendingTimer?.let(::runTimer); pendingTimer = null }) {
-            Text(stringResource(R.string.start_timer))
-        } })
-    return VpnActions(step != ForegroundVpnRequests.Step.Idle, ::vpn, ::timer)
+    return VpnActions(step != ForegroundVpnRequests.Step.Idle, ::vpn, ::runTimer)
 }

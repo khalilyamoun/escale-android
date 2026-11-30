@@ -6,7 +6,7 @@ Badboud keeps a self-hosted service directory on your Android phone. The directo
 - Organize services into groups, switch between grid, list and compact views, and drag to reorder. Graphite is the default among ten built-in themes.
 - Share a URL from a browser, add it by hand, or select entries from a Flame import. Services open in their configured Android app or a Custom Tab.
 - Run up to ten health checks per setup. Services with a reachability URL or linked check show a quality indicator. Hold a service for probe history, HTTP, TLS, latency, group and usage details. A failed probe shows a red cross immediately.
-- Connect on a schedule or for 30, 60 or 120 minutes. Idle-off can ask first or disconnect automatically. The event log keeps the last 50 automation events.
+- Turn the VPN on for a schedule or a fixed timer. Badboud can ask before turning it off after you leave or when a setup is idle. The event log keeps the last 50 automation events.
 - Enable **Settings → Security → App lock** to require local authentication on launch. Badboud opens the system prompt automatically once the dashboard has focus. Cancelling leaves an Unlock button. Choose immediate locking or a background grace period of 1, 5 or 15 minutes. While enabled, app lock protects the dashboard in Recents and blocks screenshots. VPN notification actions remain available.
 
 Android 8.0 (API 26) or newer. No account or companion server is required.
@@ -50,9 +50,9 @@ shares connectivity, VPN state and health-check counts.
 
 An App marked **Needs VPN** connects through the selected provider before launch. If the
 connection fails, Badboud opens the app and shows a short notice. Under **VPN & automation**,
-enable **Connect before opening** for the same connection check when opening links marked
-**Needs VPN**. You can also connect and open an unreachable service directly
-from its details. For self-signed HTTPS, inspect the presented fingerprint in the service sheet
+enable **Turn on before opening web services** for the same connection check when opening links marked
+**Needs VPN**. With **Suggest turning on VPN** enabled, an unreachable web service offers
+**Turn on VPN and open** in its details. For self-signed HTTPS, inspect the presented fingerprint in the service sheet
 and choose **Trust this certificate**. This grants trust to that service’s probes only.
 
 ## VPN providers
@@ -63,16 +63,16 @@ and choose **Trust this certificate**. This grants trust to that service’s pro
 | WireGuard | Broadcast with a guided fallback | Enter the tunnel name, allow remote control in WireGuard and grant tunnel control when requested |
 | OpenVPN for Android | Guided activity | Select or enter a profile |
 | OpenVPN Connect | Guided | Connect or disconnect in the provider app |
-| Other app / any VPN | Guided | Choose an installed app or use Android VPN settings |
-| None | VPN controls hidden | Use public or local services directly |
+| Other VPN app | Guided | Choose an installed app or use Android VPN settings |
+| No VPN | VPN controls hidden | Use public or local services directly |
 
 Badboud observes the system VPN transport. Android can report a VPN established by another provider. Background requests that require user interaction open the provider through a notification. [Provider intents and behavior](docs/vpn-providers.md)
 
 ## Automation
 
-Schedules run for every setup. Switching Home leaves the current VPN connected. Only the setup that owns or uniquely identifies the live VPN can turn it off. An enabled schedule can protect a session overnight. For example, an ON at 22:00 suspends idle-off until the next scheduled OFF at 14:00. Fixed timers have their own off deadline. From the Quick Settings tile, tap to connect for 30 minutes or disconnect. Long-press for the other durations and automation settings.
+Schedules run for every setup. Switching Home leaves the current VPN connected. Only the setup that owns or uniquely identifies the live VPN can turn it off. An enabled schedule can protect a session overnight. For example, turn on at 22:00 and turn off at 14:00 the next day. **Keep on for 30 min**, **Keep on for 1 h** and **Keep on for 2 h** each set a fixed turn-off time. The Quick Settings tile starts the 30-minute timer when off and turns the VPN off when on. Long-press for the other durations and automation settings.
 
-Safe idle-off asks before disconnecting. Grant notifications for prompts and guided actions. Exact-alarm access improves timing. With inexact alarms or Doze, Android can deliver an alarm late. Optional traffic activity uses whole-device counters.
+In **Settings → VPN & automation → Turn off automatically**, **After leaving the app** counts time away from this setup. **When idle** counts time since you last used it or opened a service. **Ask before turning off** applies to both. Grant notifications for questions and guided actions. Exact-alarm access improves timing. With inexact alarms or Doze, Android can deliver an alarm late. Optional traffic activity uses whole-device counters.
 
 ## Build
 

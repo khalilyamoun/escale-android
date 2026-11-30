@@ -225,7 +225,11 @@ fun ServiceEditor(
                 detail = stringResource(if (config.appearance.showAddresses) R.string.help_show_address
                     else R.string.help_show_address_off))
             ToggleRow(stringResource(R.string.needs_vpn), needsVpn, { needsVpn = it },
-                detail = stringResource(R.string.help_service_vpn))
+                detail = when {
+                    target?.vpn?.required != true || target.vpn.provider == VpnProviderId.None -> stringResource(R.string.service_vpn_unconfigured)
+                    isApp -> stringResource(R.string.service_vpn_app)
+                    else -> stringResource(R.string.service_vpn_web, stringResource(R.string.vpn_before_web))
+                })
             if (!isApp || url.isNotBlank()) ToggleRow(stringResource(R.string.q_measure), probeEnabled, { probeEnabled = it },
                 detail = stringResource(R.string.help_service_probe))
             ChoiceField(stringResource(R.string.health_check), listOf<String?>(null) + target?.checks.orEmpty().map { it.id },

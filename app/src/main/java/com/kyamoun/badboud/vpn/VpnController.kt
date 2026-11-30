@@ -3,6 +3,7 @@ package com.kyamoun.badboud.vpn
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.VpnProviderId
 
 enum class Capability { Direct, Guided }
@@ -29,5 +30,12 @@ interface VpnController {
 fun guidedIntent(context: Context, packageName: String?): Intent =
     packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
         ?: Intent(Settings.ACTION_VPN_SETTINGS)
+
+internal fun guidedVpnAction(context: Context, packageName: String?, on: Boolean, appHint: String): VpnResult.NeedsUser {
+    val intent = guidedIntent(context, packageName)
+    val hint = if (intent.action == Settings.ACTION_VPN_SETTINGS)
+        context.getString(if (on) R.string.android_vpn_on_hint else R.string.android_vpn_off_hint) else appHint
+    return VpnResult.NeedsUser(intent, hint)
+}
 
 fun Intent.forNewTask(): Intent = addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

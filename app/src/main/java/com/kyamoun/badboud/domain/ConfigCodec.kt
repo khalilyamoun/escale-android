@@ -9,15 +9,18 @@ import java.time.format.ResolverStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 /** The exported document is also the on-disk format. Unknown fields remain forward compatible. */
 object ConfigCodec {
-    const val CURRENT_SCHEMA = 3
+    const val CURRENT_SCHEMA = 4
     const val MAX_IMPORT_BYTES = 1024 * 1024
     class BackupTooLarge : IllegalArgumentException("Backup exceeds the 1 MiB import limit")
     private val knownKeys = setOf("schemaVersion","vpn","groups","services","checks","appearance","automation",
@@ -58,9 +61,13 @@ object ConfigCodec {
                 ?: throw IllegalArgumentException("Invalid schema version")
         } ?: 1
         val config = when (version) {
-            CURRENT_SCHEMA -> {
+            3, CURRENT_SCHEMA -> {
                 require("setups" in document && "activeSetupId" in document) { "Missing setup directory" }
-                json.decodeFromJsonElement<Config>(document)
+                val current = if (version == 3) {
+                    val setups = document.getValue("setups").jsonArray.map { migrateAutomation(it.jsonObject) }
+                    JsonObject(document + mapOf("schemaVersion" to JsonPrimitive(CURRENT_SCHEMA), "setups" to JsonArray(setups)))
+                } else document
+                json.decodeFromJsonElement<Config>(current)
             }
             1 -> migrateToSetups(migrateAppearance(document))
             2 -> migrateToSetups(document)
@@ -70,8 +77,8 @@ object ConfigCodec {
     }
 
     private fun migrateToSetups(document: JsonObject): Config {
-        require("setups" !in document && "activeSetupId" !in document) { "Setup directory requires schema 3" }
-        val setupFields = JsonObject(leaveMinutesToSeconds(document) + mapOf(
+        require("setups" !in document && "activeSetupId" !in document) { "Setup directory requires schema 3 or later" }
+        val setupFields = JsonObject(migrateAutomation(document) + mapOf(
             "id" to JsonPrimitive(HOME_SETUP_ID), "name" to JsonPrimitive(DEFAULT_SETUP_NAME),
         ))
         val old = json.decodeFromJsonElement<Setup>(setupFields)
@@ -83,6 +90,27 @@ object ConfigCodec {
         }, blockedServices = blocked.filter { it.startsWith("Service:") }.mapTo(mutableSetOf()) { it.substringAfter(':') })
         return device.copy(setups = listOf(setup),
             privacy = device.privacy.copy(blocked = blocked.filterNotTo(mutableSetOf()) { it.startsWith("Service:") }))
+    }
+
+    private fun migrateAutomation(document: JsonObject): JsonObject {
+        val converted = leaveMinutesToSeconds(document)
+        val automation = converted["automation"]?.jsonObject ?: return converted
+        val idle = automation["idleOff"]?.jsonObject
+        val leave = automation["afterLeave"]?.jsonObject
+        fun asked(trigger: JsonObject?, default: Boolean): Boolean = when (trigger?.get("mode")) {
+            null -> default
+            JsonPrimitive("Safe") -> true
+            JsonPrimitive("Hard") -> false
+            else -> throw IllegalArgumentException("Invalid automatic turn-off mode")
+        }
+        // Legacy idle defaulted to Safe and leave to Hard. Validate both modes even for disabled triggers.
+        val idleAsked = asked(idle, default = true)
+        val leaveAsked = asked(leave, default = false)
+        val idleEnabled = idle?.let { json.decodeFromJsonElement<IdleOff>(it).enabled } == true
+        val leaveEnabled = leave?.let { json.decodeFromJsonElement<LeaveOff>(it).enabled } == true
+        val ask = (idleEnabled && idleAsked) || (leaveEnabled && leaveAsked)
+        val settings = JsonObject(automation + ("askBeforeTurningOff" to JsonPrimitive(ask)))
+        return JsonObject(converted + ("automation" to settings))
     }
 
     /** Preview builds stored the leave timer as {"minutes": 0|1|5|10}, where 0 meant off. */

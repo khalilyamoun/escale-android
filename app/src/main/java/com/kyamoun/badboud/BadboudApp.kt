@@ -72,6 +72,11 @@ class BadboudApp : Application() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        scope.launch { services.await().widgets.update() }
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (!services.isCompleted) return
@@ -143,7 +148,7 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
         val vpn = vpnMonitor.state.value.vpnActive
         scope.launch { try { usage.record(setupId,id,kind,vpn) } catch (_: java.io.IOException) { /* Opening remains available. */ } }
     }
-    val healthChecker = HealthChecker()
+    val healthChecker = HealthChecker(context, configStore)
     val faviconCache = FaviconCache(context)
     val flameImporter = FlameImporter()
     val vpnMonitor = VpnStateMonitor(context, scope, previousHandle = stateStore.state.value.vpnNetworkHandle)
@@ -153,6 +158,9 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
     val automation = AutomationEngine(
         context, configStore, stateStore, vpnMonitor, notifications, scheduler, scope, leaveVisibility
     )
+    internal val widgets = com.kyamoun.badboud.widget.WidgetUpdates(this)
+
+    init { widgets.observe() }
 }
 
 suspend fun Context.awaitAppServices(): AppServices = (applicationContext as BadboudApp).services.await()

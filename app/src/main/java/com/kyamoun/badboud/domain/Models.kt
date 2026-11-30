@@ -72,7 +72,12 @@ data class VpnConfig(
     val tunnelName: String? = null,
     val customPackage: String? = null,
     val connectBeforeOpen: Boolean = false,
-)
+) {
+    fun withProvider(choice: VpnProviderId): VpnConfig {
+        if (choice == VpnProviderId.None) return copy(required = false)
+        return copy(required = true, provider = choice, tunnelName = tunnelName.takeIf { choice == provider })
+    }
+}
 
 @Serializable
 enum class VpnProviderId { None, Tailscale, WireGuard, OpenVpnAndroid, OpenVpnConnect, Other }
@@ -122,18 +127,18 @@ data class Automation(
     val idleOff: IdleOff = IdleOff(),
     val suggestVpn: Boolean = true,
     val afterLeave: LeaveOff = LeaveOff(),
+    val askBeforeTurningOff: Boolean = false,
 )
 
 @Serializable
 data class IdleOff(
     val enabled: Boolean = false,
     val minutes: Int = 30,
-    val mode: IdleMode = IdleMode.Safe,
     val countDeviceTraffic: Boolean = false,
 )
 
 @Serializable
-data class LeaveOff(val seconds: Int? = null, val mode: IdleMode = IdleMode.Hard) {
+data class LeaveOff(val seconds: Int? = null) {
     /** Null is off; 0 turns the VPN off as soon as Badboud leaves the foreground. */
     val enabled: Boolean get() = seconds != null
 
@@ -142,7 +147,6 @@ data class LeaveOff(val seconds: Int? = null, val mode: IdleMode = IdleMode.Hard
     }
 }
 
-@Serializable enum class IdleMode { Hard, Safe }
 @Serializable enum class VpnAction { On, Off }
 
 @Serializable
@@ -166,6 +170,7 @@ object DaysSerializer : KSerializer<Set<DayOfWeek>> {
         delegate.deserialize(decoder).map { DayOfWeek.valueOf(it.uppercase(java.util.Locale.ROOT)) }.toSet()
 }
 
+@Serializable
 data class HealthResult(
     val checkId: String,
     val up: Boolean?,

@@ -11,6 +11,7 @@ import com.kyamoun.badboud.AppServices
 import com.kyamoun.badboud.R
 import com.kyamoun.badboud.domain.*
 import com.kyamoun.badboud.ui.components.*
+import com.kyamoun.badboud.ui.automation.VpnConnectionFields
 import com.kyamoun.badboud.ui.theme.TextAction
 import kotlinx.coroutines.launch
 
@@ -65,7 +66,9 @@ internal fun AddSetupDialog(services: AppServices, config: Config, onDismiss: ()
                 label = { Text(stringResource(R.string.setup_name)) }, singleLine = true,
                 isError = taken, supportingText = if (taken) ({ Text(stringResource(R.string.setup_name_taken)) }) else null,
                 colors = fieldColors())
-            SetupVpnChoice(services, vpn) { encodedVpn = ConfigCodec.json.encodeToString(VpnConfig.serializer(), it) }
+            VpnConnectionFields(services, vpn) { change ->
+                encodedVpn = ConfigCodec.json.encodeToString(VpnConfig.serializer(), change(vpn))
+            }
             if (config.setups.size >= MAX_SETUPS) SettingDescription(stringResource(R.string.setup_limit))
             if (failed) Text(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
         } }, confirmButton = {
@@ -92,23 +95,4 @@ internal fun AddSetupDialog(services: AppServices, config: Config, onDismiss: ()
                 }
             }) { Text(stringResource(R.string.setup_add_action)) }
         }, dismissButton = { TextAction(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.cancel)) } })
-}
-
-@Composable
-private fun SetupVpnChoice(services: AppServices, vpn: VpnConfig, onChange: (VpnConfig) -> Unit) {
-    var choosingApp by rememberSaveable { mutableStateOf(false) }
-    val provider = if (vpn.required) vpn.provider else VpnProviderId.None
-    ChoiceField(stringResource(R.string.vpn), VpnProviderId.entries, provider, { setupProviderLabel(services, it) }, { id ->
-        if (id != provider) onChange(vpn.copy(required = id != VpnProviderId.None, provider = id,
-            tunnelName = null, customPackage = null))
-    })
-    if (provider == VpnProviderId.WireGuard || provider == VpnProviderId.OpenVpnAndroid)
-        OutlinedTextField(vpn.tunnelName.orEmpty(), { onChange(vpn.copy(tunnelName = it.ifBlank { null })) },
-            Modifier.fillMaxWidth(), singleLine = true, colors = fieldColors(), label = {
-                Text(stringResource(if (provider == VpnProviderId.WireGuard) R.string.tunnel_name else R.string.profile_name))
-            })
-    if (provider == VpnProviderId.Other) {
-        ActionRow(vpn.customPackage ?: stringResource(R.string.choose_vpn_app)) { choosingApp = true }
-        if (choosingApp) AppPickerDialog(true, { onChange(vpn.copy(customPackage = it)); choosingApp = false }, { choosingApp = false })
-    }
 }

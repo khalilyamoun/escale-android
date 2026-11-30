@@ -10,9 +10,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.text.format.DateFormat
+import java.util.Date
 import androidx.core.app.NotificationCompat
 import com.kyamoun.badboud.DashboardActivity
 import com.kyamoun.badboud.R
+import com.kyamoun.badboud.quickVpnTimers
 import com.kyamoun.badboud.vpn.VpnResult
 
 class NotificationHelper(private val context: Context) {
@@ -27,38 +30,37 @@ class NotificationHelper(private val context: Context) {
         ))
     }
 
-    fun idlePrompt(setupId: String, minutes: Int, promptAt: Long): Boolean {
-        return post(PROMPT_ID, base(context.getString(R.string.idle_prompt_title, minutes))
-            .addAction(action(setupId, context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_DISCONNECT, promptAt = promptAt))
-            .addAction(action(setupId, context.getString(R.string.keep_action, 30), AlarmScheduler.ACTION_KEEP, promptAt = promptAt))
+    fun idlePrompt(setupId: String, setupName: String, minutes: Int, promptAt: Long): Boolean {
+        return post(PROMPT_ID, base(context.getString(R.string.idle_prompt_title, minutes)).setSubText(setupName)
+            .addAction(action(setupId, context.getString(R.string.vpn_turn_off), AlarmScheduler.ACTION_DISCONNECT, promptAt = promptAt))
+            .addAction(action(setupId, context.getString(R.string.idle_ask_again), AlarmScheduler.ACTION_KEEP, promptAt = promptAt))
             .build())
     }
 
     fun leavePrompt(setupId: String, reason: String, promptAt: Long): Boolean =
         post(LEAVE_PROMPT_ID, base(context.getString(R.string.leave_prompt_title))
             .setContentText(reason)
-            .addAction(action(setupId, context.getString(R.string.turn_off_action), AlarmScheduler.ACTION_LEAVE_DISCONNECT, promptAt = promptAt))
+            .addAction(action(setupId, context.getString(R.string.vpn_turn_off), AlarmScheduler.ACTION_LEAVE_DISCONNECT, promptAt = promptAt))
             .addAction(action(setupId, context.getString(R.string.keep_on_action), AlarmScheduler.ACTION_LEAVE_KEEP, promptAt = promptAt))
             .build())
 
-    fun turnedOff(setupId: String, minutes: Int) {
+    fun turnedOff(setupId: String, setupName: String?, minutes: Int) {
         cancelPrompt()
-        post(OFF_ID, base(context.getString(R.string.idle_off_title, minutes))
+        post(OFF_ID, base(context.getString(R.string.idle_off_title, minutes)).setSubText(setupName)
             .setSilent(true)
-            .addAction(action(setupId, context.getString(R.string.turn_on_again_action), AlarmScheduler.ACTION_CONNECT))
+            .addAction(action(setupId, context.getString(R.string.vpn_turn_on), AlarmScheduler.ACTION_CONNECT))
             .build())
     }
 
-    fun timers(setupId: String, minutes: Int? = null) {
+    fun timers(setupId: String, setupName: String?, deadline: Long?) {
         cancelOff()
-        post(STATUS_ID, base(context.getString(
-            if (minutes == null) R.string.vpn_is_on else R.string.quick_timer_title,
-            minutes ?: 0,
-        )).setSilent(true)
-            .addAction(action(setupId, context.getString(R.string.timer_thirty), AlarmScheduler.ACTION_QUICK, 30))
-            .addAction(action(setupId, context.getString(R.string.timer_hour), AlarmScheduler.ACTION_QUICK, 60))
-            .addAction(action(setupId, context.getString(R.string.timer_two_hours), AlarmScheduler.ACTION_QUICK, 120))
-            .build())
+        val title = if (deadline == null) context.getString(R.string.vpn_is_on)
+            else context.getString(R.string.quick_timer_title, DateFormat.getTimeFormat(context).format(Date(deadline)))
+        val notification = base(title).setSubText(setupName).setSilent(true)
+        quickVpnTimers.forEach { (duration, label) ->
+            notification.addAction(action(setupId, context.getString(label), AlarmScheduler.ACTION_QUICK, duration))
+        }
+        post(STATUS_ID, notification.build())
     }
 
     /** Activity PendingIntent is required here: never launch an activity from an alarm receiver. */

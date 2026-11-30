@@ -35,10 +35,9 @@ class ProbeHistory(private val context: Context, private val configStore: Config
     private val guard = Mutex()
     private val slots = Array(64) { Mutex() }
 
-    suspend fun refresh(setupId: String, ids: Set<String>? = null) = withContext(Dispatchers.IO) {
-        val config = configStore.config.value
-        if (config.activeSetupId != setupId || !config.connectionQuality.enabled) return@withContext
-        val initial = guard.withLock {
+    /** Widgets can display the last measurement without starting a probe or selecting a setup. */
+    internal suspend fun loadCached() = withContext(Dispatchers.IO) {
+        guard.withLock {
             if (!loaded) {
                 savedSamples = if (disk.exists() || !legacy.exists()) disk.read(emptyMap()) else {
                     val migrated = mapOf(HOME_SETUP_ID to legacy.read(emptyMap()))
@@ -51,9 +50,19 @@ class ProbeHistory(private val context: Context, private val configStore: Config
                 samples.value = savedSamples
                 loaded = true
             }
-            samples.value[setupId].orEmpty()
         }
-        val entries = config.services.filter { it.probeEnabled && it.url.isNotBlank() && (ids == null || it.id in ids) }
+    }
+
+    suspend fun refresh(setupId: String, ids: Set<String>? = null, requireActive: Boolean = true) = withContext(Dispatchers.IO) {
+        fun target(): Setup? {
+            val config = configStore.config.value
+            if (configStore.recoveryRequired.value || (requireActive && config.activeSetupId != setupId)) return null
+            return config.setups.find { it.id == setupId && it.connectionQuality.enabled }
+        }
+        val setup = target() ?: return@withContext
+        loadCached()
+        val initial = samples.value[setupId].orEmpty()
+        val entries = setup.services.filter { it.probeEnabled && it.url.isNotBlank() && (ids == null || it.id in ids) }
         val debugEvents = if (BuildConfig.DEBUG) ArrayDeque<AutomationEvent>() else null
         try {
             coroutineScope {
@@ -66,12 +75,12 @@ class ProbeHistory(private val context: Context, private val configStore: Config
                         if (prior !== initial[service.id] && prior?.url == service.url &&
                             prior.configuredPin == service.probeCertificate) return@withLock
                         val probe = parallel.withPermit {
-                            if (configStore.config.value.activeSetupId != setupId) return@withPermit null
+                            if (target() == null) return@withPermit null
                             prober.probe(service.url,service.probeCertificate)
                         } ?: return@withLock
                         guard.withLock publish@{
-                            val latest = configStore.config.value
-                            if (latest.activeSetupId != setupId || !latest.connectionQuality.enabled || latest.services.none {
+                            val latest = target() ?: return@publish
+                            if (latest.services.none {
                                     it.id == service.id && it.url == service.url && it.probeEnabled &&
                                         it.probeCertificate == service.probeCertificate
                                 }) return@publish
@@ -85,7 +94,7 @@ class ProbeHistory(private val context: Context, private val configStore: Config
                             if (debugEvents != null && probe.error != null) {
                                 if (debugEvents.size == 50) debugEvents.removeFirst()
                                 debugEvents.addLast(AutomationEvent(probe.time,context.getString(R.string.q_service_probe),
-                                    probeOrigin(service.url).orEmpty(),probe.error.name, setupName = config.activeSetup.name))
+                                    probeOrigin(service.url).orEmpty(),probe.error.name, setupName = latest.name))
                             }
                         }
                     }
