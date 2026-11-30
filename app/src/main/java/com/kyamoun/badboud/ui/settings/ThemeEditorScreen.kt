@@ -68,9 +68,9 @@ fun ThemeEditorScreen(services: AppServices, appearance: Appearance, directory: 
                     if (stickyPreview) Box(Modifier.widthIn(max = 720.dp).align(Alignment.CenterHorizontally)
                         .fillMaxWidth().heightIn(max = previewHeight).verticalScroll(rememberScrollState())
                         .padding(horizontal = if (controls.density == ThemeDensity.Compact) 16.dp else 20.dp,
-                            vertical = 8.dp)) { HomePreview(services, preview, directory) }
+                            vertical = 8.dp)) { HomePreview(services, preview, directory, appearance.showAddresses) }
                     FormColumn(Modifier.weight(1f)) {
-                        if (!stickyPreview) HomePreview(services, preview, directory)
+                        if (!stickyPreview) HomePreview(services, preview, directory, appearance.showAddresses)
                         ThemeChoice(appearance, onAppearance)
                         if (!custom) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

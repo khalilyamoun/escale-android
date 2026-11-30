@@ -67,11 +67,12 @@ internal fun IconStyleField(style: IconStyle, onChange: (IconStyle) -> Unit) {
 
 @Composable
 fun AppearancePreview(services: AppServices, config: Config) {
-    HomePreview(services, config.appearance.resolve(isSystemInDarkTheme()), config.services)
+    HomePreview(services, config.appearance.resolve(isSystemInDarkTheme()), config.services, config.appearance.showAddresses)
 }
 
 @Composable
-internal fun HomePreview(services: AppServices, theme: Theme, realServices: List<Service> = emptyList()) {
+internal fun HomePreview(services: AppServices, theme: Theme, realServices: List<Service> = emptyList(),
+                         showAddresses: Boolean = true) {
     val samples = realServices.isEmpty()
     val entries = realServices.ifEmpty { listOf(
         Service("photos", stringResource(R.string.preview_photos), "https://photos.home.arpa"),
@@ -86,7 +87,7 @@ internal fun HomePreview(services: AppServices, theme: Theme, realServices: List
                 Text(stringResource(R.string.settings_home_preview), style = MaterialTheme.typography.titleSmall,
                     color = ui.colors.text)
                 val appearance = Appearance(layoutOverride = theme.layout, columnsOverride = theme.columns,
-                    iconStyleOverride = theme.iconStyle)
+                    iconStyleOverride = theme.iconStyle, showAddresses = showAddresses)
                 val history by services.probes.history.collectAsStateWithLifecycle()
                 val checks by services.healthChecker.results.collectAsStateWithLifecycle()
                 val config by services.configStore.config.collectAsStateWithLifecycle()
