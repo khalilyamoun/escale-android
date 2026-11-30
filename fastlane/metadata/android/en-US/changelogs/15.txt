@@ -1,0 +1,1 @@
+Opening a service waits at most a minute for the VPN and offers Open anyway. A VPN that is on but cannot be matched to the current setup no longer keeps web services closed.

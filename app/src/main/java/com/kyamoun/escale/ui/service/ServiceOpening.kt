@@ -26,6 +26,8 @@ internal class ServiceOpening(
     val waiting: Boolean,
     val cancel: () -> Unit,
     val launch: (Service, ServiceTarget, Boolean) -> Unit,
+    /** Opens the pending service now, without waiting for the VPN to be confirmed. */
+    val openAnyway: () -> Unit = {},
 )
 
 /** Keep only the intended launch destination across rotation and trips to the VPN provider. */
@@ -96,7 +98,9 @@ internal fun serviceOpening(
             return true
         }
         val unverified = verify && !services.automation.isSelectedVpnConnected()
-        if (unverified && service.kind == ServiceKind.Link) {
+        // Android hides which app owns a VPN. When some VPN is up but cannot be attributed to this
+        // setup, opening is more useful than keeping the service closed.
+        if (unverified && service.kind == ServiceKind.Link && !services.vpnMonitor.currentVpnState().vpnActive) {
             report(timedOut)
             return true
         }
@@ -175,7 +179,15 @@ internal fun serviceOpening(
             onRemove(service)
         }, report = report)
     }
-    return ServiceOpening(actions, pending != null, { generation++; pending = null }, ::request)
+    fun openAnyway() {
+        val request = pending ?: return
+        val requestId = ++generation
+        pending = null
+        val service = services.configStore.config.value.services.find(request::matches) ?: return
+        scope.launch { open(service, request, requestId, verify = false) }
+    }
+
+    return ServiceOpening(actions, pending != null, { generation++; pending = null }, ::request, ::openAnyway)
 }
 
-private const val VPN_OPEN_TIMEOUT_MS = 120_000L
+private const val VPN_OPEN_TIMEOUT_MS = 60_000L

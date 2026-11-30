@@ -269,6 +269,7 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
                     }
                     if (opener.waiting) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
                         Text(stringResource(R.string.vpn_open_wait),Modifier.weight(1f),style=MaterialTheme.typography.labelMedium)
+                        TextAction(onClick=opener.openAnyway) { Text(stringResource(R.string.vpn_open_anyway)) }
                         TextAction(onClick=opener.cancel) { Text(stringResource(R.string.cancel)) }
                     }
                     if (vpnActions.busy) LoadingLine()

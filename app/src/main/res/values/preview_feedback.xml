@@ -10,6 +10,7 @@
     <string name="allow_suggestions">Allow suggestions</string>
     <string name="vpn_then_open">Turn on VPN and open</string>
     <string name="vpn_open_wait">Waiting for VPN to open service</string>
+    <string name="vpn_open_anyway">Open anyway</string>
     <string name="vpn_open_timeout">VPN connection timed out. The service stayed closed.</string>
     <string name="http_code">HTTP status</string>
     <string name="latency_history">Latency · last 50 probes</string>
