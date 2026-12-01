@@ -79,4 +79,4 @@ Build and test changes locally, then open a pull request. Report security issues
 
 ## License and credits
 
-Escale is distributed under the MIT license. Geist and Geist Mono are by Vercel and basement.studio and are bundled under the SIL Open Font License 1.1. [MIT license](LICENSE) · [Geist license](third_party/geist/LICENSE.txt) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Icon designs](design/logo/README.md)
+Escale is free software, distributed under the GNU General Public License v3.0 or later (GPL-3.0-or-later). Geist and Geist Mono are by Vercel and basement.studio and are bundled under the SIL Open Font License 1.1. [GPL-3.0 license](LICENSE) · [Geist license](third_party/geist/LICENSE.txt) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Icon designs](design/logo/README.md)

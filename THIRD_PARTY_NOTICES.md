@@ -1,6 +1,6 @@
 # Third-party notices
 
-Escale's source is distributed under the [MIT license](LICENSE). Third-party components retain their own licenses.
+Escale's source is distributed under the [GNU GPL v3.0 or later](LICENSE). Third-party components retain their own licenses.
 
 ## Android libraries
 

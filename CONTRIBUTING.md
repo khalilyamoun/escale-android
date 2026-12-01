@@ -24,3 +24,7 @@ Keep a pull request focused on one change. Explain what a user will see and whic
 - Use the active theme, short sentence-case labels and string resources under `app/src/main/res/values/`. Check touch targets, large text and TalkBack when changing a screen.
 - Update the spec for a behavior change and record assumptions or device checks in the [development notes](docs/development-notes.md).
 - Update the [third-party notices](THIRD_PARTY_NOTICES.md) when changing dependencies or fonts.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the GNU General Public License v3.0 or later, the same license as Escale.

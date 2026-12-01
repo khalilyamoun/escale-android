@@ -2,7 +2,7 @@
 
 A small native Android app that replaces a web dashboard (Flame/Homer style) for
 people who self-host. It is generic: nothing about one homelab is hardcoded, and
-the source is intended for public distribution under the MIT license.
+the source is intended for public distribution under the GNU GPL v3.0 or later.
 
 Package id: `com.kyamoun.escale`. Display name: `Escale`.
 
@@ -582,7 +582,7 @@ Internal-tool feel, no "AI slop":
 - Strings in `strings.xml` (English only for now).
 - README.md: what it does, screenshots placeholder, supported VPN providers
   table, build instructions, privacy statement (no telemetry, only calls the URLs
-  you configure), license MIT.
+  you configure), license GPL-3.0-or-later.
 - Update `docs/development-notes.md` with anything that could not be done, any assumptions, and
   anything the maintainer must verify on a real device.
 
