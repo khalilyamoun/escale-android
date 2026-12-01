@@ -1,0 +1,1 @@
+Pinned items now sit at the top of Home, without a heading, followed by suggestions and your groups. A new Show suggestions switch turns the suggestions row on or off. The health summary is hidden when a setup has no health checks.

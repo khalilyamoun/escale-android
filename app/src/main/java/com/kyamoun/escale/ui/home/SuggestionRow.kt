@@ -37,7 +37,7 @@ internal fun homeSuggestions(services: AppServices, config: Config, history: Map
                              unreachable: Boolean, onOpen: (Service)->Unit, onDetails: (Service)->Unit, onBlock: (String)->Unit,
                              onAppFailure: ()->Unit): @Composable ()->Unit {
     val options = LocalTheme.current.theme.suggestions
-    if (options.position == SuggestionPosition.Off) return {}
+    if (!config.appearance.suggestionsShown(LocalTheme.current.theme)) return {}
     val apps by services.launcherApps.apps.collectAsStateWithLifecycle()
     val appsById = remember(apps) { apps.associateBy(DrawerApp::id) }
     val servicesById = remember(config.services) { config.services.associateBy(Service::id) }
@@ -49,8 +49,8 @@ internal fun homeSuggestions(services: AppServices, config: Config, history: Map
     // Only changes to eligibility, history consent or explicit layout settings invalidate a ranking between resumes.
     val eligibleApps = remember(appsById) { appsById.keys }
     val eligibleServices = remember(config.services) { config.services.map { it.id to it.needsVpn }.toSet() }
-    val excluded = config.blockedSuggestions + if (options.position == SuggestionPosition.AboveDock)
-        config.dockKeys() else emptyList()
+    // Pinned items sit right above the suggestions.
+    val excluded = config.blockedSuggestions + config.dockKeys()
     var ranked by remember(cleared) { mutableStateOf(emptyList<Suggestible>()) }
     LaunchedEffect(lifecycle,options,eligibleApps,eligibleServices,excluded,cleared,config.privacy.includeExternal) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

@@ -17,8 +17,7 @@
     <string name="help_density">Compact uses less space between rows and tiles.</string>
     <string name="help_grid_columns">Home adjusts the column count to fit the screen and text size.</string>
     <string name="help_tile_style">Web services use site icons or initials. Apps use their app icons.</string>
-    <string name="help_suggestions">Shows services and apps you often open at this time.</string>
-    <string name="help_suggestions_dock">Pinned items are skipped above the dock.</string>
+    <string name="help_suggestions">A row under Pinned with services and apps you often open at this time.</string>
     <string name="help_use_home">Opens the Android chooser for the default Home app.</string>
     <string name="help_hide_status">Hides the clock and notification icons on your Home screen.</string>
     <string name="help_immersive">Hides both system bars. Swipe from an edge to see them.</string>

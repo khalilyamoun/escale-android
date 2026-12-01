@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kyamoun.escale.ui.theme.LocalTheme
 import com.kyamoun.escale.ui.theme.TextAction
 import com.kyamoun.escale.R
 import com.kyamoun.escale.domain.*
@@ -29,6 +30,9 @@ fun SettingsScreen(config: Config, version: String, onAppearance: ((Appearance) 
                 { show -> onAppearance { it.copy(showGroups = show) } }, stringResource(R.string.help_show_groups))
             ToggleRow(stringResource(R.string.show_addresses), config.appearance.showAddresses,
                 { show -> onAppearance { it.copy(showAddresses = show) } }, stringResource(R.string.help_show_addresses))
+            ToggleRow(stringResource(R.string.show_suggestions),
+                config.appearance.suggestionsShown(LocalTheme.current.theme),
+                { show -> onAppearance { it.copy(showSuggestions = show) } }, stringResource(R.string.help_suggestions))
         }
         Section(stringResource(R.string.groups)) {
             SettingDescription(stringResource(R.string.help_manage_groups))

@@ -42,9 +42,6 @@
     <string name="theme_geist">Geist</string>
     <string name="theme_geist_mono">Geist Mono</string>
     <string name="theme_suggestions">Suggestions</string>
-    <string name="theme_suggest_off">Off</string>
-    <string name="theme_suggest_top">Row on top</string>
-    <string name="theme_suggest_dock">Row above the dock</string>
     <string name="theme_suggestion_count">Count</string>
     <string name="theme_suggestion_title">Show section title</string>
     <string name="theme_share_config">Share backup</string>

@@ -13,8 +13,8 @@
     <string name="no_matching_apps">No matching apps</string>
     <string name="launcher_app_info">App info</string>
     <string name="launcher_uninstall">Uninstall</string>
-    <string name="unpin_from_home">Unpin from home</string>
-    <string name="pin_to_home">Pin to home</string>
+    <string name="unpin_from_home">Unpin</string>
+    <string name="pin_to_home">Pin</string>
     <string name="local_auth_unavailable">Device authentication unavailable.</string>
     <string name="launcher_dialer">Dialer</string>
     <string name="launcher_emergency">Emergency</string>

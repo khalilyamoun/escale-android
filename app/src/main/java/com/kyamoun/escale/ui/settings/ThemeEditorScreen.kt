@@ -165,18 +165,11 @@ private fun ThemeTypeFields(theme: Theme, edit: ((Theme) -> Theme) -> Unit) {
 
 @Composable
 private fun SuggestionsEditor(settings: SuggestionLayout, edit: ((SuggestionLayout) -> SuggestionLayout) -> Unit) {
+    // Showing or hiding suggestions is a Home setting; the theme decides how the row looks.
     Section(stringResource(R.string.theme_suggestions)) {
-        ChoiceField(stringResource(R.string.layout), SuggestionPosition.entries, settings.position, { stringResource(when (it) {
-            SuggestionPosition.Off -> R.string.theme_suggest_off
-            SuggestionPosition.Top -> R.string.theme_suggest_top
-            SuggestionPosition.AboveDock -> R.string.theme_suggest_dock
-        }) }, { value -> edit { it.copy(position = value) } }, detail = stringResource(
-            if (settings.position == SuggestionPosition.AboveDock) R.string.help_suggestions_dock else R.string.help_suggestions))
-        if (settings.position != SuggestionPosition.Off) {
-            ChoiceField(stringResource(R.string.theme_suggestion_count), (3..6).toList(), settings.count,
-                { it.toString() }, { value -> edit { it.copy(count = value) } })
-            ToggleRow(stringResource(R.string.theme_suggestion_title), settings.showTitle, { value -> edit { it.copy(showTitle = value) } })
-        }
+        ChoiceField(stringResource(R.string.theme_suggestion_count), (3..6).toList(), settings.count,
+            { it.toString() }, { value -> edit { it.copy(count = value) } })
+        ToggleRow(stringResource(R.string.theme_suggestion_title), settings.showTitle, { value -> edit { it.copy(showTitle = value) } })
     }
 }
 

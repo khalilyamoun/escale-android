@@ -38,7 +38,7 @@ internal fun HomeGrid(
     onEditOrder: (Boolean) -> Unit, onOpen: (Service) -> Unit, onMenu: (Service) -> Unit,
     onMoveMenu: (Service) -> Unit, onUndo: (() -> Unit) -> Unit,
     qualityIndicator: @Composable (Service) -> Unit, lanRevision: Int,
-    suggestionsTop: @Composable () -> Unit, suggestionsAboveDock: @Composable () -> Unit,
+    suggestions: @Composable () -> Unit,
     statusHeader: (@Composable () -> Unit)?, onDragging: (Boolean) -> Unit,
     highlightId: String?, onHighlightShown: () -> Unit,
 ) {
@@ -133,8 +133,8 @@ internal fun HomeGrid(
         }
     }
     val highlightIndex = remember(highlightId, sections, statusHeader != null) {
-        // One slot for suggestions, plus the status row when it scrolls with the directory.
-        var index = if (statusHeader == null) 1 else 2
+        // Pinned row, suggestions, plus the status row when it scrolls with the directory.
+        var index = (if (statusHeader == null) 1 else 2) + (if (config.dockKeys().isNotEmpty()) 1 else 0)
         if (highlightId != null) for (section in sections) {
             if (section.heading != null) index++
             val member = section.services.indexOfFirst { it.id == highlightId }
@@ -157,7 +157,10 @@ internal fun HomeGrid(
         LazyVerticalGrid(GridCells.Fixed(columns), state = state, modifier = Modifier.fillMaxSize().then(gestures),
             contentPadding = PaddingValues(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (statusHeader != null) item(key = "status", span = { GridItemSpan(maxLineSpan) }) { statusHeader() }
-            item(key = "suggestions-top", span = { GridItemSpan(maxLineSpan) }) { suggestionsTop() }
+            if (config.dockKeys().isNotEmpty()) item(key = "dock", span = { GridItemSpan(maxLineSpan) }) {
+                PinnedDock(services, config, moves, editing, onEditOrder, onDragging, onOpen, onMenu, qualityIndicator)
+            }
+            item(key = "suggestions", span = { GridItemSpan(maxLineSpan) }) { suggestions() }
             if (display.services.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(stringResource(R.string.no_services))
             }
@@ -202,10 +205,6 @@ internal fun HomeGrid(
                         if (!grid && index < members.lastIndex) HorizontalDivider()
                     }
                 }
-            }
-            item(key = "suggestions-dock", span = { GridItemSpan(maxLineSpan) }) { suggestionsAboveDock() }
-            if (config.dockKeys().isNotEmpty()) item(key = "dock", span = { GridItemSpan(maxLineSpan) }) {
-                PinnedDock(services, config, moves, editing, onEditOrder, onDragging, onOpen, onMenu, qualityIndicator)
             }
         }
     }

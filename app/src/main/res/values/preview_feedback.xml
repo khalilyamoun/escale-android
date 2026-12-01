@@ -6,7 +6,7 @@
     <string name="share_url">Share URL</string>
     <string name="duplicate_service">Duplicate service</string>
     <string name="service_copy_name">%1$s (copy)</string>
-    <string name="pin_dock">Pin to dock</string>
+    <string name="pin_dock">Pin</string>
     <string name="allow_suggestions">Allow suggestions</string>
     <string name="vpn_then_open">Turn on VPN and open</string>
     <string name="vpn_open_wait">Waiting for VPN to open service</string>

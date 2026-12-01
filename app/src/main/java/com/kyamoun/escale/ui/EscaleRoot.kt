@@ -282,14 +282,12 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
                             config.checks.all { results[it.id]?.up == false }), ::openService, { menuService = it.id },
                             { key -> update { it.setSuggestionBlocked(key, true) } },
                             { report(resources.getString(R.string.cannot_open_app)) })
-                        val position = LocalTheme.current.theme.suggestions.position
                         HomeScreen(services,config,results,network.hasNetwork,network.internetValidated,
                             selectedVpn,refreshing,vpnActions.busy,editOrder,banner,::refresh,vpnActions.toggle,vpnActions.timer,
                             { screen = Screen.Health },{ openService(it) },{ menuService = it.id },{ editOrder = it },
                             lanRevision,onMoveMenu={ moving=it.id },onUndo=::undoMove,
                             qualityIndicator={ QualityIndicator(it,config.connectionQuality,probes[it.id],results[it.checkId]) },
-                            suggestionsTop={ if (position==SuggestionPosition.Top) row() },
-                            suggestionsAboveDock={ if (position==SuggestionPosition.AboveDock) row() },
+                            suggestions=row,
                             highlightId = shareDestination?.takeIf { !it.open && it.setupId == setupId }?.serviceId,
                             onHighlightShown = { shareDestination?.let(onShareArrived) })
                     }

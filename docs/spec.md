@@ -96,7 +96,7 @@ Theme { id, name, isDark, colors, shape: { cornerRadiusDp: 0..20 },
         density: Comfortable|Compact, fontFamily: Geist|System|GeistMono,
         iconStyle: Favicon|Monogram|MonogramOutline|FaviconTinted,
         iconShape: Square|Rounded|Circle|None, layout: Grid|List|Compact,
-        columns: 2..5, suggestions: { position: Off|Top|AboveDock,
+        columns: 2..5, suggestions: { position: Off|Top|AboveDock (legacy),
         count: 3..6, showTitle }, baseThemeId? }
 Automation {
   schedules: List<VpnSchedule>          // e.g. ON 22:00, OFF 14:00, days of week
@@ -127,7 +127,7 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
    5. Automation reuses the per-setup automatic turn-off and schedule controls. Show
       relevant notification and alarm permission hints when the user enables automation.
 2. **Home**: the services (grid/list/compact, grouped or not), a slim status
-   bar on top: the connectivity state + the health summary (e.g. `6/7`), and a
+   bar on top: the connectivity state + the health summary (e.g. `6/7`, hidden with no checks), and a
    VPN control with its state, Turn on or Turn off, and a fixed-duration timer menu.
    The active setup name and chevron at top left open a switcher, including on a single-setup install.
    Each row shows its name, provider and service count. A check marks the active setup. Add opens
@@ -227,12 +227,12 @@ checks appear in service details and contribute to the dashboard banner.
 Holding a service opens its icon, copyable URL, quality status and measurement history. The sheet
 includes its group, linked check, VPN requirement, current VPN, recorded opens in the retained
 90-day window and most recent open. Actions include browser or native launches, sharing, pinning
-to the dock, moving, blocking suggestions and deletion with Undo. A failed VPN-only service
+to Pinned, moving, blocking suggestions and deletion with Undo. A failed VPN-only service
 can offer **Turn on VPN and open** when suggestions are enabled. When an ordinary open would
 already request the VPN, the details sheet shows that action once. An App service that usually opens
 directly can also be opened with the setup’s VPN as a one-time choice. Escale waits for Android to report an active VPN before launching.
 
-App services use the launcher's cached, profile-badged icon in the directory, dock and
+App services use the launcher's cached, profile-badged icon in the directory, Pinned row and
 suggestions. A small VPN glyph marks apps that need the VPN. Opening one requests the
 configured VPN whenever its tunnel is unverified, including when **Turn on before opening web services**
 is off. The existing direct and guided flows verify the selected tunnel. On failure,
@@ -350,7 +350,7 @@ changes.
   until Escale is visible again or the screen turns off, and the countdown starts then. A silent
   notification, **VPN stays on for <app>**, offers **Turn off**. Screen-off is heard only while the
   process runs; after process death the notification remains the way out. Apps opened from the
-  dock or app drawer are not services and do not extend the visit.
+  Pinned row or app drawer are not services and do not extend the visit.
   The departure and network handle survive process death. A reboot or replaced VPN ends the cycle.
 - **Ask before turning off** applies to both idle and leave. Off requests turn-off immediately at
   expiry, through the provider’s guided action when necessary. On waits for an affirmative
@@ -447,12 +447,14 @@ It searches labels and packages, launches the first match on Enter, and loads ba
 Holding an app shows its version, install and update dates, readable APK size and last recorded use
 where Android exposes them. The public locked drawer hides usage and pin controls.
 Package and profile callbacks update the inventory. App info and uninstall go through Android. The
-dock mixes service IDs with app components and profile serials in one saved order. No broad package-visibility permission is used.
+Pinned row (stored as `dockOrder`) mixes service IDs with app components and profile serials in one saved order.
+It sits at the top of Home without a heading, above suggestions and the groups. No broad package-visibility permission is used.
 
 ## Usage suggestions
 
-Each theme controls placement (off, top, above dock), a count of 3–6, and an optional heading.
-Graphite starts with four suggestions at the top. Each successful service or app open records its
+**Show suggestions** (Settings and Appearance) shows or hides the row under Pinned. Until it is set,
+it follows the theme's older placement field (Off hides; Top and AboveDock show). Each theme controls
+a count of 3–6 and an optional heading. Graphite starts with four suggestions. Each successful service or app open records its
 identity, setup ID, local hour, weekday, timestamp, VPN state and network transport. Each setup
 retains up to 5,000 events over 90 days and ranks only its own history. External events use the active
 setup’s collection interval. Clear history in Privacy clears every setup. Privacy can clear history or request special access for
@@ -460,7 +462,7 @@ external foreground app events. Android supplies timestamps for external events 
 network route. Access can be denied or revoked at any time.
 
 Ranking uses seven-day half-life decay, circular hour distance, weekday/weekend match and network/VPN
-context. The first nine events use recency. Eligible items must still exist. A row above the dock excludes
+context. The first nine events use recency. Eligible items must still exist. Suggestions exclude
 pinned services and apps. Long-pressing a suggestion offers “Don't suggest.” Rankings refresh on resume and every
 15 minutes while visible. Inventory changes, blocks and user edits update eligibility immediately.
 
@@ -468,7 +470,7 @@ pinned services and apps. Long-pressing a suggestion offers “Don't suggest.”
 
 Edit or hold empty space to enter edit mode. Holding an item and releasing opens its menu. Moving after
 the hold lifts the item. Home supports all three layouts, drops on group headers including empty groups,
-and moves within and across groups. Groups, dock items, checks and schedules also support reordering.
+and moves within and across groups. Groups, pinned items, checks and schedules also support reordering.
 Drag provides haptic feedback, slot animations and edge scrolling. Menu and TalkBack move actions
 provide precise alternatives. Cross-group moves and group reordering offer Undo. Each slot change updates the layout immediately. The completed drag is saved in a single atomic write.
 

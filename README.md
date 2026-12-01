@@ -9,7 +9,7 @@ Escale keeps a directory of your self-hosted services on your Android phone. You
 - Open links in a browser tab or their Android app. Check service reachability, latency, TLS details and recent measurements.
 - Control your VPN from the dashboard, a Quick Settings tile or a widget. Use a fixed timer, schedule, idle delay or leave delay.
 - Choose a grid, list or compact directory. Settings → Appearance includes themes and five launcher icons. The default theme uses Geist and cobalt on charcoal.
-- Use Escale as your Android Home app for a searchable app drawer and a dock. Protect the directory with Android biometrics or the device credential.
+- Use Escale as your Android Home app for a searchable app drawer and pinned apps. Protect the directory with Android biometrics or the device credential.
 - Export, share and restore a JSON configuration. A restore preview shows what the file contains. Merge and setup-only imports preserve device settings.
 
 ## Screenshots

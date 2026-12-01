@@ -83,8 +83,7 @@ internal fun PinnedDock(
     }, horizontal = true, rtl = rtl)
     val up = stringResource(R.string.home_dock_move_earlier)
     val down = stringResource(R.string.home_dock_move_later)
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeading(stringResource(R.string.order_dock))
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) {
         LazyRow(Modifier.fillMaxWidth().then(gestures), state = state, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(displayed, key = { _, id -> id }) { index, id ->
                 val app = available[id]

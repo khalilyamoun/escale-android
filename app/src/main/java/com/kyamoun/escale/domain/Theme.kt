@@ -56,7 +56,11 @@ data class Appearance(
     val iconStyleOverride: IconStyle? = null,
     val showAddresses: Boolean = true,
     val appIcon: AppIcon = AppIcon.Doorway,
+    /** Null follows the theme's older placement setting, so existing configs keep their look. */
+    val showSuggestions: Boolean? = null,
 ) {
+    fun suggestionsShown(theme: Theme): Boolean = showSuggestions ?: (theme.suggestions.position != SuggestionPosition.Off)
+
     fun resolve(systemDark: Boolean = false): Theme {
         val id = if (selectedThemeId == "system") {
             if (systemDark) "graphite" else "paper"

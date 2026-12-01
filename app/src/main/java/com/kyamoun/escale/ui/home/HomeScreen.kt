@@ -34,7 +34,7 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
                lanRevision: Int = 0,
                onMoveMenu: (Service) -> Unit, onUndo: (() -> Unit) -> Unit,
                qualityIndicator: @Composable (Service) -> Unit,
-               suggestionsTop: @Composable () -> Unit, suggestionsAboveDock: @Composable () -> Unit,
+               suggestions: @Composable () -> Unit,
                highlightId: String? = null, onHighlightShown: () -> Unit = {}) {
     // A disappearing banner would move the grid under a stationary finger.
     var heldBanner by remember { mutableStateOf<Banner?>(null) }
@@ -52,7 +52,7 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
                 }
                 Dot(when { !hasNetwork -> DownColor; internetValidated -> UpColor; else -> DegradedColor })
                 Text(stringResource(connection), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Row(Modifier.clickable(role = Role.Button, onClick = onHealth).heightIn(min = 48.dp),
+                if (config.checks.isNotEmpty()) Row(Modifier.clickable(role = Role.Button, onClick = onHealth).heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.health), style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -91,7 +91,7 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, enabled = !editOrder,
                 modifier = Modifier.weight(1f)) {
                 HomeGrid(services, config, editOrder, onEditOrder, onOpen, onMenu,
-                    onMoveMenu, onUndo, qualityIndicator, lanRevision, suggestionsTop, suggestionsAboveDock,
+                    onMoveMenu, onUndo, qualityIndicator, lanRevision, suggestions,
                     statusHeader = if (scrollHeader) header else null, highlightId = highlightId, onHighlightShown = onHighlightShown,
                     onDragging = { heldBanner = if (it) banner else null })
             }
