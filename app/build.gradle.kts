@@ -11,6 +11,8 @@ val releaseCredentials = listOf(
     "ESCALE_KEYSTORE", "ESCALE_KEYSTORE_PASSWORD", "ESCALE_KEY_ALIAS", "ESCALE_KEY_PASSWORD"
 ).associateWith(::signingValue)
 
+val screenshots = project.hasProperty("screenshots")
+
 android {
     namespace = "com.kyamoun.escale"
     compileSdk {
@@ -23,8 +25,8 @@ android {
         applicationId = "com.kyamoun.escale"
         minSdk = 26
         targetSdk = 37
-        versionCode = 17
-        versionName = "1.0.0-preview17"
+        versionCode = 18
+        versionName = "1.0.0"
     }
 
     if (releaseCredentials.values.all { it != null }) {
@@ -60,6 +62,18 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+    // Store screenshots render the real app under Robolectric. They are heavy, so their sources and
+    // dependencies exist only on request: ./gradlew testDebugUnitTest -Pscreenshots --tests '*StoreScreenshots*'
+    if (screenshots) {
+        sourceSets.getByName("test").java.srcDir("src/screenshotTest/java")
+        testOptions {
+            unitTests.isIncludeAndroidResources = true
+            unitTests.all { test ->
+                test.systemProperty("roborazzi.test.record", "true")
+                test.systemProperty("escale.screenshots.dir", rootProject.file("fastlane/metadata/android/en-US/images/phoneScreenshots").path)
+            }
+        }
+    }
     lint {
         abortOnError = true
         checkReleaseBuilds = true
@@ -94,5 +108,14 @@ dependencies {
     implementation(libs.browser)
     implementation(libs.core.ktx)
     testImplementation(libs.junit)
+    if (screenshots) {
+        testImplementation(libs.robolectric)
+        testImplementation(platform(libs.compose.bom))
+        testImplementation(libs.compose.ui.test)
+        debugImplementation(libs.compose.ui.test.manifest)
+        testImplementation(libs.roborazzi)
+        testImplementation(libs.androidx.test.core)
+        testImplementation(libs.androidx.test.junit)
+    }
     testImplementation(libs.coroutines.test)
 }

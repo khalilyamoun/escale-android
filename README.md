@@ -14,13 +14,21 @@ Escale keeps a directory of your self-hosted services on your Android phone. You
 
 ## Screenshots
 
-Paths reserved for device captures. [Screenshot directory](docs/screenshots/)
+<p>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_home.png" width="19%" alt="Home with pinned services, suggestions and groups">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_setups.png" width="19%" alt="Switching between setups">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_grid.png" width="19%" alt="Grid layout in the light theme">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_automation.png" width="19%" alt="VPN and automation settings">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_add_service.png" width="19%" alt="Adding a web service">
+</p>
 
-| Screen | Planned file |
-| --- | --- |
-| Service directory | `docs/screenshots/home.png` |
-| Appearance and app icons | `docs/screenshots/appearance.png` |
-| VPN and automation | `docs/screenshots/vpn.png` |
+Rendered from a demo setup with `./gradlew testDebugUnitTest -Pscreenshots --tests '*StoreScreenshots*'`.
+
+## Install
+
+Escale is being prepared for [F-Droid](https://f-droid.org). Until it is listed, download the APK from
+[GitHub releases](https://github.com/khalilyamoun/escale-android/releases). F-Droid signs its builds with its
+own key, so switching between the GitHub and F-Droid builds needs a reinstall: export your setups first.
 
 ## Requirements
 
@@ -72,6 +80,10 @@ Use JDK 21 and Android SDK Platform 37.2. The Gradle wrapper pins 9.9.3. The pro
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/`. For a signed release, set `ESCALE_KEYSTORE` to a private keystore path and provide `ESCALE_KEYSTORE_PASSWORD`, `ESCALE_KEY_ALIAS` and `ESCALE_KEY_PASSWORD` in your environment. Run `./gradlew assembleRelease`. Keep the keystore and signing credentials outside version control. Without all four values, Gradle produces an unsigned release.
+
+Maintainers release with `scripts/release.sh <version>`: it bumps the version, tests, builds, tags `v<version>`,
+pushes and attaches the APK to a GitHub release. F-Droid picks up each new tag automatically. See
+[docs/fdroid](docs/fdroid/README.md).
 
 ## Contributing
 

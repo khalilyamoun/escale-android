@@ -29,7 +29,7 @@ request to a downloadable-font provider. [Network and local data flows](../PRIVA
 3. On API 26–32 and 33+, pin a widget and a service shortcut, make Escale the default HOME, and try all five icons. Check Direct Share from a browser, plain sharing, Cancel from a cold and warm task, the QS tile and notification actions. Reinstall a higher-version build over the same signed application ID, then check the selected icon, widget tap, shortcuts and default HOME again. The system launcher controls refresh timing and home-screen shortcut retention.
 4. Swipe all intro slides and use Next, Skip, Start and Back. Rotate on each page, try landscape and 200% text size, and have TalkBack read the settled slide and controls. Confirm onboarding completes once. Check widget previews on an older and a current launcher and launch each installed VPN provider in the support table.
 5. Export and import a nondefault icon. Try Replace all with the icon switch off and on, a legacy file, Merge and Add as new setup. Confirm Android’s backup and device-transfer paths omit private data. Test same-origin redirects, an off-site login or favicon, and an explicit external icon URL using sample services.
-6. Capture Home, Appearance and VPN settings with sample data and add the images under `docs/screenshots/`. Build and verify the release APK with `./gradlew lintRelease assembleRelease`. Supply the four `ESCALE_*` signing values privately. The store listing and changelog use version code 13. For the first published build, use the intended version code and matching changelog.
+6. Store screenshots render from a demo setup with `./gradlew testDebugUnitTest -Pscreenshots --tests '*StoreScreenshots*'` into `fastlane/metadata/android/en-US/images/phoneScreenshots/`. Release with `scripts/release.sh <version>` after writing the next changelog. F-Droid builds from the `v<version>` tag.
 
 Android treats a previous application ID as a separate installation. To move an existing directory
 from that installation, export its JSON before removing it and import it into Escale. Widgets, the HOME
@@ -68,7 +68,7 @@ Kotlin package directories below use `com/kyamoun/escale/`. The working notes mo
 | `design/logo` | `README.md`, `doorway.svg`, `landing.svg`, `mooring.svg`, `pixel.svg`, `waypoint.svg` |
 | `design/logo/archive` | `README.md`, `concept-a.svg`, `concept-b.svg`, `concept-c.svg`, `concepts.png` |
 | `docs` | `development-notes.md`, `spec.md`, `vpn-providers.md` |
-| `docs/screenshots` | `README.md` |
+| `docs/fdroid` | `README.md`, `com.kyamoun.escale.yml` |
 | `fastlane/metadata/android/en-US` | `full_description.txt`, `short_description.txt`, `title.txt` |
 | `fastlane/metadata/android/en-US/changelogs` | `13.txt` |
 | `third_party/apache-2.0` | `LICENSE.txt` |

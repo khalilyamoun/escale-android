@@ -1,0 +1,1 @@
+First stable release. Open your self-hosted services from one list and let Escale turn your VPN on and off for you. Includes setups for separate machines or purposes, sharing links into Escale, five widgets, launcher mode, themes and an optional app lock. Nothing leaves your phone unless you export your configuration.
