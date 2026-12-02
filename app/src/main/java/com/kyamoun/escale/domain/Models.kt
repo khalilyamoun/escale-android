@@ -72,6 +72,8 @@ data class VpnConfig(
     val tunnelName: String? = null,
     val customPackage: String? = null,
     val connectBeforeOpen: Boolean = false,
+    /** Skip the VPN when a web service answers without it, for example on the home network. */
+    val openDirectly: Boolean = true,
 ) {
     fun withProvider(choice: VpnProviderId): VpnConfig {
         if (choice == VpnProviderId.None) return copy(required = false)

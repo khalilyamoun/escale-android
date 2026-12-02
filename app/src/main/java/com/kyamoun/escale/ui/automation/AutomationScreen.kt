@@ -158,6 +158,9 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
             Section(stringResource(R.string.when_opening_services)) {
                 ToggleRow(stringResource(R.string.vpn_before_web), config.vpn.connectBeforeOpen,
                     { enabled -> onVpnConfig { it.copy(connectBeforeOpen = enabled) } }, stringResource(R.string.vpn_before_web_help))
+                ToggleRow(stringResource(R.string.vpn_open_directly), config.vpn.openDirectly,
+                    { enabled -> onVpnConfig { it.copy(openDirectly = enabled) } }, stringResource(R.string.vpn_open_directly_help),
+                    enabled = config.vpn.connectBeforeOpen)
                 ToggleRow(stringResource(R.string.vpn_suggest_on), config.automation.suggestVpn,
                     { enabled -> onAutomation { it.copy(suggestVpn = enabled) } }, stringResource(R.string.vpn_suggest_on_help))
             }

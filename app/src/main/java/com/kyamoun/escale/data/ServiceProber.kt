@@ -10,13 +10,15 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.withTimeoutOrNull
 
+internal const val PROBE_BUDGET_MS = 5_000L
+
 internal class ServiceProber(private val context: Context) {
     private val workers = HttpWorkers(4)
 
-    suspend fun probe(address: String, pin: ProbeCertificate?): Probe {
+    suspend fun probe(address: String, pin: ProbeCertificate?, budgetMs: Long = PROBE_BUDGET_MS): Probe {
         val route = try { currentRoute(context) } catch (_: SecurityException) { LinkRoute(false, LinkNetwork.Other) }
-        val request = ProbeRequest(route, SystemClock::elapsedRealtime)
-        return withTimeoutOrNull(5_000) {
+        val request = ProbeRequest(route, SystemClock::elapsedRealtime, budgetMs = budgetMs)
+        return withTimeoutOrNull(budgetMs) {
             workers.run { active -> request.run(address, pin, active) }
         } ?: request.timeout()
     }
@@ -25,6 +27,7 @@ internal class ServiceProber(private val context: Context) {
 internal class ProbeRequest(
     private val route: LinkRoute,
     private val elapsedMillis: () -> Long,
+    private val budgetMs: Long = PROBE_BUDGET_MS,
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
     private val start = elapsedMillis()
@@ -46,7 +49,7 @@ internal class ProbeRequest(
     }
 
     private fun remaining(): Int {
-        val left = 5_000 - (elapsedMillis() - start)
+        val left = budgetMs - (elapsedMillis() - start)
         if (left <= 0 || Thread.currentThread().isInterrupted) throw SocketTimeoutException()
         return left.toInt()
     }

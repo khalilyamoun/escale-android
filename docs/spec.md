@@ -81,7 +81,7 @@ Setup {
   blockedServices: Set<service ID>
 }
 VpnConfig { required: Boolean, provider: VpnProviderId, tunnelName: String?,
-            customPackage: String?, connectBeforeOpen: Boolean = false }
+            customPackage: String?, connectBeforeOpen: Boolean = false, openDirectly: Boolean = true }
 Service { id, name, kind: Link | App = Link, url (required for Link, optional for App),
           groupId?, iconUrl? (link icon override),
           appPackage? (required for App, optional legacy launch override for Link),
@@ -153,7 +153,13 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
    add/edit/delete (max 10, disable "+" at 10).
 5. **VPN & automation** configures the active setup. Home, Settings and a long press on the
    Quick Settings tile open the same page. With multiple setups the title names the active one. Connection selects the VPN app and tunnel or profile.
-   When opening services holds **Turn on before opening web services** and **Suggest turning on VPN**.
+   When opening services holds **Turn on before opening web services**, **Skip it when reachable** and **Suggest turning on VPN**.
+   **Skip it when reachable** (on by default, active only with the first switch) first asks whether the web service
+   answers without the VPN. A probe sample from the last minute on the same route without a VPN that answered opens
+   it directly; one that failed in the last five minutes goes straight to the VPN; otherwise Escale sends one HEAD
+   request with a 1.2 s budget, outside the probe history. An answer counts only below 500, and a plain HTTP answer
+   only on a network Android has validated, so a captive portal cannot stand in for the service. App services and
+   the explicit **Turn on and open** action always use the VPN.
    **Turn off automatically** contains the independent leave and idle delays, optional phone
    traffic counting, and one **Ask before turning off** switch. **Schedules** lists recurring
    actions and an overnight example. Manual actions and quick timers act on the current session.

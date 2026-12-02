@@ -13,6 +13,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.kyamoun.escale.AppServices
 import com.kyamoun.escale.ProcessAuthentication
 import com.kyamoun.escale.R
+import com.kyamoun.escale.data.currentNetworkValidated
+import com.kyamoun.escale.data.currentRoute
 import com.kyamoun.escale.domain.*
 import com.kyamoun.escale.ui.automation.VpnActions
 import com.kyamoun.escale.ui.automation.vpnActions
@@ -153,6 +155,20 @@ internal fun serviceOpening(
         }
     }
 
+    /** True when the service answers without the VPN, from a fresh measurement or one short request. */
+    suspend fun reachableDirectly(service: Service): Boolean {
+        val route = try { currentRoute(context) } catch (_: SecurityException) { return false }
+        val validated = try { currentNetworkValidated(context) } catch (_: SecurityException) { false }
+        val https = DirectOpen.isHttps(service.url)
+        val latest = services.probes.history.value[setupId]?.get(service.id)
+            ?.takeIf { it.url == service.url }?.samples?.lastOrNull()
+        return when (DirectOpen.fromHistory(latest, route, System.currentTimeMillis(), https, validated)) {
+            DirectOpen.Verdict.Open -> true
+            DirectOpen.Verdict.UseVpn -> false
+            DirectOpen.Verdict.Check -> DirectOpen.answered(services.probes.directCheck(service), https, validated)
+        }
+    }
+
     fun request(service: Service, how: ServiceTarget, force: Boolean) {
         val requestId = ++generation
         pending = null
@@ -168,7 +184,9 @@ internal fun serviceOpening(
                 return@launch
             }
             if (shouldConnectBeforeOpen(current.vpn, service, services.automation.isSelectedVpnConnected(), force)) {
-                pending = request
+                if (DirectOpen.eligible(current.vpn, service, force) && reachableDirectly(service)) {
+                    if (active(requestId)) open(service, request, requestId, verify = false)
+                } else if (active(requestId)) pending = request
             } else {
                 open(service, request, requestId, requiresVpnBeforeOpen(current.vpn, service, force), app?.second)
             }

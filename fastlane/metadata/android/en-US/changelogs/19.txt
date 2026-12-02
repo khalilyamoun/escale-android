@@ -1,0 +1,1 @@
+Web services open without the VPN when they answer directly, for example at home. Escale checks first and turns the VPN on only when the service cannot be reached. Turn it off in VPN & automation with Skip it when reachable.

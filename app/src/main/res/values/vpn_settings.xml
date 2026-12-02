@@ -7,6 +7,8 @@
     <string name="when_opening_services">When opening services</string>
     <string name="vpn_before_web">Turn on before opening web services</string>
     <string name="vpn_before_web_help">Wait for the VPN when opening a web service marked Needs VPN.</string>
+    <string name="vpn_open_directly">Skip it when reachable</string>
+    <string name="vpn_open_directly_help">Opens a web service without the VPN when it answers directly, for example at home.</string>
     <string name="vpn_suggest_on">Suggest turning on VPN</string>
     <string name="vpn_suggest_on_help">Offer to turn on the VPN when a server is unreachable.</string>
     <string name="turn_off_automatically">Turn off automatically</string>

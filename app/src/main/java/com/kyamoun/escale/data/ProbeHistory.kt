@@ -35,6 +35,11 @@ class ProbeHistory(private val context: Context, private val configStore: Config
     private val guard = Mutex()
     private val slots = Array(64) { Mutex() }
 
+    /** One short request outside the history, to see whether a service answers without the VPN. */
+    internal suspend fun directCheck(service: Service): Probe = withContext(Dispatchers.IO) {
+        prober.probe(service.url, service.probeCertificate, DirectOpen.BUDGET_MS)
+    }
+
     /** Widgets can display the last measurement without starting a probe or selecting a setup. */
     internal suspend fun loadCached() = withContext(Dispatchers.IO) {
         guard.withLock {

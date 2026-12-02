@@ -8,6 +8,7 @@ Your configuration stays on your phone. Escale has no account, analytics, ads or
 | --- | --- |
 | Add, share in or display a web service | Escale can request the page to read its title and icon while you edit the address, including before saving. For icons it tries an explicit icon address, or the site’s apple-touch-icon, an icon linked from its HTML, then its favicon. Images are cached locally. |
 | Probe a service | Escale sends an HTTP HEAD request. A server that rejects HEAD or closes it early can receive a GET with a one-byte range. An untrusted HTTPS certificate can trigger a second TLS handshake with that endpoint to inspect its fingerprint. Android resolves the host, and Escale can request a DNS result to show in service details. |
+| Open a web service | With **Skip it when reachable** on, Escale may first send the same HEAD request as a probe to the service you tapped, to see whether it answers without the VPN. |
 | Run a health check | Escale sends a GET to the check URL and reads its response status. It does this when the dashboard is visible or you request a refresh. A Status widget’s refresh runs health checks and service probes for its bound setup. |
 | Import from Flame | Escale reads `api/apps` and `api/categories` beneath the base URL you enter. You choose which services to save after the preview. |
 
