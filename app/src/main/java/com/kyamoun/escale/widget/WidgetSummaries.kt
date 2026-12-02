@@ -3,7 +3,6 @@ package com.kyamoun.escale.widget
 import android.app.PendingIntent
 import android.content.Context
 import android.text.format.DateUtils
-import android.widget.RemoteViews
 import com.kyamoun.escale.AppServices
 import com.kyamoun.escale.R
 import com.kyamoun.escale.data.widgetDeadlines
@@ -11,31 +10,30 @@ import com.kyamoun.escale.domain.*
 import java.time.Instant
 import java.time.ZoneId
 
-internal fun statusViews(app: AppServices, id: Int, binding: WidgetBinding, setup: Setup, look: WidgetAppearance): RemoteViews {
+internal fun statusFace(app: AppServices, setup: Setup): StatusFace {
     val context = app.context
     val checks = app.healthChecker.resultsFor(setup)
     val status = widgetStatus(setup.services.mapNotNull { readingFor(app, setup, it, checks) }, setup.checks.map { checks[it.id] })
-    val reach = if (status.monitored == 0) context.getString(R.string.widget_no_monitor)
-        else context.getString(R.string.widget_reachable, status.reachable, status.monitored)
+    val monitored = status.monitored > 0
+    val hero = if (monitored) context.getString(R.string.widget_reach_count, status.reachable, status.monitored)
+        else context.getString(R.string.widget_no_monitor_hero)
+    val word = if (monitored) context.getString(R.string.widget_reach_word) else context.getString(R.string.widget_no_monitor)
+    val heroLabel = if (status.awaiting == 0 || !monitored) word else context.getString(R.string.widget_awaiting, word, status.awaiting)
     val worst = context.getString(R.string.widget_worst, context.getString(widgetQualityName(status.worst)))
-    val quality = if (status.awaiting == 0) worst else context.getString(R.string.widget_awaiting, worst, status.awaiting)
-    val health = context.getString(R.string.widget_checks, status.checksUp, status.checksTotal)
+    // Like Home, the checks line only exists when the setup has checks.
+    val health = if (status.checksTotal == 0) null else context.getString(R.string.widget_checks, status.checksUp, status.checksTotal)
     val checked = status.checkedAt?.let { context.getString(R.string.widget_checked, displayTime(context, it)) }
         ?: context.getString(R.string.widget_not_checked)
-    return RemoteViews(context.packageName, R.layout.widget_status).apply {
-        look.background(this)
-        label(R.id.widget_title, setup.name, look.text)
-        label(R.id.widget_reachable, reach, look.text)
-        label(R.id.widget_worst, quality, look.text)
-        label(R.id.widget_checks, health, look.text)
-        label(R.id.widget_checked, checked, look.muted)
-        setContentDescription(R.id.widget_root, listOf(setup.name, reach, quality, health, checked,
-            context.getString(R.string.refresh)).joinToString("\n"))
-        setOnClickPendingIntent(R.id.widget_root, WidgetIntents.refresh(context, id, binding))
-    }
+    val reach = if (monitored) context.getString(R.string.widget_reachable, status.reachable, status.monitored) else word
+    return StatusFace(setup.name, hero, heroLabel, worst, status.worst, health, when (status.checksUp) {
+            status.checksTotal -> QualityLevel.VeryGood
+            0 -> QualityLevel.Unreachable
+            else -> QualityLevel.Bad
+        }, checked,
+        listOfNotNull(setup.name, reach, worst, health, checked, context.getString(R.string.refresh)).joinToString("\n"))
 }
 
-internal fun timerViews(app: AppServices, id: Int, setup: Setup, look: WidgetAppearance): RemoteViews {
+internal fun timersFace(app: AppServices, id: Int, setup: Setup): TimersFace {
     val context = app.context
     val controls = widgetVpnControls(app, id, setup)
     val next = nextWidgetSchedule(setup, Instant.now(), ZoneId.systemDefault())
@@ -50,24 +48,13 @@ internal fun timerViews(app: AppServices, id: Int, setup: Setup, look: WidgetApp
         times.leave?.let { add(context.getString(R.string.widget_leave_deadline, displayTime(context, it))) }
         times.idle?.let { add(context.getString(R.string.widget_idle_deadline, displayTime(context, it))) }
     }
-    return RemoteViews(context.packageName, R.layout.widget_timers).apply {
-        look.background(this)
-        label(R.id.widget_title, setup.name, look.text)
-        label(R.id.widget_vpn_state, controls.label, look.muted)
-        setContentDescription(R.id.widget_vpn_state, listOfNotNull(controls.label, controls.hint).joinToString("\n"))
-        setOnClickPendingIntent(R.id.widget_vpn_state, controls.handoff)
-        setOnClickPendingIntent(R.id.widget_title, controls.handoff)
-        label(R.id.widget_schedule, nextLabel, look.text)
-        label(R.id.widget_deadlines, deadlines.joinToString("\n").ifEmpty { context.getString(R.string.widget_no_timer) }, look.muted)
-        fun button(viewId: Int, description: Int, click: PendingIntent?) {
-            setContentDescription(viewId, context.getString(description))
-            setTextColor(viewId, if (click == null) look.muted else look.text)
-            setOnClickPendingIntent(viewId, click)
-        }
-        button(R.id.widget_timer30, R.string.keep_on_30_min, controls.timer30)
-        button(R.id.widget_timer60, R.string.keep_on_1_hour, controls.timer60)
-        button(R.id.widget_off, R.string.vpn_turn_off, controls.off)
-    }
+    fun action(label: Int, description: Int, click: PendingIntent?) = PillFace(context.getString(label),
+        context.getString(description), if (click == null) PillTone.Disabled else PillTone.Tonal, click)
+    return TimersFace(setup.name, vpnPill(controls, controls.handoff), nextLabel,
+        deadlines.joinToString("\n").ifEmpty { context.getString(R.string.widget_no_timer) },
+        action(R.string.widget_30_min, R.string.keep_on_30_min, controls.timer30),
+        action(R.string.widget_1_h, R.string.keep_on_1_hour, controls.timer60),
+        action(R.string.off, R.string.vpn_turn_off, controls.off))
 }
 
 private fun displayTime(context: Context, at: Long): String {

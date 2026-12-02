@@ -25,8 +25,8 @@ android {
         applicationId = "com.kyamoun.escale"
         minSdk = 26
         targetSdk = 37
-        versionCode = 20
-        versionName = "1.1.0-preview2"
+        versionCode = 21
+        versionName = "1.1.0-preview3"
     }
 
     if (releaseCredentials.values.all { it != null }) {
@@ -66,6 +66,7 @@ android {
     // dependencies exist only on request: ./gradlew testDebugUnitTest -Pscreenshots --tests '*StoreScreenshots*'
     if (screenshots) {
         sourceSets.getByName("test").java.srcDir("src/screenshotTest/java")
+        sourceSets.getByName("test").kotlin.srcDir("src/screenshotTest/java")
         testOptions {
             unitTests.isIncludeAndroidResources = true
             unitTests.all { test ->

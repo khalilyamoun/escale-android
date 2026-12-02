@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- One type scale for every widget: a hero figure, a title, body text, a quiet caption and a control label. -->
     <style name="WidgetText" parent="@android:style/Widget.TextView">
         <item name="android:fontFamily">@font/geist_regular</item>
         <item name="android:textColor">@color/widget_preview_ink</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
         <item name="android:includeFontPadding">false</item>
@@ -12,6 +13,11 @@
         <item name="android:textSize">15sp</item>
         <item name="android:fontFamily">@font/geist_semibold</item>
     </style>
+    <style name="WidgetHero" parent="WidgetText">
+        <item name="android:textSize">32sp</item>
+        <item name="android:fontFamily">@font/geist_semibold</item>
+        <item name="android:letterSpacing">-0.02</item>
+    </style>
     <style name="WidgetMuted" parent="WidgetText">
         <item name="android:textSize">12sp</item>
         <item name="android:textColor">@color/widget_preview_muted</item>
@@ -19,10 +25,18 @@
     <style name="WidgetAction" parent="WidgetText">
         <item name="android:fontFamily">@font/geist_medium</item>
         <item name="android:textSize">13sp</item>
+        <item name="android:gravity">center</item>
     </style>
-    <dimen name="widget_radius">12dp</dimen>
+    <dimen name="widget_radius">20dp</dimen>
+    <dimen name="widget_inner_radius">10dp</dimen>
+    <dimen name="widget_pad">16dp</dimen>
+    <dimen name="widget_pad_small">8dp</dimen>
     <color name="widget_preview_surface">#202124</color>
+    <color name="widget_preview_raised">#2B2C30</color>
     <color name="widget_preview_ink">#EBEBED</color>
     <color name="widget_preview_muted">#B2B3BA</color>
+    <color name="widget_preview_accent">#2D5BE3</color>
+    <color name="widget_preview_on_accent">#FFFFFF</color>
     <color name="widget_preview_quality">#B6CA65</color>
+    <color name="widget_preview_unreachable">#FF989A</color>
 </resources>

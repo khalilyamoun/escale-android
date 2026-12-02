@@ -51,12 +51,9 @@ private class ServiceRows(private val context: Context, private val id: Int, pri
         val look = widgetAppearance(context, config.appearance)
         val hidden = config.security.enabled && config.security.hideWidgetServiceNames
         val name = if (hidden) context.getString(R.string.widget_hidden_index, position + 1) else service.name
-        val bitmap = runBlocking { widgetServiceIcon(ready, service, look, hidden) }
-        val reading = readingFor(ready, setup, service, ready.healthChecker.resultsFor(setup))
-        return RemoteViews(context.packageName, R.layout.widget_row).apply {
-            serviceFace(service, name, hidden, look, bitmap, reading)
+        val face = runBlocking { serviceFace(ready, setup, service, look, hidden, name) }
+        return rowViews(context, look, face).apply {
             setOnClickFillInIntent(R.id.widget_row, Intent().putExtra(WidgetIntents.EXTRA_SERVICE_ID, rowId))
-            setContentDescription(R.id.widget_row, context.getString(R.string.q_desc, name, context.describeReading(reading)))
         }
     }
 }

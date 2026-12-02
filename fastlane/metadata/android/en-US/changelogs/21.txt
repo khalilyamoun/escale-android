@@ -1,0 +1,1 @@
+Redesigned widgets. The VPN switch fills with your accent when the VPN is on. Service icons carry their status as a badge. Status leads with how many services answer. Timer and VPN controls are proper buttons. Widgets adapt to their size and follow the system corner radius.

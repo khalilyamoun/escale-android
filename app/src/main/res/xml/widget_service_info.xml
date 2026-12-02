@@ -15,4 +15,4 @@
     android:widgetFeatures="reconfigurable"
     android:updatePeriodMillis="1800000"
     android:description="@string/widget_desc_service"
-    android:maxResizeWidth="138dp" />
+    android:maxResizeWidth="280dp" />

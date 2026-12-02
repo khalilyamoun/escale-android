@@ -12,7 +12,7 @@ import com.kyamoun.escale.domain.Setup
 import com.kyamoun.escale.domain.WidgetVpnPhase
 
 internal data class WidgetVpnControls(
-    val label: String, val hint: String?, val ownsConnection: Boolean, val toggle: PendingIntent?,
+    val label: String, val hint: String?, val phase: WidgetVpnPhase, val ownsConnection: Boolean, val toggle: PendingIntent?,
     val timer30: PendingIntent?, val timer60: PendingIntent?, val off: PendingIntent?, val handoff: PendingIntent?,
 )
 
@@ -52,7 +52,7 @@ internal fun widgetVpnControls(app: AppServices, widgetId: Int, setup: Setup): W
         return vpnPendingIntent(context, command, config.security.enabled || state.guided)
     }
     val toggle = state.targetOn?.let { click(it, state.guide?.minutes) }
-    return WidgetVpnControls(label, hint, state.ownsConnection, toggle, click(true, 30), click(true, 60), click(false),
+    return WidgetVpnControls(label, hint, state.phase, state.ownsConnection, toggle, click(true, 30), click(true, 60), click(false),
         toggle.takeIf { state.resumeAt != null })
 }
 

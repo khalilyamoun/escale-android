@@ -171,7 +171,7 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
 ### App icon
 
 Settings → Appearance → App icon previews Doorway, Mooring, Waypoint, Landing and Pixel.
-Doorway is the install default and supplies the in-app, notification, Quick Settings and widget preview marks.
+Doorway is the install default and supplies the in-app, notification and Quick Settings marks.
 Each launcher alias has an adaptive foreground inside the centered 66 dp circle on a 108 dp layer,
 a background and an Android 13 monochrome layer. A switch changes only the launcher aliases.
 Exactly one launcher entry is enabled after each selection and on restoration after a package update.
@@ -418,11 +418,20 @@ the optional Add a widget row at the end of onboarding support pinning on compat
 
 | Widget | Default size | Contents and actions |
 | --- | --- | --- |
-| VPN switch | 1 × 1 | Tap to change the bound setup’s VPN. Wider sizes show its setup and provider. |
-| Services | 3 × 3 | Scroll through all services, one group or a selection. The header names the setup and controls its VPN. |
-| Status | 3 × 2 | Reachable count, worst measured quality, health checks up and last check time. Tap to refresh this setup, at most once a minute across its Status widgets. |
-| Single service | 1 × 1 | Open one Link or App service. Its icon and quality indicator follow the setup’s service configuration. |
-| VPN timers | 3 × 2 | Next enabled schedule, active timer deadlines in local time, and controls for 30 minutes, one hour or turning off. |
+| VPN switch | 1 × 1 | Tap to change the bound setup’s VPN. The whole widget fills with the theme accent while the VPN is on. Wider sizes show its setup and provider, or the error hint. |
+| Services | 3 × 3 | Scroll through all services, one group or a selection. The header names the setup and holds a VPN button. |
+| Status | 3 × 2 | Reachable count as the main figure, then worst measured quality, health checks up (only when the setup has checks) and last check time. Short sizes keep the figure and the check time. Tap to refresh this setup, at most once a minute across its Status widgets. |
+| Single service | 1 × 1 | Open one Link or App service. Its icon and quality indicator follow the setup’s service configuration. Wider sizes add the setup name. |
+| VPN timers | 3 × 2 | Next enabled schedule, active timer deadlines in local time, and buttons for 30 minutes, one hour or turning off. Shorter sizes drop the deadlines, then the schedule. |
+
+Widgets use the selected theme’s surface, raised, text, accent and quality colors, the system
+widget corner radius on Android 12 and later, and 48 dp touch targets. Each service’s quality
+is a badge on its icon: a dot for a measured level, a cross for not reachable and a ring for
+unknown, so it never depends on color alone. App icons show as installed. Favicons, monograms and
+hidden entries sit on a raised tile. A button that cannot act is faded and has no tap action.
+Android 12 and later choose a layout per size from the launcher. Older launchers use the
+reported portrait and landscape sizes. `WidgetFaces.kt` holds the layouts and takes finished
+strings, so `WidgetScreenshots` can render every widget without the app's state.
 
 Opening a service goes through the unlocked dashboard and its usual connect-before-open,
 Android profile and missing-app handling. The device-wide widget privacy switch replaces

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:layout_width="match_parent" android:layout_height="match_parent" tools:ignore="UseAppTint">
+    <ImageView android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_surface" android:tint="@color/widget_preview_accent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="@dimen/widget_pad_small">
+        <FrameLayout android:layout_width="40dp" android:layout_height="40dp">
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_disc" android:tint="@color/widget_preview_on_accent" android:alpha="0.18" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:src="@drawable/widget_key" android:tint="@color/widget_preview_on_accent" android:importantForAccessibility="no"/>
+        </FrameLayout>
+        <TextView style="@style/WidgetAction" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:maxLines="2" android:textSize="12sp" android:textColor="@color/widget_preview_on_accent" android:text="@string/tile_vpn_on"/>
+    </LinearLayout>
+</FrameLayout>

@@ -8,11 +8,11 @@
     android:targetCellHeight="1"
     android:configure="com.kyamoun.escale.widget.WidgetConfigureActivity"
     android:initialLayout="@layout/widget_message"
-    android:previewLayout="@layout/widget_vpn_compact"
+    android:previewLayout="@layout/widget_preview_vpn"
     android:previewImage="@drawable/widget_preview_vpn"
     android:resizeMode="horizontal"
     android:widgetCategory="home_screen"
     android:widgetFeatures="reconfigurable"
     android:updatePeriodMillis="1800000"
     android:description="@string/widget_desc_vpn"
-    android:maxResizeWidth="200dp" />
+    android:maxResizeWidth="280dp" />

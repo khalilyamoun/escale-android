@@ -1,12 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_surface" android:scaleType="fitXY" android:importantForAccessibility="no"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="9dp">
-        <TextView style="@style/WidgetTitle" android:id="@+id/widget_title"
-            android:drawableStart="@drawable/widget_preview_mark" android:drawablePadding="4dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/widget_preview_home"/>
-        <TextView style="@style/WidgetTitle" android:id="@+id/widget_reachable" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp" android:text="@string/widget_preview_reach"/>
-        <TextView style="@style/WidgetText" android:id="@+id/widget_worst" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/widget_preview_worst"/>
-        <TextView style="@style/WidgetText" android:id="@+id/widget_checks" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/widget_preview_checks"/>
-        <TextView style="@style/WidgetMuted" android:id="@+id/widget_checked" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="2dp" android:text="@string/widget_preview_checked"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="@dimen/widget_pad" android:paddingEnd="@dimen/widget_pad" android:paddingTop="14dp" android:paddingBottom="12dp">
+        <TextView style="@style/WidgetAction" android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="start" android:text="@string/widget_preview_home"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView style="@style/WidgetHero" android:id="@+id/widget_hero" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_preview_hero"/>
+                <TextView style="@style/WidgetText" android:id="@+id/widget_hero_label" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="8dp" android:textColor="@color/widget_preview_muted" android:text="@string/widget_reach_word"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/widget_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="8dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                    <ImageView android:id="@+id/widget_quality" android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/widget_cross" android:importantForAccessibility="no"/>
+                    <TextView style="@style/WidgetText" android:id="@+id/widget_worst" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="8dp" android:textSize="13sp" android:text="@string/widget_preview_worst"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/widget_checks_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="6dp">
+                    <ImageView android:id="@+id/widget_checks_mark" android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/widget_dot" android:importantForAccessibility="no"/>
+                    <TextView style="@style/WidgetText" android:id="@+id/widget_checks" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="8dp" android:textSize="13sp" android:text="@string/widget_preview_checks"/>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView style="@style/WidgetMuted" android:id="@+id/widget_checked" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/widget_preview_checked"/>
+            <ImageView android:id="@+id/widget_refresh" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/widget_refresh" android:importantForAccessibility="no"/>
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

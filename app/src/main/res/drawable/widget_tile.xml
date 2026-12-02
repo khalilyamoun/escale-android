@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tinted container nested in the widget: icon tiles. Its radius follows the system's inner widget radius. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_preview_raised"/>
+    <corners android:radius="@dimen/widget_inner_radius"/>
+</shape>
