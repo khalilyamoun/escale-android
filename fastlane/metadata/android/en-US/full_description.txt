@@ -1,7 +1,11 @@
-Keep your self-hosted services in a directory on your phone. You can still find a service when its server or your VPN is down.
+Escale is a dashboard for your self-hosted services that lives on your phone. The list opens with no network, so you can find a service when its server or your VPN is down.
 
-Add a web address or installed app, share a link from your browser, or import a Flame directory. Group services by setup and check which ones respond.
+Add web addresses and installed apps, share a link from your browser, or import from Flame, Homepage, Dashy, Homer, Heimdall, Glance, Homarr 0.x or a bookmarks file. Arrange services in groups, pin the ones you use most, and keep separate setups for home and work.
 
-Choose a VPN app for each setup. Escale can request a connection before you open a service, then turn it off after you leave, after an idle period or on a schedule. Some VPN apps need you to confirm changes yourself.
+Each service shows whether it is up, slow, down or waiting for the VPN. You can add health checks for the addresses that matter.
 
-Use widgets for services, status and VPN timers, or set Escale as your home screen. Export your setups as JSON when you want a copy. Escale has no account, ads or analytics.
+Use widgets for services, status and the VPN, or set Escale as your home screen. An app lock protects the list.
+
+Escale can also drive your VPN app. It can request a connection before you open a service, then turn it off after you leave, after an idle period or on a schedule. Tailscale, WireGuard and OpenVPN for Android are supported. Some VPN apps need you to confirm changes yourself.
+
+Export your setups as JSON when you want a copy. Escale has no account, ads or analytics.

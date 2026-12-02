@@ -1,10 +1,11 @@
-# Draft build recipe for https://gitlab.com/fdroid/fdroiddata (metadata/com.kyamoun.escale.yml).
-# Submit it in a merge request after the repository is public and v1.0.0 is tagged.
+# Build recipe for https://gitlab.com/fdroid/fdroiddata (metadata/com.kyamoun.escale.yml).
+# Submit it in a merge request. F-Droid reads the summary and description from fastlane/metadata.
 Categories:
+  - Internet
   - Connectivity
-  - System
 License: GPL-3.0-or-later
 AuthorName: khalilyamoun
+WebSite: https://escale.kyamoun.com
 SourceCode: https://github.com/khalilyamoun/escale-android
 IssueTracker: https://github.com/khalilyamoun/escale-android/issues
 Changelog: https://github.com/khalilyamoun/escale-android/releases
@@ -15,9 +16,9 @@ RepoType: git
 Repo: https://github.com/khalilyamoun/escale-android.git
 
 Builds:
-  - versionName: 1.0.0
-    versionCode: 18
-    commit: v1.0.0
+  - versionName: 1.1.0
+    versionCode: 24
+    commit: v1.1.0
     subdir: app
     sudo:
       - apt-get update
@@ -28,5 +29,5 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.0.0
-CurrentVersionCode: 18
+CurrentVersion: 1.1.0
+CurrentVersionCode: 24

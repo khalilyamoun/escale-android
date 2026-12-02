@@ -1,15 +1,17 @@
 # Escale
 
-Escale keeps a directory of your self-hosted services on your Android phone. You can see every link and app even when the server or VPN is down. Open a service and Escale can bring up its VPN for the visit, then disconnect after you leave or at a scheduled time.
+Escale is a dashboard for your self-hosted services that lives on your Android phone. Your web links and apps are in one list that opens with no network, so you can find a service and see its status when the server or the VPN is down. It also supports VPN automation: Escale can turn your VPN on when you open a service that needs it, and off after you leave.
 
 ## Features
 
-- Keep up to ten setups, each with its own services, groups, VPN, schedules and health checks.
-- Add web links by hand, share them from a browser or import them from Flame, Homepage, Dashy, Homer, Heimdall, Glance, Homarr 0.x or a bookmarks file. Add installed apps from personal or work profiles.
-- Open links in a browser tab or their Android app. Check service reachability, latency, TLS details and recent measurements.
-- Control your VPN from the dashboard, a Quick Settings tile or a widget. Use a fixed timer, schedule, idle delay or leave delay.
-- Choose a grid, list or compact directory. Settings → Appearance includes themes and five launcher icons. The default theme uses Geist and cobalt on charcoal.
-- Use Escale as your Android Home app for a searchable app drawer and pinned apps. Protect the directory with Android biometrics or the device credential.
+- Keep your services in one list: web links and installed Android apps, including apps from a work profile. Choose a grid, list or compact layout, with groups, pinned services, search and suggestions from what you open.
+- Add web links by hand, share them from a browser, or import them from Flame, Homepage, Dashy, Homer, Heimdall, Glance, Homarr 0.x or a bookmarks file.
+- See which services answer. Each one is marked Up, Slow, Down, Unknown or Needs the VPN. Service details show latency, TLS details and recent measurements. Add up to ten health checks per setup.
+- Keep up to ten setups, such as home and work, each with its own services, groups, VPN, schedules and health checks.
+- Add home-screen widgets for the VPN switch, services, status, a single service and VPN timers.
+- Use Escale as your Android Home app for a searchable app drawer and pinned apps. Protect the dashboard with Android biometrics or the device credential.
+- Settings → Appearance includes themes and five launcher icons. The default theme uses Geist and cobalt on charcoal.
+- Let Escale drive your VPN. It can connect before opening a service, skip the VPN when a web service answers without it, and turn it off after you leave, when idle, on a schedule or after a fixed timer. Control it from the dashboard, a Quick Settings tile or a widget.
 - Export, share and restore a JSON configuration. A restore preview shows what the file contains. Merge and setup-only imports preserve device settings.
 
 ## Screenshots
@@ -53,9 +55,9 @@ Android can hide the VPN owner and tunnel name. Escale checks the observed conne
 | `INTERNET` | Read titles, icons, dashboard imports and reachability results from addresses you enter. |
 | `ACCESS_NETWORK_STATE` | Read Android’s connection and VPN state. |
 | `ACCESS_LOCAL_NETWORK` | Reach LAN services on Android versions that require local network consent. |
-| `USE_BIOMETRIC` | Unlock the directory with Android’s authentication prompt. |
+| `USE_BIOMETRIC` | Unlock the dashboard with Android’s authentication prompt. |
 | `USE_FINGERPRINT` | AndroidX Biometric supports the fingerprint prompt on older Android releases. |
-| `PACKAGE_USAGE_STATS` | If you grant usage access, include other apps you open in local suggestions. |
+| `PACKAGE_USAGE_STATS` | If you grant usage access, include other apps you open in local suggestions, and notice when you leave an app Escale opened so the VPN can turn off on time. |
 | `ACCESS_HIDDEN_PROFILES` | As the default Home app, list apps in profiles that Android makes accessible. |
 | `REQUEST_DELETE_PACKAGES` | Open Android’s uninstall confirmation from the app drawer. |
 | `RECEIVE_BOOT_COMPLETED` | Restore schedules and redraw widgets after a restart. |

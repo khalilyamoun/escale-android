@@ -4,22 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Escale for Android</title>
-<meta name="description" content="An Android app that keeps your self-hosted services in one list and turns the VPN on when you open one, off when you leave. Free, open source, no account.">
+<meta name="description" content="An Android app that keeps the dashboard of your self-hosted services on your phone, so the list is there before the VPN is. It can turn the VPN on when a service needs it and off after you leave. Free, open source, no account.">
 <link rel="canonical" href="https://escale.kyamoun.com/">
 <link rel="icon" href="img/mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Escale">
 <meta property="og:url" content="https://escale.kyamoun.com/">
-<meta property="og:title" content="We kept leaving the VPN on, so we wrote Escale">
-<meta property="og:description" content="An Android app that keeps your self-hosted services in one list and turns the VPN on when you open one, off when you leave. Free, open source, no account.">
+<meta property="og:title" content="Our dashboard was behind the VPN, so we wrote Escale">
+<meta property="og:description" content="An Android app that keeps the dashboard of your self-hosted services on your phone. It can turn the VPN on when a service needs it and off after you leave. Free, open source, no account.">
 <meta property="og:image" content="https://escale.kyamoun.com/img/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Escale. We kept leaving the VPN on. The Android app we wrote to stop doing that.">
+<meta property="og:image:alt" content="Escale. Our dashboard was behind the VPN. Escale keeps it on the phone. For Android.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="We kept leaving the VPN on, so we wrote Escale">
-<meta name="twitter:description" content="An Android app that keeps your self-hosted services in one list and turns the VPN on when you open one, off when you leave. Free, open source, no account.">
+<meta name="twitter:title" content="Our dashboard was behind the VPN, so we wrote Escale">
+<meta name="twitter:description" content="An Android app that keeps the dashboard of your self-hosted services on your phone. It can turn the VPN on when a service needs it and off after you leave. Free, open source, no account.">
 <meta name="twitter:image" content="https://escale.kyamoun.com/img/share.png">
 <link rel="preload" href="fonts/geist-600.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -53,8 +53,8 @@
 <main id="main">
   <article class="container doc">
     <header class="doc__head">
-      <h1>We kept leaving the VPN on.</h1>
-      <p class="lead">Escale is the Android app we wrote to stop doing that.</p>
+      <h1>Our dashboard was behind the VPN.</h1>
+      <p class="lead">Escale keeps it on your phone.</p>
       <p class="links"><a href="https://github.com/khalilyamoun/escale-android/releases/latest">Download the APK</a> <a href="https://github.com/khalilyamoun/escale-android">Read the source</a></p>
     </header>
 
@@ -62,18 +62,18 @@
       <div class="prose">
         <section class="part">
           <h2 class="inline">The problem.</h2>
-          <p>Our services run at home: photos, films, files, a few dashboards. Reaching them from a phone means turning a VPN on first.</p>
-          <p>The list of services was a web page on the same server, so with the VPN off there was no list to look at. And when we were done, the tunnel stayed on until someone noticed.</p>
+          <p>Our services run at home: photos, films, files, a few monitoring pages. The list of them was a web page on the same server.</p>
+          <p>From a phone, that page needs the VPN like everything else. With the VPN off there was no list, and no way to tell a service that was down from one out of reach. Afterwards, the VPN stayed on until someone noticed.</p>
         </section>
         <section class="part">
-          <h2 class="inline">What we tried.</h2>
-          <p>We moved the list onto the phone, where it is there before the VPN is. Then we let the list drive the VPN.</p>
-          <p>Tapping a service asks your VPN app to connect, waits for it, and opens the service. When you leave, Escale turns the VPN off after the delay you set.</p>
+          <h2 class="inline">What we built.</h2>
+          <p>We moved the list onto the phone. It opens with no network at all, and each service carries a mark: up, slow, down, unknown, or needs the VPN.</p>
+          <p>Then we let the list drive the VPN. If you switch it on, tapping a service asks your VPN app to connect, waits for it, and opens the service. When you leave, Escale turns the VPN off after the delay you set.</p>
         </section>
       </div>
       <figure class="print">
         <img src="img/1_home.png" width="1233" height="2673" alt="Escale's Home screen: a Home lab setup with Tailscale, pinned services, suggestions and groups for media, monitoring and files." fetchpriority="high">
-        <figcaption>The list, shown with a demo setup.</figcaption>
+        <figcaption>The dashboard, shown with a demo setup.</figcaption>
       </figure>
     </div>
 
@@ -83,26 +83,30 @@
         <ol class="steps">
           <li>Open the VPN app</li>
           <li>Connect, and wait</li>
-          <li>Open the browser and find the dashboard</li>
-          <li>Tap the service</li>
+          <li>Open the browser and load the dashboard</li>
+          <li>Find the service and tap it</li>
           <li>Later, notice the VPN is still on and go turn it off</li>
         </ol>
       </div>
       <div class="sheet sheet--after" role="group" aria-labelledby="after-title">
         <h2 id="after-title">After</h2>
         <ol class="steps">
+          <li>Open Escale</li>
           <li>Tap the service</li>
-          <li>Use it</li>
-          <li>Leave</li>
+          <li>Use it, then leave</li>
         </ol>
         <p class="stamp" aria-hidden="true">VPN off</p>
-        <p class="visually-hidden">The VPN turns off on its own.</p>
+        <p class="visually-hidden">The VPN turns off on its own, after the delay you set.</p>
       </div>
     </section>
 
     <div class="prose prose--wide">
       <section class="part">
-        <h2 class="inline">What it cannot do.</h2>
+        <h2 class="inline">What is in it.</h2>
+        <p>Web links and installed apps in one list, with groups, pins, search and themes. Separate setups for home and work, each with its own VPN. Import from Flame, Homepage, Dashy, Homer, Heimdall, Glance, Homarr 0.x or a bookmarks file. Five widgets, an app lock, and it can be your Home app.</p>
+      </section>
+      <section class="part">
+        <h2 class="inline">The VPN part.</h2>
         <p>Escale is not a VPN. It asks the app you already use, and each one allows a different amount.</p>
         <table>
           <thead><tr><th scope="col">VPN app</th><th scope="col">What Escale does</th><th scope="col">What you do once</th></tr></thead>
@@ -114,15 +118,16 @@
             <tr><th scope="row">No VPN</th><td>Opens services directly</td><td>Nothing</td></tr>
           </tbody>
         </table>
-        <p>Android does not tell an app when you leave another one. If you open a native app from Escale, the VPN stays on until you come back or lock the phone.</p>
+        <p>If a web service answers without the VPN, Escale opens it directly. The VPN can also turn off when idle or on a schedule.</p>
+        <p>For a service that opens in its own app, Escale needs Usage access to notice you left. Without it, the VPN stays on until you come back or the screen turns off.</p>
       </section>
       <section class="part">
         <h2 class="inline">What stays on your phone.</h2>
-        <p>Your setups and your history. Nothing leaves your phone unless you export it. No account, no ads, no analytics. <a href="https://github.com/khalilyamoun/escale-android/blob/main/PRIVACY.md">Read the privacy statement</a>.</p>
+        <p>Your setups and your history. Escale only contacts the addresses you typed. Nothing leaves your phone unless you export it. No account, no ads, no analytics. <a href="https://github.com/khalilyamoun/escale-android/blob/main/PRIVACY.md">Read the privacy statement</a>.</p>
       </section>
       <section class="part">
         <h2 class="inline">Getting it.</h2>
-        <p>Android 8.0 or later, 3.2&nbsp;MB, GPL-3.0.</p>
+        <p>Android 8.0 or later, 3.3&nbsp;MB, GPL-3.0.</p>
         <div class="actions">
           <a class="btn btn--ink" href="https://github.com/khalilyamoun/escale-android/releases/latest">Download the APK</a>
           <a class="btn btn--card" href="https://github.com/khalilyamoun/escale-android">Read the source</a>
