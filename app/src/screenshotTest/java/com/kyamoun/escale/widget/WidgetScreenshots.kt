@@ -18,7 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kyamoun.escale.R
 import com.kyamoun.escale.domain.BuiltInThemes
-import com.kyamoun.escale.domain.QualityLevel
+import com.kyamoun.escale.domain.ServiceStatus
 import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,8 +47,8 @@ class WidgetScreenshots {
         canvas.drawRoundRect(RectF(it.width * .3f, it.height * .3f, it.width * .7f, it.height * .7f), 6f, 6f, paint)
     }
 
-    private fun face(name: String, level: QualityLevel, icon: Bitmap? = null) =
-        ServiceFace(name, "Home lab", icon, framed = false, initial = name.take(1), hidden = false, level = level, description = name)
+    private fun face(name: String, status: ServiceStatus, icon: Bitmap? = null) =
+        ServiceFace(name, "Home lab", icon, framed = false, initial = name.take(1), hidden = false, status = status, description = name)
 
     private fun pill(label: String, tone: PillTone) = PillFace(label, label, tone, null)
 
@@ -65,9 +65,9 @@ class WidgetScreenshots {
         val parent = grid.parent as ViewGroup
         val index = parent.indexOfChild(grid)
         parent.removeView(grid)
-        val rows = listOf(face("Jellyfin", QualityLevel.VeryGood), face("Immich", QualityLevel.Good),
-            face("Nextcloud", QualityLevel.Average), face("Windows App", QualityLevel.Unknown, appIcon(0xFF0067B8.toInt())),
-            face("Paperless", QualityLevel.Unreachable), face("Vaultwarden", QualityLevel.VeryGood))
+        val rows = listOf(face("Jellyfin", ServiceStatus.Up), face("Immich", ServiceStatus.Up),
+            face("Nextcloud", ServiceStatus.Slow), face("Windows App", ServiceStatus.NeedsVpn, appIcon(0xFF0067B8.toInt())),
+            face("Paperless", ServiceStatus.Down), face("Vaultwarden", ServiceStatus.Up))
         val columns = if (width >= 136 * 2 + 24) 2 else 1
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         rows.chunked(columns).forEach { pair ->
@@ -85,8 +85,8 @@ class WidgetScreenshots {
         val off = VpnFace("VPN off", "Home lab · Tailscale", null, VpnTone.Off, null)
         val busy = VpnFace("Connecting…", "Home lab · Tailscale", null, VpnTone.Busy, null)
         val error = VpnFace("Error · VPN off", "Home lab · Tailscale", "The VPN change timed out.", VpnTone.Problem, null)
-        val status = StatusFace("Home lab", "5/6", "reachable", "Worst: Not reachable", QualityLevel.Unreachable,
-            "Checks: 2 of 3 up", QualityLevel.Bad, "Checked 14:05", "")
+        val status = StatusFace("Home lab", "5/6", "reachable", "Down: Paperless", ServiceStatus.Down,
+            "Checks: 2 of 3 up", ServiceStatus.Down, "Checked 14:05", "")
         val timers = TimersFace("Home lab", pill("VPN on", PillTone.Accent), "Turn off at 23:00", "Leave timer · 15:30",
             pill("30 min", PillTone.Tonal), pill("1 h", PillTone.Tonal), pill("Off", PillTone.Tonal))
         val idle = timers.copy(state = pill("VPN off", PillTone.Tonal), schedule = "No scheduled change", deadlines = "No active timer",
@@ -96,12 +96,12 @@ class WidgetScreenshots {
             listOf(apply(vpnViews(context, look, on, WidgetFit.Compact), cell, 96), apply(vpnViews(context, look, off, WidgetFit.Compact), cell, 96),
                 apply(vpnViews(context, look, busy, WidgetFit.Compact), cell, 96), apply(vpnViews(context, look, error, WidgetFit.Compact), cell, 96)),
             listOf(apply(vpnViews(context, look, on, WidgetFit.Wide), 168, 72), apply(vpnViews(context, look, error, WidgetFit.Wide), 168, 72)),
-            listOf(apply(serviceViews(context, look, face("Jellyfin", QualityLevel.VeryGood), WidgetFit.Compact, null), cell, 96),
-                apply(serviceViews(context, look, face("Paperless", QualityLevel.Unreachable), WidgetFit.Compact, null), cell, 96),
-                apply(serviceViews(context, look, face("Windows App", QualityLevel.Unknown, appIcon(0xFF0067B8.toInt())), WidgetFit.Compact, null), cell, 96),
-                apply(serviceViews(context, look, face("Immich", QualityLevel.Average), WidgetFit.Icon, null), cell, 60)),
-            listOf(apply(serviceViews(context, look, face("Jellyfin", QualityLevel.VeryGood), WidgetFit.Wide, null), 168, 72),
-                apply(serviceViews(context, look, face("Windows App", QualityLevel.Good, appIcon(0xFF0067B8.toInt())), WidgetFit.Wide, null), 168, 72)),
+            listOf(apply(serviceViews(context, look, face("Jellyfin", ServiceStatus.Up), WidgetFit.Compact, null), cell, 96),
+                apply(serviceViews(context, look, face("Paperless", ServiceStatus.Down), WidgetFit.Compact, null), cell, 96),
+                apply(serviceViews(context, look, face("Windows App", ServiceStatus.NeedsVpn, appIcon(0xFF0067B8.toInt())), WidgetFit.Compact, null), cell, 96),
+                apply(serviceViews(context, look, face("Immich", ServiceStatus.Slow), WidgetFit.Icon, null), cell, 60)),
+            listOf(apply(serviceViews(context, look, face("Jellyfin", ServiceStatus.Up), WidgetFit.Wide, null), 168, 72),
+                apply(serviceViews(context, look, face("Windows App", ServiceStatus.Up, appIcon(0xFF0067B8.toInt())), WidgetFit.Wide, null), 168, 72)),
             listOf(apply(statusViews(context, look, status, WidgetFit.Tall, null), 250, 180)),
             listOf(apply(statusViews(context, look, status.copy(checks = null), WidgetFit.Short, null), 250, 110)),
             listOf(apply(timersViews(context, look, timers, WidgetFit.Tall), 250, 190)),
@@ -132,13 +132,13 @@ class WidgetScreenshots {
     /** The picker images for launchers before Android 12, which cannot show a preview layout. */
     @Test fun pickerPreviews() {
         val look = WidgetAppearance(BuiltInThemes.byId.getValue("graphite"))
-        val status = StatusFace("Home lab", "5/6", "reachable", "Worst: Not reachable", QualityLevel.Unreachable,
-            "Checks: 2 of 3 up", QualityLevel.Bad, "Checked 14:05", "")
+        val status = StatusFace("Home lab", "5/6", "reachable", "Down: Paperless", ServiceStatus.Down,
+            "Checks: 2 of 3 up", ServiceStatus.Down, "Checked 14:05", "")
         val timers = TimersFace("Home lab", pill("VPN on", PillTone.Accent), "Turn off at 23:00", "Leave timer · 15:30",
             pill("30 min", PillTone.Tonal), pill("1 h", PillTone.Tonal), pill("Off", PillTone.Tonal))
         mapOf(
             "widget_preview_vpn" to apply(vpnViews(context, look, VpnFace("VPN on", "", null, VpnTone.On, null), WidgetFit.Compact), 76, 96),
-            "widget_preview_service" to apply(serviceViews(context, look, face("Jellyfin", QualityLevel.VeryGood), WidgetFit.Compact, null), 76, 96),
+            "widget_preview_service" to apply(serviceViews(context, look, face("Jellyfin", ServiceStatus.Up), WidgetFit.Compact, null), 76, 96),
             "widget_preview_services" to services(look, 250, 220, pill("VPN on", PillTone.Accent)),
             "widget_preview_status" to apply(statusViews(context, look, status, WidgetFit.Tall, null), 250, 180),
             "widget_preview_timers" to apply(timersViews(context, look, timers, WidgetFit.Tall), 250, 190),

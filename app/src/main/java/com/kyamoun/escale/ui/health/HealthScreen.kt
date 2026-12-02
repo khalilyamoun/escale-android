@@ -1,5 +1,11 @@
 package com.kyamoun.escale.ui.health
 
+import com.kyamoun.escale.ui.quality.LocalStatusClock
+import com.kyamoun.escale.ui.quality.StatusMark
+import com.kyamoun.escale.ui.quality.statusName
+import com.kyamoun.escale.domain.Setup
+import com.kyamoun.escale.domain.checkReading
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -24,7 +30,7 @@ import java.util.Date
 import java.util.UUID
 
 @Composable
-fun HealthScreen(checks: List<HealthCheck>, results: Map<String,HealthResult>,
+fun HealthScreen(setup: Setup, checks: List<HealthCheck>, results: Map<String,HealthResult>,
                  suggestedUrl: String?, refreshing: Boolean, onRefresh: () -> Unit,
                  onSave: (HealthCheck) -> Unit, onDelete: (String) -> Unit,
                  introduction: String? = null, onReorder: (String, Int) -> Unit) {
@@ -77,11 +83,12 @@ fun HealthScreen(checks: List<HealthCheck>, results: Map<String,HealthResult>,
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Dot(when(result?.up) { true -> UpColor; false -> DownColor; null -> UnknownColor })
+                    val clock = LocalStatusClock.current
+                    val reading = setup.checkReading(result, clock.vpnActive, clock.now)
+                    StatusMark(reading.status, size = 10)
                     Text(check.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(when(result?.up) { true -> R.string.up; false -> R.string.down; null -> R.string.unknown }),
-                        style = MaterialTheme.typography.labelMedium, color = muted)
+                    Text(statusName(reading.status), style = MaterialTheme.typography.labelMedium, color = muted)
                 }
                 EndpointText(check.url)
                 if (result != null) {

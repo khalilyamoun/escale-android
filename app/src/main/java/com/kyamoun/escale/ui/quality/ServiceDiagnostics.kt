@@ -20,45 +20,34 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun ServiceDiagnostics(
-    service: Service, settings: QualitySettings, series: ProbeSeries?, now: Long,
+    service: Service, setup: Setup, series: ProbeSeries?, reading: StatusReading?, now: Long,
     onCertificate: (ProbeCertificate?) -> Unit,
 ) {
     val samples = series?.takeIf { it.url==service.url }?.samples.orEmpty()
-    val stats = remember(samples,settings,service.probeEnabled) {
-        qualitySummary(samples,settings,service.probeEnabled)
-    }
     val last = samples.lastOrNull()
-    val enabled = settings.enabled && service.probeEnabled
     val theme = LocalTheme.current
     val dash = stringResource(R.string.q_no_value)
     fun ms(value: Number?) = value?.toDouble()?.roundToInt()?.toString() ?: dash
-    val status = when {
-        !enabled -> stringResource(R.string.q_disabled)
-        last == null -> stringResource(R.string.q_waiting)
-        else -> levelName(stats.level)
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QualityIndicator(service, settings, series)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(status, style = MaterialTheme.typography.titleSmall)
-            if (enabled && last != null) {
-                val result = last.httpCode?.let { stringResource(R.string.q_reachable_http, it) }
-                    ?: probeErrorText(last.error)
-                Text(result, style = MaterialTheme.typography.bodyMedium, color = theme.colors.textMuted)
-            }
+    if (reading != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatusMark(reading.status, size = 10)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(statusName(reading.status), style = MaterialTheme.typography.titleSmall)
+            Text(statusDetail(reading, now), style = MaterialTheme.typography.bodyMedium, color = theme.colors.textMuted)
         }
     }
     ProbeCertificateControl(service, last, onCertificate)
-    if (last == null) return
+    if (last == null || reading?.status == ServiceStatus.NeedsVpn || reading?.reason == StatusReason.ChecksOff) return
+    val window = probeWindow(samples, now)
+    val median = window.filter { it.answered }.mapNotNull { it.latencyMs }.sorted().let { sorted ->
+        if (sorted.isEmpty()) null else (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2.0
+    }
     DetailGrid(buildList {
-        add(DetailValue(R.string.q_last_ms,ms(last.latencyMs)))
-        add(DetailValue(R.string.q_median,ms(stats.median)))
-        add(DetailValue(R.string.q_p95,ms(stats.p95)))
-        add(DetailValue(R.string.q_jitter,ms(stats.jitter)))
-        add(DetailValue(R.string.q_success10,stats.success10?.let { stringResource(R.string.q_percent,it.roundToInt()) } ?: dash))
-        add(DetailValue(R.string.q_success50,stats.success50?.let { stringResource(R.string.q_percent,it.roundToInt()) } ?: dash))
-        add(DetailValue(R.string.q_last_checked,relative(now,last.time)))
-        add(DetailValue(R.string.q_last_change,series?.takeIf { it.url==service.url }?.let { relative(now,it.changedAt) } ?: dash))
+        add(DetailValue(R.string.q_last_ms, ms(last.latencyMs?.takeIf { last.answered })))
+        add(DetailValue(R.string.q_median, ms(median)))
+        add(DetailValue(R.string.status_answered_label, if (window.isEmpty()) dash
+            else stringResource(R.string.status_answered_value, window.count { it.answered }, window.size)))
+        add(DetailValue(R.string.q_last_checked, relative(now, last.time)))
+        add(DetailValue(R.string.status_since, series?.takeIf { it.url==service.url }?.let { relative(now, it.changedAt) } ?: dash))
         add(DetailValue(R.string.q_route,with(last.route) {
             stringResource(R.string.q_desc,stringResource(if(vpn) R.string.q_via_vpn else R.string.q_direct),
                 stringResource(when(network) {
@@ -67,7 +56,7 @@ internal fun ServiceDiagnostics(
                 }))
         }))
         add(DetailValue(R.string.q_ip,last.ip ?: dash))
-        add(DetailValue(R.string.http_code,last.httpCode?.toString() ?: dash))
+        add(DetailValue(R.string.http_code,last.httpCode?.toString() ?: dash, (last.httpCode ?: 0) >= 500))
         val days = last.certificateExpires?.let { Math.floorDiv(it-now,86_400_000L) }
         if (days!=null) add(DetailValue(R.string.q_cert,stringResource(R.string.q_days,days),days<14))
     })

@@ -12,6 +12,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.kyamoun.escale.AppServices
 import com.kyamoun.escale.domain.Config
+import com.kyamoun.escale.domain.StatusRules
+import com.kyamoun.escale.domain.needsConfirmation
+import com.kyamoun.escale.domain.probeStatus
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -59,11 +62,23 @@ internal fun dashboardRefresh(services: AppServices, config: Config, visible: Bo
                     refreshHealth()
                     refreshProbes()
                     if (home) {
-                        launch { while (true) { delay(30_000); refreshHealth() } }
-                        launch { while (true) { delay(60_000); refreshProbes() } }
+                        launch { while (true) { delay(StatusRules.RECHECK_MS); refreshHealth(); refreshProbes() } }
+                        // One failure is checked again soon, so a down mark is confirmed rather than a single blip.
+                        launch {
+                            services.probes.history.map { history ->
+                                val setup = services.configStore.config.value.setups.find { it.id == setupId }
+                                val now = System.currentTimeMillis()
+                                setup?.services.orEmpty().filter { service ->
+                                    val samples = history[setupId]?.get(service.id)?.takeIf { it.url == service.url }?.samples.orEmpty()
+                                    service.url.isNotBlank() && needsConfirmation(probeStatus(samples, setup!!.connectionQuality, now, service.probeEnabled))
+                                }.map { it.id }.toSet()
+                            }.distinctUntilChanged().collectLatest { ids ->
+                                if (ids.isNotEmpty()) { delay(StatusRules.CONFIRM_MS); refreshProbes(ids) }
+                            }
+                        }
                     }
                     launch { services.vpnMonitor.state.map { it.vpnActive }.distinctUntilChanged().drop(1).collectLatest {
-                        delay(5_000)
+                        delay(StatusRules.SETTLE_MS)
                         refreshHealth()
                         refreshProbes()
                     } }

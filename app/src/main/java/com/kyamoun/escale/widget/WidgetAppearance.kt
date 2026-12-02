@@ -22,26 +22,19 @@ internal class WidgetAppearance(val theme: Theme) {
     val onAccent = Color.parseColor(if (Contrast.ratio(colors.onAccent, colors.accent) >= 4.5) colors.onAccent
         else listOf("#FFFFFF", "#000000").maxBy { Contrast.ratio(it, colors.accent) })
 
-    fun quality(level: QualityLevel) = Color.parseColor(when (level) {
-        QualityLevel.VeryGood -> colors.qualityVeryGood
-        QualityLevel.Good -> colors.qualityGood
-        QualityLevel.Average -> colors.qualityAverage
-        QualityLevel.Bad -> colors.qualityBad
-        QualityLevel.VeryBad -> colors.qualityVeryBad
-        QualityLevel.Unreachable -> colors.unreachable
-        QualityLevel.Unknown -> colors.statusUnknown
-    })
+    fun status(status: ServiceStatus) = Color.parseColor(colors.statusHex(status))
 
     fun background(views: RemoteViews, color: Int = surface) = views.tint(android.R.id.background, color)
 
-    /** A dot for a measured level, a cross for unreachable and a ring for unknown, so the mark never depends on color alone. */
-    fun mark(views: RemoteViews, id: Int, level: QualityLevel) {
-        views.setImageViewResource(id, when (level) {
-            QualityLevel.Unreachable -> R.drawable.widget_cross
-            QualityLevel.Unknown -> R.drawable.widget_ring
-            else -> R.drawable.widget_dot
+    /** The same shapes as in the app: dot, half dot, cross and ring, so a mark never depends on color alone. */
+    fun mark(views: RemoteViews, id: Int, status: ServiceStatus) {
+        views.setImageViewResource(id, when (status) {
+            ServiceStatus.Up -> R.drawable.widget_dot
+            ServiceStatus.Slow -> R.drawable.widget_half
+            ServiceStatus.Down -> R.drawable.widget_cross
+            ServiceStatus.Unknown, ServiceStatus.NeedsVpn -> R.drawable.widget_ring
         })
-        views.tint(id, quality(level))
+        views.tint(id, status(status))
     }
 }
 
@@ -60,17 +53,15 @@ internal fun RemoteViews.label(id: Int, value: CharSequence, color: Int) {
     setTextViewText(id, value)
 }
 
-internal fun Context.describeReading(reading: WidgetReading?) =
-    getString(reading?.let { widgetQualityName(it.level) } ?: R.string.widget_unmonitored)
+internal fun Context.describeReading(reading: StatusReading?) =
+    getString(reading?.let { widgetStatusName(it.status) } ?: R.string.widget_unmonitored)
 
-internal fun widgetQualityName(level: QualityLevel) = when (level) {
-    QualityLevel.VeryGood -> R.string.q_very_good
-    QualityLevel.Good -> R.string.q_good
-    QualityLevel.Average -> R.string.q_average
-    QualityLevel.Bad -> R.string.q_bad
-    QualityLevel.VeryBad -> R.string.q_very_bad
-    QualityLevel.Unreachable -> R.string.q_unreachable
-    QualityLevel.Unknown -> R.string.unknown
+internal fun widgetStatusName(status: ServiceStatus) = when (status) {
+    ServiceStatus.Up -> R.string.status_up
+    ServiceStatus.Slow -> R.string.status_slow
+    ServiceStatus.Down -> R.string.status_down
+    ServiceStatus.Unknown -> R.string.status_unknown
+    ServiceStatus.NeedsVpn -> R.string.status_needs_vpn
 }
 
 internal suspend fun widgetServiceIcon(app: AppServices, service: Service, look: WidgetAppearance, hidden: Boolean): Bitmap? {

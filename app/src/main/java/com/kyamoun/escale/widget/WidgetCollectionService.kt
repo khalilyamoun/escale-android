@@ -58,8 +58,9 @@ private class ServiceRows(private val context: Context, private val id: Int, pri
     }
 }
 
-internal fun readingFor(app: AppServices, setup: Setup, service: Service, checks: Map<String, HealthResult>): WidgetReading? {
+internal fun readingFor(app: AppServices, setup: Setup, service: Service, checks: Map<String, HealthResult>): StatusReading? {
     val series = app.probes.history.value[setup.id]?.get(service.id)?.takeIf { it.url == service.url &&
         it.configuredPin == service.probeCertificate }
-    return widgetReading(service, setup.connectionQuality, series?.samples.orEmpty(), checks[service.checkId])
+    return serviceStatus(service, setup, series?.samples.orEmpty(), checks[service.checkId],
+        app.vpnMonitor.state.value.vpnActive, System.currentTimeMillis())
 }

@@ -16,9 +16,10 @@ object BannerSelector {
     fun select(input: BannerInput): Banner {
         if (!input.networkAvailable) return Banner.Offline
         val failing = input.checks.count { it.up == false }
-        if (input.vpnRequired && !input.vpnOn && input.suggestVpn &&
-            (failing > 0 || input.serviceOpenFailed)
-        ) return Banner.TurnOnVpn
+        if (input.vpnRequired && !input.vpnOn) {
+            // With the VPN off, a failing check most likely needs it. Never call that a service outage.
+            return if (input.suggestVpn && (failing > 0 || input.serviceOpenFailed)) Banner.TurnOnVpn else Banner.None
+        }
         if (input.vpnOn && input.checks.isNotEmpty() && failing == input.checks.size) return Banner.VpnUnresponsive
         if (failing > 0) return Banner.ServicesDown
         return Banner.None

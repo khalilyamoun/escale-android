@@ -50,7 +50,7 @@ internal fun ThemeColorEditor(theme: Theme, onChange: (ThemeColorRole, String) -
         colors = fieldColors())
     val swatches = remember(role, selected) {
         val base = BuiltInThemes.byId.getValue("graphite").colors
-        val related = if (role in ThemeColorRole.VeryGood..ThemeColorRole.VeryBad) {
+        val related = if (role in ThemeColorRole.Up..ThemeColorRole.Unknown) {
             listOf(base.qualityVeryGood, base.qualityGood, base.qualityAverage, base.qualityBad, base.qualityVeryBad, base.unreachable)
         } else listOf(base.text, base.accent, base.background)
         (BuiltInThemes.all.map { role.read(it.colors) } + related + selected).distinctBy { it.uppercase(Locale.ROOT) }
@@ -87,12 +87,9 @@ private val ThemeColorRole.label: Int get() = when (this) {
     ThemeColorRole.Muted -> R.string.theme_muted
     ThemeColorRole.Accent -> R.string.theme_accent
     ThemeColorRole.OnAccent -> R.string.theme_on_accent
-    ThemeColorRole.VeryGood -> R.string.theme_quality_very_good
-    ThemeColorRole.Good -> R.string.theme_quality_good
-    ThemeColorRole.Average -> R.string.theme_quality_average
-    ThemeColorRole.Bad -> R.string.theme_quality_bad
-    ThemeColorRole.VeryBad -> R.string.theme_quality_very_bad
-    ThemeColorRole.Unreachable -> R.string.theme_unreachable
+    ThemeColorRole.Up -> R.string.theme_status_up
+    ThemeColorRole.Slow -> R.string.theme_status_slow
+    ThemeColorRole.Down -> R.string.theme_status_down
     ThemeColorRole.Unknown -> R.string.theme_status_unknown
     ThemeColorRole.Warning -> R.string.theme_warning
 }

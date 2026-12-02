@@ -102,12 +102,18 @@ enum class ThemeColorRole(val read: (ThemeColors) -> String, val set: (ThemeColo
     Muted(ThemeColors::textMuted, { c, v -> c.copy(textMuted = v) }),
     Accent(ThemeColors::accent, { c, v -> c.copy(accent = v) }),
     OnAccent(ThemeColors::onAccent, { c, v -> c.copy(onAccent = v) }),
-    VeryGood(ThemeColors::qualityVeryGood, { c, v -> c.copy(qualityVeryGood = v) }),
-    Good(ThemeColors::qualityGood, { c, v -> c.copy(qualityGood = v) }),
-    Average(ThemeColors::qualityAverage, { c, v -> c.copy(qualityAverage = v) }),
-    Bad(ThemeColors::qualityBad, { c, v -> c.copy(qualityBad = v) }),
-    VeryBad(ThemeColors::qualityVeryBad, { c, v -> c.copy(qualityVeryBad = v) }),
-    Unreachable(ThemeColors::unreachable, { c, v -> c.copy(unreachable = v) }),
+    // Status marks read these four. The other quality fields stay in saved themes but nothing draws them.
+    Up(ThemeColors::qualityVeryGood, { c, v -> c.copy(qualityVeryGood = v) }),
+    Slow(ThemeColors::qualityBad, { c, v -> c.copy(qualityBad = v) }),
+    Down(ThemeColors::unreachable, { c, v -> c.copy(unreachable = v) }),
     Unknown(ThemeColors::statusUnknown, { c, v -> c.copy(statusUnknown = v) }),
     Warning(ThemeColors::warning, { c, v -> c.copy(warning = v) }),
+}
+
+/** Status marks use four of the theme's quality colors: the scale's best for Up, its orange for Slow. */
+fun ThemeColors.statusHex(status: ServiceStatus): String = when (status) {
+    ServiceStatus.Up -> qualityVeryGood
+    ServiceStatus.Slow -> qualityBad
+    ServiceStatus.Down -> unreachable
+    ServiceStatus.Unknown, ServiceStatus.NeedsVpn -> statusUnknown
 }

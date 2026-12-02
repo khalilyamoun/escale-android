@@ -1,5 +1,7 @@
 package com.kyamoun.escale.ui
 
+import com.kyamoun.escale.ui.quality.LocalStatusClock
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -191,8 +193,10 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
     }
     val banner = BannerSelector.select(BannerInput(network.hasNetwork,network.internetValidated,
         config.vpn.required && config.vpn.provider != VpnProviderId.None,selectedVpn,
-        config.automation.suggestVpn,config.checks.map { check -> results[check.id] ?:
-            HealthResult(check.id,null,null,0,0) },openFailed))
+        config.automation.suggestVpn,config.checks.map { check ->
+            // A result older than the stale limit no longer says anything about now.
+            results[check.id]?.takeIf { LocalStatusClock.current.now - it.checkedAt <= StatusRules.STALE_MS } ?:
+                HealthResult(check.id,null,null,0,0) },openFailed))
     Scaffold(modifier=Modifier.onPreviewKeyEvent { event ->
         if(screen!=Screen.Home || !event.isCtrlPressed || search || menuService!=null || deleting!=null || moving!=null)
             return@onPreviewKeyEvent false
@@ -286,7 +290,7 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
                             selectedVpn,refreshing,vpnActions.busy,editOrder,banner,::refresh,vpnActions.toggle,vpnActions.timer,
                             { screen = Screen.Health },{ openService(it) },{ menuService = it.id },{ editOrder = it },
                             lanRevision,onMoveMenu={ moving=it.id },onUndo=::undoMove,
-                            qualityIndicator={ QualityIndicator(it,config.connectionQuality,probes[it.id],results[it.checkId]) },
+                            qualityIndicator={ QualityIndicator(it,config.activeSetup,probes[it.id],results[it.checkId]) },
                             suggestions=row,
                             highlightId = shareDestination?.takeIf { !it.open && it.setupId == setupId }?.serviceId,
                             onHighlightShown = { shareDestination?.let(onShareArrived) })
@@ -314,7 +318,7 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
                                     .onFailure { report(it.message ?: resources.getString(R.string.save_failed)) }
                             }
                         },original?.let { item -> { deleting = item.id } }, onCancel = goBack) }
-                    Screen.Health -> HealthScreen(config.checks,results,config.services.firstOrNull { it.url.isNotBlank() }?.url,
+                    Screen.Health -> HealthScreen(config.activeSetup,config.checks,results,config.services.firstOrNull { it.url.isNotBlank() }?.url,
                         refreshing,::refresh,::saveCheck,::deleteCheck) { id,index ->
                             services.scope.launch { services.configStore.reorderActive(setupId) { current ->
                                 current.editSetup { it.copy(checks=moveItem(it.checks,id,index,HealthCheck::id)) }
@@ -380,6 +384,11 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
     if (addingSetup) AddSetupDialog(services, config, onDismiss = { addingSetup = false })
     if (search && screen==Screen.Home) ServiceSearch(services,config,{ search=false; openService(it) },
         { search=false; menuService=it.id },{ search=false })
+    // Opening a service's details checks it now when its last result is older than half a minute.
+    LaunchedEffect(menuService) {
+        val id = menuService ?: return@LaunchedEffect
+        if (System.currentTimeMillis() - (probes[id]?.samples?.lastOrNull()?.time ?: 0L) > 30_000) monitor.probe(id)
+    }
     config.services.find { it.id==menuService }?.let { service ->
         val key = usageKey(ItemKind.Service,service.id)
         ServiceDetails(services,config,service,probes[service.id],results[service.checkId],selectedVpn,

@@ -17,11 +17,12 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 
 @Serializable data class ProbeSeries(
-    val url: String, val samples: List<Probe>, val changedAt: Long, val level: QualityLevel? = null,
+    val url: String, val samples: List<Probe>, val changedAt: Long, val status: ServiceStatus? = null,
     val configuredPin: ProbeCertificate? = null,
 )
 
-class ProbeHistory(private val context: Context, private val configStore: ConfigStore, private val stateStore: StateStore) {
+class ProbeHistory(private val context: Context, private val configStore: ConfigStore, private val stateStore: StateStore,
+                   private val vpnActive: () -> Boolean) {
     private val series = MapSerializer(String.serializer(), ProbeSeries.serializer())
     private val legacy = HistoryFile(File(context.noBackupFilesDir, "probes.json"), series)
     private val disk = HistoryFile(File(context.noBackupFilesDir, "setup-probes.json"), MapSerializer(String.serializer(), series))
@@ -67,7 +68,9 @@ class ProbeHistory(private val context: Context, private val configStore: Config
         val setup = target() ?: return@withContext
         loadCached()
         val initial = samples.value[setupId].orEmpty()
-        val entries = setup.services.filter { it.probeEnabled && it.url.isNotBlank() && (ids == null || it.id in ids) }
+        // A service that needs the VPN is not probed while it is off. Its mark says so instead of failing.
+        val entries = setup.services.filter { it.probeEnabled && it.url.isNotBlank() && (ids == null || it.id in ids) &&
+            !setup.waitsForVpn(it, vpnActive()) }
         val debugEvents = if (BuildConfig.DEBUG) ArrayDeque<AutomationEvent>() else null
         try {
             coroutineScope {
@@ -91,10 +94,10 @@ class ProbeHistory(private val context: Context, private val configStore: Config
                                 }) return@publish
                             val old = samples.value[setupId]?.get(service.id)?.takeIf { it.url == service.url && it.configuredPin == service.probeCertificate }
                             val updated = (old?.samples.orEmpty() + probe).takeLast(50)
-                            val level = qualitySummary(updated,latest.connectionQuality).level
-                            val previous = old?.level ?: old?.let { qualitySummary(it.samples,latest.connectionQuality).level }
-                            val changed = if (old != null && previous == level) old.changedAt else probe.time
-                            val entry = ProbeSeries(service.url,updated,changed,level,service.probeCertificate)
+                            val status = probeStatus(updated, latest.connectionQuality, probe.time).status
+                            val previous = old?.status ?: old?.let { probeStatus(it.samples, latest.connectionQuality, probe.time).status }
+                            val changed = if (old != null && previous == status) old.changedAt else probe.time
+                            val entry = ProbeSeries(service.url,updated,changed,status,service.probeCertificate)
                             samples.value += setupId to (samples.value[setupId].orEmpty() + (service.id to entry))
                             if (debugEvents != null && probe.error != null) {
                                 if (debugEvents.size == 50) debugEvents.removeFirst()

@@ -7,7 +7,7 @@ import android.graphics.Color
 import android.view.View
 import android.widget.RemoteViews
 import com.kyamoun.escale.R
-import com.kyamoun.escale.domain.QualityLevel
+import com.kyamoun.escale.domain.ServiceStatus
 import com.kyamoun.escale.domain.WidgetVpnPhase
 
 // What each widget shows, apart from how the app works it out. The faces carry finished strings,
@@ -35,10 +35,10 @@ internal enum class PillTone { Accent, Tonal, Disabled }
 internal data class PillFace(val label: String, val description: String, val tone: PillTone, val click: PendingIntent?)
 
 internal data class ServiceFace(val name: String, val setupName: String, val icon: Bitmap?, val framed: Boolean,
-                                val initial: String, val hidden: Boolean, val level: QualityLevel, val description: String)
+                                val initial: String, val hidden: Boolean, val status: ServiceStatus, val description: String)
 
-internal data class StatusFace(val title: String, val hero: String, val heroLabel: String, val worst: String,
-                               val worstLevel: QualityLevel, val checks: String?, val checksLevel: QualityLevel,
+internal data class StatusFace(val title: String, val hero: String, val heroLabel: String, val problem: String,
+                               val problemStatus: ServiceStatus, val checks: String?, val checksStatus: ServiceStatus,
                                val checked: String, val description: String)
 
 internal data class TimersFace(val title: String, val state: PillFace, val schedule: String, val deadlines: String,
@@ -107,7 +107,7 @@ private fun RemoteViews.serviceIcon(context: Context, look: WidgetAppearance, fa
     setViewPadding(R.id.widget_icon, inset, inset, inset, inset)
     label(R.id.widget_initial, if (monogram) face.initial else "", look.text)
     tint(R.id.widget_badge, look.surface)
-    look.mark(this, R.id.widget_quality, face.level)
+    look.mark(this, R.id.widget_quality, face.status)
 }
 
 internal fun servicesViews(context: Context, look: WidgetAppearance, title: String, vpn: PillFace): RemoteViews =
@@ -126,10 +126,10 @@ internal fun statusViews(context: Context, look: WidgetAppearance, face: StatusF
         label(R.id.widget_hero, face.hero, look.text)
         label(R.id.widget_hero_label, face.heroLabel, look.muted)
         setViewVisibility(R.id.widget_details, if (fit == WidgetFit.Tall) View.VISIBLE else View.GONE)
-        look.mark(this, R.id.widget_quality, face.worstLevel)
-        label(R.id.widget_worst, face.worst, look.text)
+        look.mark(this, R.id.widget_quality, face.problemStatus)
+        label(R.id.widget_worst, face.problem, look.text)
         setViewVisibility(R.id.widget_checks_row, if (face.checks == null) View.GONE else View.VISIBLE)
-        look.mark(this, R.id.widget_checks_mark, face.checksLevel)
+        look.mark(this, R.id.widget_checks_mark, face.checksStatus)
         label(R.id.widget_checks, face.checks.orEmpty(), look.text)
         label(R.id.widget_checked, face.checked, look.muted)
         tint(R.id.widget_refresh, look.muted)

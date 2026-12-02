@@ -3,30 +3,24 @@ package com.kyamoun.escale.domain
 import java.time.Instant
 import java.time.ZoneId
 
-internal data class WidgetReading(val level: QualityLevel, val checkedAt: Long?)
+internal data class WidgetReading(val name: String, val status: ServiceStatus, val checkedAt: Long?)
 
-internal fun widgetReading(service: Service, settings: QualitySettings, samples: List<Probe>, linked: HealthResult?): WidgetReading? =
-    when (service.qualitySource) {
-        QualitySource.ServiceProbe -> if (service.probeEnabled && settings.enabled)
-            WidgetReading(qualitySummary(samples, settings).level, samples.lastOrNull()?.time) else null
-        QualitySource.LinkedCheck -> WidgetReading(when (linked?.up) {
-            true -> QualityLevel.Good
-            false -> QualityLevel.Unreachable
-            null -> QualityLevel.Unknown
-        }, linked?.checkedAt?.takeIf { it > 0 })
-        null -> null
-    }
+/** What the Status widget summarizes. Services waiting for the VPN are counted apart: they were not checked. */
+internal data class WidgetStatus(
+    val answering: Int, val checked: Int, val pending: Int, val offVpn: Int,
+    val down: List<String>, val slow: List<String>,
+    val checksUp: Int, val checksDown: Int, val checksTotal: Int, val checkedAt: Long?,
+)
 
-internal data class WidgetStatus(val reachable: Int, val monitored: Int, val awaiting: Int, val worst: QualityLevel,
-                                val checksUp: Int, val checksTotal: Int, val checkedAt: Long?)
-
-internal fun widgetStatus(readings: List<WidgetReading>, checks: List<HealthResult?>): WidgetStatus {
-    val measured = readings.filter { it.level != QualityLevel.Unknown }
-    return WidgetStatus(measured.count { it.level != QualityLevel.Unreachable }, readings.size,
-        readings.size - measured.size, measured.maxOfOrNull { it.level } ?: QualityLevel.Unknown,
-        checks.count { it?.up == true }, checks.size, listOfNotNull(
-            readings.mapNotNull { it.checkedAt }.maxOrNull(), checks.mapNotNull { it?.checkedAt?.takeIf { at -> at > 0 } }.maxOrNull()
-        ).maxOrNull())
+internal fun widgetStatus(readings: List<WidgetReading>, checks: List<StatusReading>): WidgetStatus {
+    fun named(status: ServiceStatus) = readings.filter { it.status == status }.map { it.name }
+    val down = named(ServiceStatus.Down)
+    val slow = named(ServiceStatus.Slow)
+    val up = readings.count { it.status == ServiceStatus.Up }
+    return WidgetStatus(up + slow.size, up + slow.size + down.size, readings.count { it.status == ServiceStatus.Unknown },
+        readings.count { it.status == ServiceStatus.NeedsVpn }, down, slow,
+        checks.count { it.status == ServiceStatus.Up }, checks.count { it.status == ServiceStatus.Down }, checks.size,
+        (readings.mapNotNull { it.checkedAt } + checks.mapNotNull { it.checkedAt }).maxOrNull())
 }
 
 internal fun nextWidgetSchedule(setup: Setup, now: Instant, zone: ZoneId): ScheduleEvent? {

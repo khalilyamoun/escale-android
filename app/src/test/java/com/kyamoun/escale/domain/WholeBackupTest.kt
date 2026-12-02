@@ -56,7 +56,7 @@ class WholeBackupTest {
                 IdleOff(true,43,countDeviceTraffic=true),false,afterLeave=LeaveOff(300),askBeforeTurningOff=true),
             dockOrder=listOf("Service:s","App:${pin.id}"),
             blockedServices=setOf("s"),
-            connectionQuality=QualitySettings(false,100,200,350,900,2,11,25,45),
+            connectionQuality=QualitySettings(false,900),
         )
     }
 

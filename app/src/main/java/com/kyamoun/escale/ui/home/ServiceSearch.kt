@@ -79,7 +79,7 @@ internal fun ServiceSearch(services: AppServices, config: Config, onOpen: (Servi
                                     if (unavailable == null) EndpointText(item.url.ifBlank { item.appPackage.orEmpty() })
                                     else Text(unavailable, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                QualityIndicator(item, config.connectionQuality, probes[item.id], checks[item.checkId])
+                                QualityIndicator(item, config.activeSetup, probes[item.id], checks[item.checkId])
                             }
                             IconButton(onClick={ onDetails(item) }) { LineIcon(LineGlyph.Info,description=stringResource(R.string.service_details)) }
                         }

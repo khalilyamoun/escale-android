@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="status_up">Up</string>
+    <string name="status_slow">Slow</string>
+    <string name="status_down">Down</string>
+    <string name="status_unknown">Unknown</string>
+    <string name="status_needs_vpn">Needs the VPN</string>
+    <string name="status_answering">Answers in %1$d ms</string>
+    <string name="status_check_up">Health check passes</string>
+    <string name="status_check_down">Health check fails</string>
+    <string name="status_slow_replies">Replies take %1$s</string>
+    <string name="status_unstable">%1$d of the last %2$d checks failed</string>
+    <string name="status_no_reply">No reply · %1$s</string>
+    <string name="status_server_error">Server error · HTTP %1$d</string>
+    <string name="status_waiting">Not checked yet</string>
+    <string name="status_confirming">Checking again after a failure</string>
+    <string name="status_stale">Last checked %1$s</string>
+    <string name="status_checks_off">Checks are off</string>
+    <string name="status_vpn_off">Checked once the VPN is on</string>
+    <string name="status_answered_label">Answered</string>
+    <string name="status_answered_value">%1$d of %2$d</string>
+    <string name="status_since">Status since</string>
+    <string name="status_slow_limit">Slow above (ms)</string>
+    <string name="help_status_slow">Median reply time over the last ten checks on this connection.</string>
+    <string name="status_slow_invalid">Use %1$d to %2$d ms.</string>
+    <string name="status_meanings">What the marks mean</string>
+    <string name="status_up_meaning">Answers on this connection.</string>
+    <string name="status_slow_meaning">Answers, but above the slow limit or with two or more recent failures.</string>
+    <string name="status_down_meaning">Failed twice in a row, or answered with a server error (HTTP 5xx).</string>
+    <string name="status_unknown_meaning">Not checked yet, checking again after one failure, or last checked over 30 minutes ago.</string>
+    <string name="status_needs_vpn_meaning">Needs the VPN, which is off. Not checked until it is on.</string>
+    <string name="status_all_up">All services answer</string>
+    <string name="status_waiting_all">Waiting for checks</string>
+    <string name="status_list">%1$s: %2$s</string>
+    <string name="status_count">%1$d services</string>
+    <string name="status_widget_needs_vpn">Turn the VPN on to check</string>
+</resources>

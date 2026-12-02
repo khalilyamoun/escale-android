@@ -1,5 +1,7 @@
 package com.kyamoun.escale
 
+import com.kyamoun.escale.ui.quality.StatusClockProvider
+
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -191,27 +193,29 @@ open class MainActivity : FragmentActivity() {
                                     runtime.setupComplete && fragmentsResumed && interactive)
                                 val widgetDestination = widgetService?.let { ShareDestination(it.setupId, it.serviceId, open = true) }
                                 key(config.activeSetupId) {
-                                    EscaleRoot(
-                                        services = ready, config = config, setupStep = setupStep, onSetupStep = { setupStep = it },
-                                        shareDestination = widgetDestination ?: capture.destination, onShareArrived = { at ->
-                                            if (widgetService != null && at == widgetDestination && widgetLaunches.pending?.service == widgetService)
-                                                widgetLaunches.consumed(widgetLaunches.pending)
-                                            else capture.arrived(at)
-                                        },
-                                        initialVpnScreen = openAutomation,
-                                        deviceSecure = deviceSecure, launcherMode = homeHost,
-                                        onOpenDrawer = ::openDrawer,
-                                        drawerDraft = drawerDraft, onDrawerDraftConsumed = { drawerDraft = null },
-                                        requestAuthentication = { action -> authenticator.authenticate(LockSession.Purpose.Restore, action) },
-                                        onLockChange = { enabled ->
-                                            if (enabled) authenticator.authenticate(LockSession.Purpose.Enable) else setLockEnabled(false)
-                                        },
-                                        onAutomationConsumed = {
-                                            openAutomation = false
-                                            intent.removeExtra("open_automation")
-                                            if (intent.action == QS_PREFERENCES) intent.action = Intent.ACTION_MAIN
-                                        },
-                                    )
+                                    StatusClockProvider(ready) {
+                                        EscaleRoot(
+                                            services = ready, config = config, setupStep = setupStep, onSetupStep = { setupStep = it },
+                                            shareDestination = widgetDestination ?: capture.destination, onShareArrived = { at ->
+                                                if (widgetService != null && at == widgetDestination && widgetLaunches.pending?.service == widgetService)
+                                                    widgetLaunches.consumed(widgetLaunches.pending)
+                                                else capture.arrived(at)
+                                            },
+                                            initialVpnScreen = openAutomation,
+                                            deviceSecure = deviceSecure, launcherMode = homeHost,
+                                            onOpenDrawer = ::openDrawer,
+                                            drawerDraft = drawerDraft, onDrawerDraftConsumed = { drawerDraft = null },
+                                            requestAuthentication = { action -> authenticator.authenticate(LockSession.Purpose.Restore, action) },
+                                            onLockChange = { enabled ->
+                                                if (enabled) authenticator.authenticate(LockSession.Purpose.Enable) else setLockEnabled(false)
+                                            },
+                                            onAutomationConsumed = {
+                                                openAutomation = false
+                                                intent.removeExtra("open_automation")
+                                                if (intent.action == QS_PREFERENCES) intent.action = Intent.ACTION_MAIN
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -16,13 +16,10 @@
     <string name="theme_muted">Muted text</string>
     <string name="theme_accent">Accent</string>
     <string name="theme_on_accent">Text on accent</string>
-    <string name="theme_quality_very_good">Very good</string>
-    <string name="theme_quality_good">Good</string>
-    <string name="theme_quality_average">Average</string>
-    <string name="theme_quality_bad">Bad</string>
-    <string name="theme_quality_very_bad">Very bad</string>
-    <string name="theme_unreachable">Unreachable</string>
-    <string name="theme_status_unknown">Unknown status</string>
+    <string name="theme_status_up">Status: up</string>
+    <string name="theme_status_slow">Status: slow</string>
+    <string name="theme_status_down">Status: down</string>
+    <string name="theme_status_unknown">Status: unknown</string>
     <string name="theme_warning">Warning</string>
     <string name="theme_hex">Hex color</string>
     <string name="theme_hex_invalid">Enter six hex digits</string>

@@ -24,7 +24,6 @@
     <string name="delete">Delete</string>
     <string name="delete_service">Delete %1$s?</string>
     <string name="done">Done</string>
-    <string name="down">Down</string>
     <string name="edit">Edit</string>
     <string name="edit_service">Edit service</string>
     <string name="event_action">%1$s · %2$s</string>
@@ -108,8 +107,6 @@
     <string name="tunnel_name">Tunnel name</string>
     <string name="two_hours">2 hours</string>
     <string name="ungrouped">Ungrouped</string>
-    <string name="unknown">Unknown</string>
-    <string name="up">Up</string>
     <string name="url">URL</string>
     <string name="version">Version %1$s</string>
     <string name="vpn_action_complete">VPN state confirmed</string>

@@ -1,0 +1,1 @@
+Simpler service status: Up, Slow, Down or Unknown, with one slow limit instead of eight. A server error counts as down, one failure is checked again before a service is called down, and results older than 30 minutes show as unknown. Services that need the VPN show Needs the VPN while it is off instead of a red cross. The Status widget names the services that are down or slow.

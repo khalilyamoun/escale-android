@@ -98,7 +98,7 @@ internal fun HomePreview(services: AppServices, theme: Theme, realServices: List
                         val latency = when (service.id) { "photos" -> 75L; "files" -> 210L; else -> 440L }
                         ProbeSeries(service.url,listOf(Probe(0,LinkRoute(false,LinkNetwork.Wifi),latency,200)),0)
                     }
-                    QualityIndicator(service,config.connectionQuality,series,checks[service.checkId])
+                    QualityIndicator(service,config.activeSetup,series,checks[service.checkId])
                 }
                 if (theme.layout == Layout.Grid) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {

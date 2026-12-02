@@ -17,9 +17,9 @@ class BannerSelectorTest {
         assertEquals(Banner.None, BannerSelector.select(input(null).copy(suggestVpn = false)))
     }
 
-    @Test fun turningOffSuggestionsKeepsFailedChecksVisible() {
+    @Test fun aFailingCheckWithTheVpnOffIsNeverCalledAnOutage() {
         assertEquals(Banner.TurnOnVpn, BannerSelector.select(input(false)))
-        assertEquals(Banner.ServicesDown, BannerSelector.select(input(false).copy(suggestVpn = false)))
+        assertEquals(Banner.None, BannerSelector.select(input(false).copy(suggestVpn = false)))
     }
 
     @Test fun failedServiceOpenRespectsSuggestionsEvenWithAnUnrelatedPassingCheck() {

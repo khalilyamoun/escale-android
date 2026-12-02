@@ -91,7 +91,7 @@ internal suspend fun serviceFace(app: AppServices, setup: Setup, service: Servic
         if (it.isEmpty()) "" else it.substring(0, it.offsetByCodePoints(0, 1)).uppercase(Locale.ROOT)
     }
     return ServiceFace(name, setup.name, widgetServiceIcon(app, service, look, hidden), framed = service.kind != ServiceKind.App,
-        initial = initial, hidden = hidden, level = reading?.level ?: QualityLevel.Unknown,
+        initial = initial, hidden = hidden, status = reading?.status ?: ServiceStatus.Unknown,
         description = context.getString(R.string.q_desc, name, context.describeReading(reading)))
 }
 

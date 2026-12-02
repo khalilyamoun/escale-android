@@ -1,23 +1,9 @@
 <resources>
     <string name="q_service_probe">Service probe</string>
     <string name="q_title">Connection quality</string>
-    <string name="q_measure">Probe service URLs</string>
-    <string name="q_limit_ms">Median below (ms)</string>
-    <string name="q_limit_loss">Max loss (%)</string>
-    <string name="q_invalid">Latency limits must increase from 1 to 60,000 ms. Loss limits must stay the same or increase from 0 to 100%.</string>
-    <string name="q_very_good">Very good</string>
-    <string name="q_good">Good</string>
-    <string name="q_average">Average</string>
-    <string name="q_bad">Bad</string>
-    <string name="q_very_bad">Very bad</string>
-    <string name="q_unreachable">Not reachable</string>
+    <string name="q_measure">Check services</string>
     <string name="q_desc">%1$s, %2$s</string>
-    <string name="q_desc_ms">%1$s, %2$s, %3$d ms</string>
     <string name="q_no_value">—</string>
-    <string name="q_disabled">Probes disabled</string>
-    <string name="q_waiting">Awaiting first probe</string>
-    <string name="q_reachable_http">Reachable · HTTP %1$d</string>
-    <string name="q_failed">Unreachable · %1$s</string>
     <string name="q_dns">DNS lookup failed</string>
     <string name="q_refused">connection refused</string>
     <string name="q_tls">TLS handshake failed</string>
@@ -26,10 +12,6 @@
     <string name="q_io">connection failed</string>
     <string name="q_last_ms">Last latency (ms)</string>
     <string name="q_median">Median (ms)</string>
-    <string name="q_p95">95th percentile (ms)</string>
-    <string name="q_jitter">Jitter (ms)</string>
-    <string name="q_success10">Success · last 10</string>
-    <string name="q_success50">Success · last 50</string>
     <string name="q_percent">%1$d%%</string>
     <string name="q_last_checked">Last checked</string>
     <string name="q_last_change">Level changed</string>

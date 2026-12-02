@@ -66,7 +66,7 @@ fun SetupScreen(services: AppServices, config: Config, step: Int, onStep: (Int) 
                     }
                     AppearancePreview(services, config)
                 }
-                3 -> HealthScreen(config.checks,results,config.services.firstOrNull { it.url.isNotBlank() }?.url,refreshing,onRefresh,onSaveCheck,onDeleteCheck,
+                3 -> HealthScreen(config.activeSetup,config.checks,results,config.services.firstOrNull { it.url.isNotBlank() }?.url,refreshing,onRefresh,onSaveCheck,onDeleteCheck,
                     introduction = stringResource(R.string.help_setup_health)) { id, index ->
                     services.scope.launch {
                         services.configStore.reorderActive(setupId) { current -> current.editSetup(setupId) {

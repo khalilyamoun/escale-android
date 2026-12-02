@@ -7,63 +7,108 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.kyamoun.escale.AppServices
 import com.kyamoun.escale.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import com.kyamoun.escale.data.ProbeSeries
 import com.kyamoun.escale.domain.*
 import com.kyamoun.escale.ui.theme.LocalTheme
+import kotlin.math.roundToLong
 
-@Composable internal fun levelName(level: QualityLevel) = stringResource(when(level) {
-    QualityLevel.VeryGood -> R.string.q_very_good; QualityLevel.Good -> R.string.q_good
-    QualityLevel.Average -> R.string.q_average; QualityLevel.Bad -> R.string.q_bad
-    QualityLevel.VeryBad -> R.string.q_very_bad; QualityLevel.Unreachable -> R.string.q_unreachable
-    QualityLevel.Unknown -> R.string.unknown
-})
+/** The VPN state and a clock that ticks, so marks age into unknown without a new probe. */
+data class StatusClock(val vpnActive: Boolean, val now: Long)
+
+val LocalStatusClock = compositionLocalOf { StatusClock(vpnActive = true, now = System.currentTimeMillis()) }
 
 @Composable
-fun QualityIndicator(service: Service, settings: QualitySettings, series: ProbeSeries?, linked: HealthResult? = null) {
-    val source = service.qualitySource ?: return
-    if (source == QualitySource.LinkedCheck) {
-        val (level, label) = when (linked?.up) {
-            true -> QualityLevel.Good to R.string.up
-            false -> QualityLevel.Unreachable to R.string.down
-            null -> QualityLevel.Unknown to R.string.unknown
-        }
-        QualityMark(level, stringResource(R.string.q_desc, service.name, stringResource(label)))
-        return
+fun StatusClockProvider(services: AppServices, content: @Composable () -> Unit) {
+    val network by services.vpnMonitor.state.collectAsStateWithLifecycle()
+    val now by produceState(System.currentTimeMillis()) { while (true) { delay(30_000); value = System.currentTimeMillis() } }
+    CompositionLocalProvider(LocalStatusClock provides StatusClock(network.vpnActive, now), content = content)
+}
+
+@Composable internal fun statusName(status: ServiceStatus) = stringResource(when (status) {
+    ServiceStatus.Up -> R.string.status_up
+    ServiceStatus.Slow -> R.string.status_slow
+    ServiceStatus.Down -> R.string.status_down
+    ServiceStatus.Unknown -> R.string.status_unknown
+    ServiceStatus.NeedsVpn -> R.string.status_needs_vpn
+})
+
+/** One line that says why: the latency, the failure, or why there is no answer to give. */
+@Composable internal fun statusDetail(reading: StatusReading, now: Long): String = when (reading.reason) {
+    StatusReason.Answering -> reading.medianMs?.let { stringResource(R.string.status_answering, it.roundToLong()) }
+        ?: stringResource(R.string.status_check_up)
+    StatusReason.SlowReplies -> stringResource(R.string.status_slow_replies, seconds(reading.medianMs ?: 0.0))
+    StatusReason.Unstable -> stringResource(R.string.status_unstable, reading.window - reading.answered, reading.window)
+    StatusReason.NoReply -> reading.last?.let { stringResource(R.string.status_no_reply, probeErrorText(it.error)) }
+        ?: stringResource(R.string.status_check_down)
+    StatusReason.ServerError -> reading.last?.httpCode?.let { stringResource(R.string.status_server_error, it) }
+        ?: stringResource(R.string.status_check_down)
+    StatusReason.Waiting -> stringResource(R.string.status_waiting)
+    StatusReason.Confirming -> stringResource(R.string.status_confirming)
+    StatusReason.Stale -> reading.checkedAt?.let { stringResource(R.string.status_stale, relative(now, it)) }
+        ?: stringResource(R.string.status_waiting)
+    StatusReason.ChecksOff -> stringResource(R.string.status_checks_off)
+    StatusReason.VpnOff -> stringResource(R.string.status_vpn_off)
+}
+
+private fun seconds(ms: Double) = if (ms < 10_000) "%.1f s".format(ms / 1000) else "${(ms / 1000).roundToLong()} s"
+
+@Composable
+fun rememberServiceStatus(service: Service, setup: Setup, series: ProbeSeries?, linked: HealthResult?): StatusReading? {
+    val clock = LocalStatusClock.current
+    val samples = series?.takeIf { it.url == service.url && it.configuredPin == service.probeCertificate }?.samples.orEmpty()
+    return remember(service, setup.connectionQuality, setup.vpn, samples, linked, clock) {
+        serviceStatus(service, setup, samples, linked, clock.vpnActive, clock.now)
     }
-    val samples = series?.takeIf { it.url == service.url }?.samples.orEmpty()
-    val level = remember(samples, settings, service.probeEnabled) { qualitySummary(samples,settings,service.probeEnabled).level }
-    val ms = samples.lastOrNull()?.latencyMs?.takeIf { settings.enabled && service.probeEnabled }
-    val description = if (ms == null) stringResource(R.string.q_desc,service.name,levelName(level))
-        else stringResource(R.string.q_desc_ms,service.name,levelName(level),ms)
-    QualityMark(level, description)
 }
 
 @Composable
-internal fun QualityMark(level: QualityLevel, description: String? = null) {
+fun QualityIndicator(service: Service, setup: Setup, series: ProbeSeries?, linked: HealthResult? = null) {
+    val reading = rememberServiceStatus(service, setup, series, linked) ?: return
+    StatusMark(reading.status, stringResource(R.string.q_desc, service.name, statusName(reading.status)))
+}
+
+@Composable
+internal fun statusColor(status: ServiceStatus): Color {
     val colors = LocalTheme.current.colors
-    val ink = when(level) {
-        QualityLevel.VeryGood -> colors.qualityVeryGood; QualityLevel.Good -> colors.qualityGood
-        QualityLevel.Average -> colors.qualityAverage; QualityLevel.Bad -> colors.qualityBad
-        QualityLevel.VeryBad -> colors.qualityVeryBad; QualityLevel.Unreachable -> colors.unreachable
-        QualityLevel.Unknown -> colors.statusUnknown
+    return when (status) {
+        ServiceStatus.Up -> colors.qualityVeryGood
+        ServiceStatus.Slow -> colors.qualityBad
+        ServiceStatus.Down -> colors.unreachable
+        ServiceStatus.Unknown, ServiceStatus.NeedsVpn -> colors.statusUnknown
     }
+}
+
+/** Shapes carry the state for color-blind readers: dot, half dot, cross, ring. */
+@Composable
+internal fun StatusMark(status: ServiceStatus, description: String? = null, size: Int = 8) {
+    val ink = statusColor(status)
     val semantics = if (description == null) Modifier else Modifier.semantics { contentDescription = description }
-    Canvas(Modifier.size(8.dp).then(semantics)) {
+    Canvas(Modifier.size(size.dp).then(semantics)) {
         val width = 1.5.dp.toPx()
-        when(level) {
-            QualityLevel.Unreachable -> {
-                val inset = width / 2
-                drawLine(ink, Offset(inset, inset), Offset(size.width - inset, size.height - inset), width)
-                drawLine(ink, Offset(size.width - inset, inset), Offset(inset, size.height - inset), width)
+        val radius = this.size.minDimension / 2 - width / 2
+        when (status) {
+            ServiceStatus.Up -> drawCircle(ink)
+            ServiceStatus.Slow -> {
+                drawCircle(ink, radius, style = Stroke(width))
+                drawArc(ink, 90f, 180f, true, Offset.Zero, Size(this.size.width, this.size.height))
             }
-            QualityLevel.Unknown -> drawCircle(ink,size.minDimension/2-width/2,style = Stroke(width))
-            else -> drawCircle(ink)
+            ServiceStatus.Down -> {
+                val inset = width / 2
+                drawLine(ink, Offset(inset, inset), Offset(this.size.width - inset, this.size.height - inset), width)
+                drawLine(ink, Offset(this.size.width - inset, inset), Offset(inset, this.size.height - inset), width)
+            }
+            ServiceStatus.Unknown, ServiceStatus.NeedsVpn -> drawCircle(ink, radius, style = Stroke(width))
         }
     }
 }
@@ -77,10 +122,11 @@ internal fun QualityMark(level: QualityLevel, description: String? = null) {
         else -> stringResource(R.string.q_days_ago,minutes/1440)
     }
 }
+
 @Composable
 internal fun Sparkline(samples: List<Probe>) {
     val theme = LocalTheme.current
-    val latencies = remember(samples) { samples.mapNotNull { it.latencyMs } }
+    val latencies = remember(samples) { samples.filter { it.answered }.mapNotNull { it.latencyMs } }
     val peak = latencies.maxOrNull()
     val description = if (peak == null) stringResource(R.string.probe_chart_no_responses, samples.size)
         else stringResource(R.string.probe_chart_description, latencies.size, samples.size, peak)
@@ -93,7 +139,7 @@ internal fun Sparkline(samples: List<Probe>) {
         var previous: Offset? = null
         samples.forEachIndexed { i, probe ->
             val x = inset + (size.width - 2 * inset) * i / (samples.size - 1).coerceAtLeast(1)
-            val latency = probe.latencyMs
+            val latency = probe.latencyMs?.takeIf { probe.answered }
             if (latency == null) {
                 drawLine(theme.colors.unreachable, Offset(x, baseline - 4.dp.toPx()), Offset(x, baseline), 2.dp.toPx())
                 previous = null

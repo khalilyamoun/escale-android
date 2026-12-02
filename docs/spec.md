@@ -77,7 +77,7 @@ Setup {
   checks: List<HealthCheck>    // 0..10 per setup
   dockOrder: ordered list of typed app and service IDs
   automation: Automation
-  connectionQuality: QualitySettings { enabled, latency and loss thresholds }
+  connectionQuality: QualitySettings { enabled, slowMs = 1000 }
   blockedServices: Set<service ID>
 }
 VpnConfig { required: Boolean, provider: VpnProviderId, tunnelName: String?,
@@ -224,8 +224,8 @@ States and banner (one at a time, priority order):
 - Some checks failing → "<n> service(s) down" (tap opens Health).
 - All ok → no banner.
 
-The independent service probe supplies the quality dot. For an App with only a linked
-check, its result supplies the indicator. An App with neither has no marker. Linked
+The service's own probe supplies its status mark (see Service status). For an App with only a linked
+check, the check supplies it. An App with neither has no mark. Linked
 checks appear in service details and contribute to the dashboard banner.
 
 ## Service details
@@ -420,14 +420,13 @@ the optional Add a widget row at the end of onboarding support pinning on compat
 | --- | --- | --- |
 | VPN switch | 1 × 1 | Tap to change the bound setup’s VPN. The whole widget fills with the theme accent while the VPN is on. Wider sizes show its setup and provider, or the error hint. |
 | Services | 3 × 3 | Scroll through all services, one group or a selection. The header names the setup and holds a VPN button. |
-| Status | 3 × 2 | Reachable count as the main figure, then worst measured quality, health checks up (only when the setup has checks) and last check time. Short sizes keep the figure and the check time. Tap to refresh this setup, at most once a minute across its Status widgets. |
+| Status | 3 × 2 | Answering count as the main figure (services waiting for the VPN are left out), then which services are down or slow by name, health checks up (only when the setup has checks) and last check time. Short sizes keep the figure and the check time. Tap to refresh this setup, at most once a minute across its Status widgets. |
 | Single service | 1 × 1 | Open one Link or App service. Its icon and quality indicator follow the setup’s service configuration. Wider sizes add the setup name. |
 | VPN timers | 3 × 2 | Next enabled schedule, active timer deadlines in local time, and buttons for 30 minutes, one hour or turning off. Shorter sizes drop the deadlines, then the schedule. |
 
 Widgets use the selected theme’s surface, raised, text, accent and quality colors, the system
-widget corner radius on Android 12 and later, and 48 dp touch targets. Each service’s quality
-is a badge on its icon: a dot for a measured level, a cross for not reachable and a ring for
-unknown, so it never depends on color alone. App icons show as installed. Favicons, monograms and
+widget corner radius on Android 12 and later, and 48 dp touch targets. Each service’s status
+is a badge on its icon with the same dot, half dot, cross and ring as in the app, so it never depends on color alone. App icons show as installed. Favicons, monograms and
 hidden entries sit on a raised tile. A button that cannot act is faded and has no tap action.
 Android 12 and later choose a layout per size from the launcher. Older launchers use the
 reported portrait and landscape sizes. `WidgetFaces.kt` holds the layouts and takes finished
@@ -493,36 +492,50 @@ and moves within and across groups. Groups, pinned items, checks and schedules a
 Drag provides haptic feedback, slot animations and edge scrolling. Menu and TalkBack move actions
 provide precise alternatives. Cross-group moves and group reordering offer Undo. Each slot change updates the layout immediately. The completed drag is saved in a single atomic write.
 
-## Connection quality
+## Service status
 
-From visible, screen-on Home, probe each enabled service with a URL on resume, pull to refresh, VPN change and
-every 60 seconds. Limit concurrency to four and total elapsed time to five seconds per probe. Use HEAD,
-retry unsupported HEAD with a one-byte ranged GET and follow at most three same-origin HTTP redirects.
-A redirect outside the origin counts as an HTTP response from the configured site and ends the probe. Any HTTP
-response, including 401 or 500, demonstrates reachability. Health checks keep their independent HTTP
-acceptance rules. Setup and per-service switches control probing.
+Every status mark (Home, search, suggestions, the service sheet, health checks and widgets) comes from
+one rule set in `domain/ConnectionQuality.kt`.
 
-| Level | Median response time | Loss in the last ten |
+| Status | Mark | Meaning |
 | --- | --- | --- |
-| Very good | <150 ms | 0% |
-| Good | <300 ms | ≤10% |
-| Average | <600 ms | ≤20% |
-| Bad | <1200 ms | **or** ≤40% |
-| Very bad | All remaining reachable cases | |
-| Not reachable | The latest probe failed | |
-| Unknown | Disabled or awaiting a first result | |
+| Up | Dot, best quality color | The latest probe on this connection answered. The median reply is under the slow limit and at most one of the recent probes failed. |
+| Slow | Half dot, orange | It answers, but the median reply is at or above the slow limit (1000 ms by default), or two or more recent probes failed. |
+| Down | Cross, red | Two probes in a row failed on this connection: no reply, a TLS or DNS failure, or an HTTP 5xx from the server or its proxy. |
+| Unknown | Ring, grey | Checks are off, there is no result yet, the first probe failed and is being checked again, or the last result is over 30 minutes old. |
+| Needs the VPN | Ring, grey | The setup uses a VPN, the service needs it, and it is off. The service is not probed until the VPN is on. |
 
-Thresholds are editable. A service displays an 8 dp themed dot, a flat red cross immediately after a failed probe,
-or a hollow ring for unknown. Its details sheet includes HTTP or transport error, latency and loss
-statistics, last level change, last check, a 50-sample sparkline, route, resolved IP, HTTPS certificate
-expiry, and any linked health check. Median, nearest-rank p95 and mean absolute successive latency
-change use successful samples in the last ten. Success rates cover the last ten and fifty attempts.
+"Recent" means the latest ten probes on the same VPN state and network as the latest one, within the last
+30 minutes. Probes from before the VPN turned on, or from another network, never count. Any HTTP
+answer below 500, including 401 or 404, shows the server answered. Health checks keep their own acceptance
+rule and read Up, Down or Unknown. A failing check while the setup's VPN is off reads Needs the VPN. A
+service without a URL takes its linked check's status. An App with neither has no mark.
+
+When probes run, while Home is visible and the screen is on:
+
+- immediately on resume and on pull to refresh;
+- every 60 seconds, for services and health checks alike;
+- 10 seconds after a single failure, to confirm or clear it before calling the service down;
+- 3 seconds after the VPN turns on or off;
+- when a service's sheet opens and its last result is over 30 seconds old, and on Recheck.
+
+Widgets do not probe. They show cached results, age them into Unknown after 30 minutes, and the Status
+widget refreshes on tap. Limit concurrency to four and each probe to five seconds. Use HEAD, retry an
+unsupported HEAD with a one-byte ranged GET, and follow at most three same-origin redirects. A redirect
+outside the origin counts as an answer from the configured site. Setup and per-service switches control probing.
+
+The service sheet shows the status with one line of explanation (reply time, the failure, or why there is
+no status), then the last reply, the median, how many of the recent probes answered, the last check, when the
+status last changed, route, resolved IP, HTTP code, HTTPS certificate expiry and a 50-sample sparkline.
 Store at most fifty measurements per service in private memory and disk history. New and migrated
 services enable probing by default. For a self-signed HTTPS endpoint, the details sheet can show
 the leaf certificate’s SHA-256 fingerprint. Explicit trust binds that exact certificate to the
 service and HTTPS host/port, including a same-origin redirected endpoint. Probes still check hostname and
 validity. TLS policy for browsers, metadata, favicons and health checks stays under platform control.
 Debug builds log probe errors with their origin and omit URL paths, credentials and query strings.
+
+With the VPN off, the Home banner offers to turn it on when a check fails, and never reports a service outage.
+Check results older than 30 minutes do not count toward a banner.
 
 ## Flame import
 
@@ -579,7 +592,7 @@ Internal-tool feel, no "AI slop":
   needs explaining. Keep obvious field labels on their own.
   Sentence case. No uppercase tracked eyebrows, no emoji, no pill chips
   everywhere, no gradient heroes.
-- Built-in themes reserve green and yellow-green for service connection quality.
+- Built-in themes reserve green for the Up status mark.
   Connected uses the theme accent, disconnected uses red, degraded uses amber
   and unknown uses grey. Graphite’s accent is cobalt `#2D5BE3`.
 - Font: Geist (sans) and Geist Mono for URLs/latency/numbers, bundled in
@@ -596,7 +609,8 @@ Internal-tool feel, no "AI slop":
 - One CompositionLocal supplies the active theme and its Material 3 mapping.
   Opaque sRGB tokens cover background, surface, raised surface, outline, text,
   muted text, accent, on-accent, five quality levels, unreachable, unknown and
-  warning. Wallpaper mode makes the background and surfaces translucent.
+  warning. Status marks use the very good (Up), bad (Slow), unreachable (Down) and unknown colors;
+  the theme editor offers those four. Wallpaper mode makes the background and surfaces translucent.
 - Customize copies the selected theme into an editable local definition.
   The editor previews Home’s service entries as color, spacing, typography,
   corners, icon treatment and layout change. Colors accept six hex digits or

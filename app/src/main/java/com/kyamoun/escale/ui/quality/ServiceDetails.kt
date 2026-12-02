@@ -56,8 +56,9 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
     val enabled = config.connectionQuality.enabled && service.probeEnabled
     val selectedVpnConnected by services.automation.verifiedConnection.collectAsStateWithLifecycle(
         initialValue = services.automation.isSelectedVpnConnected())
-    val last = series?.takeIf { it.url == service.url }?.samples?.lastOrNull()
-    val unreachable = (enabled && last?.error != null) || linked?.up == false
+    val reading = rememberServiceStatus(service, config.activeSetup, series, linked)
+    // Offer the VPN when the service failed or is waiting for it.
+    val unreachable = reading?.status == ServiceStatus.Down || reading?.status == ServiceStatus.NeedsVpn
     val vpnAction = if (isApp && appStatus != AppStatus.Available) VpnOpenAction.Open else
         vpnOpenAction(config.vpn, service, selectedVpnConnected, config.automation.suggestVpn && unreachable)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(
@@ -93,14 +94,13 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
             }
             if (service.url.isNotBlank()) {
                 if (isApp) EndpointText(service.url)
-                ServiceDiagnostics(service,config.connectionQuality,series,now,onCertificate)
+                ServiceDiagnostics(service,config.activeSetup,series,reading,now,onCertificate)
             }
             val check = config.checks.find { it.id==service.checkId }
             DetailGrid(listOf(
                 DetailValue(R.string.group,config.groups.find { it.id==service.groupId }?.name ?: stringResource(R.string.ungrouped)),
                 DetailValue(R.string.health_check,check?.let {
-                    stringResource(R.string.q_desc,it.name,stringResource(when(linked?.up) {
-                        true -> R.string.up; false -> R.string.down; null -> R.string.unknown }))
+                    stringResource(R.string.q_desc,it.name,statusName(checkStatus(linked, now).status))
                 } ?: stringResource(R.string.none)),
                 DetailValue(R.string.opens_90,counts?.count?.toString() ?: dash),
                 DetailValue(R.string.last_opened,counts?.last?.let { relative(now,it) } ?: dash)
@@ -131,7 +131,7 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                     val available = when (cmd) {
                         ServiceCommand.Open -> vpnAction != VpnOpenAction.TurnOnAndOpen || !vpnBusy
                         ServiceCommand.AppInfo -> appStatus == AppStatus.Available
-                        ServiceCommand.Recheck -> enabled
+                        ServiceCommand.Recheck -> enabled && reading?.status != ServiceStatus.NeedsVpn
                         else -> true
                     }
                     SheetAction(label,cmd.icon,enabled=available,danger=cmd==ServiceCommand.Delete) { onAction(cmd) }
