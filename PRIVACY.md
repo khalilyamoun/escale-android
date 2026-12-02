@@ -1,6 +1,6 @@
 # Privacy
 
-Your configuration stays on your phone. Escale has no account, analytics, ads or servers of its own. It contacts the service, icon, health-check and Flame addresses you enter. It opens services in your browser or selected app and sends commands to your VPN app on the device. Your configuration leaves the phone only when you choose to export a JSON file or share it.
+Your configuration stays on your phone. Escale has no account, analytics, ads or servers of its own. It contacts the service, icon, health-check and dashboard addresses you enter. It opens services in your browser or selected app and sends commands to your VPN app on the device. Your configuration leaves the phone only when you choose to export a JSON file or share it.
 
 ## Network requests
 
@@ -10,7 +10,7 @@ Your configuration stays on your phone. Escale has no account, analytics, ads or
 | Probe a service | Escale sends an HTTP HEAD request. A server that rejects HEAD or closes it early can receive a GET with a one-byte range. An untrusted HTTPS certificate can trigger a second TLS handshake with that endpoint to inspect its fingerprint. Android resolves the host, and Escale can request a DNS result to show in service details. |
 | Open a web service | With **Skip it when reachable** on, Escale may first send the same HEAD request as a probe to the service you tapped, to see whether it answers without the VPN. |
 | Run a health check | Escale sends a GET to the check URL and reads its response status. It does this when the dashboard is visible or you request a refresh. A Status widget’s refresh runs health checks and service probes for its bound setup. |
-| Import from Flame | Escale reads `api/apps` and `api/categories` beneath the base URL you enter. You choose which services to save after the preview. |
+| Import from a dashboard | For Flame, Escale reads `api/apps` and `api/categories` beneath the address you enter. For Homepage, Dashy, Homer and Heimdall it reads `api/services`, `conf.yml`, `assets/config.yml` or the home page at that address. Files you pick are read on the phone. You choose which services to save after the preview. |
 
 Servers see normal connection information such as your IP address and the requested path and query. HTTP sends requests in cleartext. For automatic redirects and HTML icon links, Escale permits only the original scheme, host and port. You can enter an icon URL on a different host yourself. Health checks evaluate the first response. Android can send hostname lookups to its configured DNS resolver and route HTTP or HTTPS through a system-configured proxy or VPN. Escale uses Android’s trust settings for HTTPS, with optional certificate pins for individual service probes.
 

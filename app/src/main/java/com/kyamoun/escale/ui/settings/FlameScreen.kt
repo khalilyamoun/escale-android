@@ -1,5 +1,7 @@
 package com.kyamoun.escale.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -20,7 +23,9 @@ import com.kyamoun.escale.R
 import com.kyamoun.escale.ui.components.LoadingLine
 import com.kyamoun.escale.ui.components.endpointInputStyle
 import com.kyamoun.escale.ui.components.fieldColors
+import com.kyamoun.escale.domain.DashboardSource
 import com.kyamoun.escale.domain.Group
+import com.kyamoun.escale.ui.components.ChoiceField
 import com.kyamoun.escale.domain.Service
 import com.kyamoun.escale.ui.components.EmptyState
 import com.kyamoun.escale.ui.components.EndpointText
@@ -38,9 +43,15 @@ fun FlameScreen(services: AppServices, offerVpn: Boolean, onVpn: () -> Unit,
     val draft: FlameDraft = viewModel()
     LaunchedEffect(id, draft) { draft.open(id) }
     if (!draft.isOpen(id)) return
+    var source by rememberSaveable { mutableStateOf(DashboardSource.Flame) }
+    val context = LocalContext.current
     val selected = draft.selected
     val data = draft.preview
-    fun preview() { draft.fetch(services.flameImporter, url) }
+    fun preview() { draft.load { services.dashboardImporter.fromAddress(source, url) } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
+        if (file != null) draft.load { services.dashboardImporter.fromFile(source, context.contentResolver, file) }
+    }
+    fun chooseFile() { runCatching { picker.launch(arrayOf("*/*")) } }
 
     val edge = if (LocalTheme.current.compact) 16.dp else 20.dp
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -48,25 +59,42 @@ fun FlameScreen(services: AppServices, offerVpn: Boolean, onVpn: () -> Unit,
             contentPadding = PaddingValues(horizontal = edge, vertical = 16.dp)) {
             item(key = "source") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(url, {
-                        draft.clearSource()
-                        url = it
-                    }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.flame_url)) },
-                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        textStyle = endpointInputStyle(),
-                        colors = fieldColors())
-                    LocalNetworkAccess { if (draft.error && validWebUrl(url)) preview() }
-                    if (data == null) {
-                        Button(enabled = !draft.loading && validWebUrl(url), shape = MaterialTheme.shapes.small,
-                            onClick = ::preview) { Text(stringResource(R.string.preview)) }
-                    } else {
-                        TextAction(onClick = ::preview) { Text(stringResource(R.string.preview)) }
+                    ChoiceField(stringResource(R.string.import_source), DashboardSource.entries, source,
+                        { stringResource(it.label()) }, { choice -> draft.clearSource(); source = choice },
+                        detail = stringResource(source.help()))
+                    if (source.byAddress) {
+                        OutlinedTextField(url, {
+                            draft.clearSource()
+                            url = it
+                        }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.flame_url)) },
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            textStyle = endpointInputStyle(),
+                            colors = fieldColors())
+                        LocalNetworkAccess { if (draft.error && validWebUrl(url)) preview() }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (source.byAddress) {
+                            if (data == null) {
+                                Button(enabled = !draft.loading && validWebUrl(url), shape = MaterialTheme.shapes.small,
+                                    onClick = ::preview) { Text(stringResource(R.string.preview)) }
+                            } else {
+                                TextAction(onClick = ::preview) { Text(stringResource(R.string.preview)) }
+                            }
+                        }
+                        if (source.byFile) {
+                            if (source.byAddress) TextAction(enabled = !draft.loading, onClick = ::chooseFile) {
+                                Text(stringResource(R.string.import_choose_file))
+                            } else Button(enabled = !draft.loading, shape = MaterialTheme.shapes.small, onClick = ::chooseFile) {
+                                Text(stringResource(R.string.import_choose_file))
+                            }
+                        }
                     }
                     if (draft.loading) LoadingLine()
                     if (draft.error) {
-                        Text(stringResource(if (offerVpn) R.string.flame_unreachable else R.string.flame_unavailable),
+                        val vpnHint = offerVpn && source.byAddress
+                        Text(stringResource(if (vpnHint) R.string.flame_unreachable else R.string.flame_unavailable),
                             color = MaterialTheme.colorScheme.error)
-                        if (offerVpn) TextAction(onClick = onVpn) { Text(stringResource(R.string.vpn_turn_on)) }
+                        if (vpnHint) TextAction(onClick = onVpn) { Text(stringResource(R.string.vpn_turn_on)) }
                     }
                 }
             }
@@ -110,4 +138,26 @@ fun FlameScreen(services: AppServices, offerVpn: Boolean, onVpn: () -> Unit,
             }
         }
     }
+}
+
+private fun DashboardSource.label(): Int = when (this) {
+    DashboardSource.Flame -> R.string.source_flame
+    DashboardSource.Homepage -> R.string.source_homepage
+    DashboardSource.Dashy -> R.string.source_dashy
+    DashboardSource.Homer -> R.string.source_homer
+    DashboardSource.Heimdall -> R.string.source_heimdall
+    DashboardSource.Glance -> R.string.source_glance
+    DashboardSource.Homarr -> R.string.source_homarr
+    DashboardSource.Bookmarks -> R.string.source_bookmarks
+}
+
+private fun DashboardSource.help(): Int = when (this) {
+    DashboardSource.Flame -> R.string.source_flame_help
+    DashboardSource.Homepage -> R.string.source_homepage_help
+    DashboardSource.Dashy -> R.string.source_dashy_help
+    DashboardSource.Homer -> R.string.source_homer_help
+    DashboardSource.Heimdall -> R.string.source_heimdall_help
+    DashboardSource.Glance -> R.string.source_glance_help
+    DashboardSource.Homarr -> R.string.source_homarr_help
+    DashboardSource.Bookmarks -> R.string.source_bookmarks_help
 }

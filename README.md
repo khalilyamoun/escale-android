@@ -5,7 +5,7 @@ Escale keeps a directory of your self-hosted services on your Android phone. You
 ## Features
 
 - Keep up to ten setups, each with its own services, groups, VPN, schedules and health checks.
-- Add web links by hand, share them from a browser or import selected entries from Flame. Add installed apps from personal or work profiles.
+- Add web links by hand, share them from a browser or import them from Flame, Homepage, Dashy, Homer, Heimdall, Glance, Homarr 0.x or a bookmarks file. Add installed apps from personal or work profiles.
 - Open links in a browser tab or their Android app. Check service reachability, latency, TLS details and recent measurements.
 - Control your VPN from the dashboard, a Quick Settings tile or a widget. Use a fixed timer, schedule, idle delay or leave delay.
 - Choose a grid, list or compact directory. Settings → Appearance includes themes and five launcher icons. The default theme uses Geist and cobalt on charcoal.
@@ -50,7 +50,7 @@ Android can hide the VPN owner and tunnel name. Escale checks the observed conne
 
 | Permission | Use |
 | --- | --- |
-| `INTERNET` | Read titles, icons, Flame entries and reachability results from addresses you enter. |
+| `INTERNET` | Read titles, icons, dashboard imports and reachability results from addresses you enter. |
 | `ACCESS_NETWORK_STATE` | Read Android’s connection and VPN state. |
 | `ACCESS_LOCAL_NETWORK` | Reach LAN services on Android versions that require local network consent. |
 | `USE_BIOMETRIC` | Unlock the directory with Android’s authentication prompt. |
@@ -66,7 +66,7 @@ Android can hide the VPN owner and tunnel name. Escale checks the observed conne
 
 ## Privacy
 
-Your configuration stays on your phone. Escale has no account, analytics, ads or servers of its own. It contacts the service, icon, health-check and Flame addresses you enter. It opens services in your browser or selected app and sends commands to your VPN app on the device. Your configuration leaves the phone only when you choose to export a JSON file or share it.
+Your configuration stays on your phone. Escale has no account, analytics, ads or servers of its own. It contacts the service, icon, health-check and dashboard addresses you enter. It opens services in your browser or selected app and sends commands to your VPN app on the device. Your configuration leaves the phone only when you choose to export a JSON file or share it.
 
 Automatic requests stay on the scheme, host and port you supplied. Widgets normally read local results. Tapping refresh on a Status widget runs its setup’s checks. Android cloud backup and device transfer are excluded. The Source code and Install actions explicitly open GitHub or the app store in another app. [Full privacy statement](PRIVACY.md)
 

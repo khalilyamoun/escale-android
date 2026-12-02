@@ -41,12 +41,15 @@ class FlameDraft : ViewModel() {
         error = false
     }
 
-    fun fetch(importer: FlameImporter, url: String) {
+    fun fetch(importer: FlameImporter, url: String) = load { importer.preview(url.trim()) }
+
+    /** Any dashboard source: an address fetch or a picked file. */
+    fun load(read: suspend () -> FlamePreview) {
         clearSource()
         loading = true
         request = viewModelScope.launch {
             try {
-                val data = importer.preview(url.trim())
+                val data = read()
                 preview = data
                 selected = data.services.map(Service::id).toSet()
             } catch (cancelled: CancellationException) {

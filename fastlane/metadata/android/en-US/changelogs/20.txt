@@ -1,0 +1,1 @@
+Import services from Homepage, Dashy, Homer, Heimdall, Glance, Homarr 0.x or a bookmarks file, as well as Flame. Web services open without the VPN when they answer directly. With Usage access, the VPN turns off when you leave an app opened from Escale, not only when you lock the phone.

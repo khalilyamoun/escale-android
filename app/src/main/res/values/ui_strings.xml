@@ -34,8 +34,8 @@
     <string name="export_json">Export JSON</string>
     <string name="favicon">Favicon</string>
     <string name="finish">Finish</string>
-    <string name="flame_unreachable">Flame unreachable · VPN may be off</string>
-    <string name="flame_url">Flame base URL</string>
+    <string name="flame_unreachable">Could not reach the dashboard. The VPN may be off.</string>
+    <string name="flame_url">Dashboard address</string>
     <string name="grid">Grid</string>
     <string name="group">Group</string>
     <string name="groups">Groups</string>
@@ -48,7 +48,7 @@
     <string name="import_complete">Import complete</string>
     <string name="import_count">Import %1$d</string>
     <string name="import_failed">Import failed</string>
-    <string name="import_flame">Import from Flame</string>
+    <string name="import_flame">Import from a dashboard</string>
     <string name="import_json">Import JSON</string>
     <string name="inexact_notice">Timers and schedules may run late without precise timing.</string>
     <string name="internet">Internet</string>
@@ -136,4 +136,22 @@
     <string name="schedule_time_hint">Use 24-hour time, for example 22:00</string>
     <string name="custom_idle_range">Enter 1 to 10,080 minutes</string>
     <string name="check_timeout_range">Enter 250 to 60,000 ms</string>
+    <string name="import_source">Dashboard</string>
+    <string name="import_choose_file">Choose a file</string>
+    <string name="source_flame">Flame</string>
+    <string name="source_homepage">Homepage</string>
+    <string name="source_dashy">Dashy</string>
+    <string name="source_homer">Homer</string>
+    <string name="source_heimdall">Heimdall</string>
+    <string name="source_glance">Glance</string>
+    <string name="source_homarr">Homarr 0.x</string>
+    <string name="source_bookmarks">Bookmarks file</string>
+    <string name="source_flame_help">Enter Flame’s address.</string>
+    <string name="source_homepage_help">Enter Homepage’s address, or choose services.yaml or bookmarks.yaml.</string>
+    <string name="source_dashy_help">Enter Dashy’s address, or choose conf.yml.</string>
+    <string name="source_homer_help">Enter Homer’s address, or choose assets/config.yml.</string>
+    <string name="source_heimdall_help">Enter Heimdall’s address. Escale reads the items on its home page.</string>
+    <string name="source_glance_help">Choose glance.yml. Bookmarks and monitored sites are imported.</string>
+    <string name="source_homarr_help">Choose a board file exported from Homarr 0.x.</string>
+    <string name="source_bookmarks_help">Choose a bookmarks file exported from a browser or Linkding.</string>
 </resources>

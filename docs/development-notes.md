@@ -545,3 +545,12 @@ The standalone Kotlin 2.4.21 compiler checked the changed files in bounded batch
 Across the ten built-in palettes, primary, muted, warning and error text have a minimum measured contrast of 4.97:1 on the three opaque surfaces. The lowest label contrast after compositing each wallpaper surface over black and white is 4.67:1. Text on filled accent buttons reaches at least 5.65:1. Quality marks reach 3.28:1 on opaque surfaces and 3.08:1 in the wallpaper calculation. These figures use enabled, steady-state sRGB colors. User-defined palettes retain their editable colors and the contrast warning.
 
 Device checks cover every screen. Compare 1.3× and 2.0× text in portrait, short landscape and tablet split-screen, particularly with the keyboard open over search, pickers and editors. Check RTL navigation, TalkBack order and drag/Undo in all three Home layouts. Check the monochrome work-profile badges, wallpaper and system bars, pressed and disabled states, biometric cancellation, and returns from VPN, launcher-role, usage-access and document pickers.
+
+## Dashboard import and YAML
+
+Homepage, Dashy, Homer and Glance keep their configuration in YAML. Escale reads it with `MiniYaml`
+(`domain/MiniYaml.kt`), a small reader written for the subset those files use, instead of adding a YAML
+library: snakeyaml-engine would add a dependency for files of a few hundred lines, and the reader never
+evaluates tags or merges anchors. Its tests and the parser tests in `DashboardImportTest` use sample
+configs with `.home.example` hosts. Heimdall has no export, so its home page HTML is read; Homarr 1.x has
+no documented export and is left out.

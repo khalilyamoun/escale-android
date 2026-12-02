@@ -22,6 +22,7 @@ import com.kyamoun.escale.domain.VpnProviderId
 import com.kyamoun.escale.ui.service.ServiceTabs
 import com.kyamoun.escale.data.ConfigStore
 import com.kyamoun.escale.data.FaviconCache
+import com.kyamoun.escale.data.DashboardImporter
 import com.kyamoun.escale.data.FlameImporter
 import com.kyamoun.escale.data.HealthChecker
 import com.kyamoun.escale.data.StateStore
@@ -163,6 +164,7 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
     val healthChecker = HealthChecker(context, configStore)
     val faviconCache = FaviconCache(context)
     val flameImporter = FlameImporter()
+    val dashboardImporter = DashboardImporter(flameImporter)
     val vpnMonitor = VpnStateMonitor(context, scope, previousHandle = stateStore.state.value.vpnNetworkHandle)
     val vpnRegistry = VpnRegistry { configStore.config.value.vpn }
     val notifications = NotificationHelper(context)

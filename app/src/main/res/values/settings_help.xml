@@ -9,7 +9,7 @@
     <string name="help_lock">Protects your services, VPN controls and settings with your screen lock.</string>
     <string name="help_lock_delay">Time you can spend away before Escale asks you to unlock.</string>
     <string name="help_import_config">Preview setups and settings before importing.</string>
-    <string name="help_import_flame">Choose bookmarks to bring over from your Flame dashboard.</string>
+    <string name="help_import_flame">Bring services over from Flame, Homepage, Dashy, Homer, Heimdall, Glance, Homarr or a bookmarks file.</string>
     <string name="help_lan_access">Lets Escale reach services on your local network.</string>
     <string name="help_custom_theme">Creates an editable copy of this theme.</string>
     <string name="help_theme_reset">Switches to the original theme and keeps your custom copy.</string>

@@ -120,7 +120,7 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
    2. Connection uses the same **VPN app** choice as Add setup and VPN & automation.
       Choose **No VPN** for direct access. WireGuard has a tunnel name, OpenVPN for Android
       a profile name, and Other VPN app an installed app or Android VPN settings.
-   3. Services: add manually, import from a Flame URL, import a JSON file, or
+   3. Services: add manually, import from a dashboard (Flame, Homepage, Dashy, Homer, Heimdall, Glance, Homarr 0.x or a bookmarks file), import a JSON file, or
       skip. Pick the theme and layout with a live preview.
    4. Health checks: 0 to 10 URLs (suggest the first service URL as the first
       check). Allow skipping.
@@ -523,6 +523,27 @@ Apps → services (name, url; ignore MDI icon names, use favicons). Categories �
 groups, and their bookmarks → services in that group. Show a preview list with
 checkboxes before importing; dedupe by URL. If the Flame instance is
 unreachable, say so (likely VPN off) and offer [Turn on VPN].
+
+## Other dashboards
+
+**Import from a dashboard** offers a source picker. Each source is read by address, by file, or both;
+every source ends in the same preview, selection and merge as Flame (dedupe by URL, groups by name).
+
+| Source | By address (GET on the entered origin) | By file | Read |
+| --- | --- | --- | --- |
+| Homepage | `/api/services` (JSON; 401 when Homepage auth is on, 400 when the host is not in `HOMEPAGE_ALLOWED_HOSTS`) | `services.yaml`, `bookmarks.yaml` | groups, nested groups, `href`, entry name |
+| Dashy | `/conf.yml` | `conf.yml` | `sections[].items[]` `title`/`url`, `subItems[]` |
+| Homer | `/assets/config.yml` | `config.yml` | `services[].items[]` `name`/`url` |
+| Heimdall | the home page HTML (no export exists) | | `section.item-container`, `a.link`, `div.title` |
+| Glance | | `glance.yml` | `pages[].columns[].widgets[]`: `bookmarks` links, `monitor` sites, nested `group`/`split-column` |
+| Homarr 0.x | | board JSON | `apps[]` (`behaviour.externalUrl`, else `url`), categories by `area.properties.id` |
+| Bookmarks | | Netscape bookmark HTML (browsers, Linkding) | `A HREF` with the nearest `H3` folder; only HTTP and HTTPS |
+
+Files come from Android's document picker, capped at 4 MB. YAML is read by `MiniYaml`, a small reader
+for the subset these configs use (block maps and sequences, quoted and plain scalars, one-line flow
+collections, block scalars, comments); anchors, aliases, tags and `!include` are read as text. Homarr 1.x
+has no documented export or public API and is not supported. Glance and the files of other dashboards
+are not served over HTTP, so they are file-only.
 
 ## Icons
 

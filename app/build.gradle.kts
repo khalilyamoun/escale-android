@@ -25,8 +25,8 @@ android {
         applicationId = "com.kyamoun.escale"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
-        versionName = "1.1.0-preview1"
+        versionCode = 20
+        versionName = "1.1.0-preview2"
     }
 
     if (releaseCredentials.values.all { it != null }) {
