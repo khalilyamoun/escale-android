@@ -77,7 +77,8 @@ internal fun dashboardRefresh(services: AppServices, config: Config, visible: Bo
                             }
                         }
                     }
-                    launch { services.vpnMonitor.state.map { it.vpnActive }.distinctUntilChanged().drop(1).collectLatest {
+                    // Recheck when this setup's own VPN connects or drops, not when another app's VPN changes.
+                    launch { services.automation.vpnUp.map { setupId in it }.distinctUntilChanged().drop(1).collectLatest {
                         delay(StatusRules.SETTLE_MS)
                         refreshHealth()
                         refreshProbes()

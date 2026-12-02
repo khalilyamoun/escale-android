@@ -15,12 +15,12 @@ internal fun statusFace(app: AppServices, setup: Setup): StatusFace {
     val config = app.configStore.config.value
     val hidden = config.security.enabled && config.security.hideWidgetServiceNames
     val checks = app.healthChecker.resultsFor(setup)
-    val vpnActive = app.vpnMonitor.state.value.vpnActive
+    val vpnUp = setup.id in app.automation.vpnUpSetups()
     val now = System.currentTimeMillis()
     val readings = setup.services.mapNotNull { service ->
         readingFor(app, setup, service, checks)?.let { WidgetReading(service.name, it.status, it.checkedAt) }
     }
-    val checkReadings = setup.checks.map { setup.checkReading(checks[it.id], vpnActive, now) }
+    val checkReadings = setup.checks.map { setup.checkReading(checks[it.id], vpnUp, now) }
     val status = widgetStatus(readings, checkReadings)
     val hero = if (status.checked > 0) context.getString(R.string.widget_reach_count, status.answering, status.checked)
         else context.getString(R.string.widget_no_monitor_hero)

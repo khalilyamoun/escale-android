@@ -503,7 +503,7 @@ one rule set in `domain/ConnectionQuality.kt`.
 | Slow | Half dot, orange | It answers, but the median reply is at or above the slow limit (1000 ms by default), or two or more recent probes failed. |
 | Down | Cross, red | Two probes in a row failed on this connection: no reply, a TLS or DNS failure, or an HTTP 5xx from the server or its proxy. |
 | Unknown | Ring, grey | Checks are off, there is no result yet, the first probe failed and is being checked again, or the last result is over 30 minutes old. |
-| Needs the VPN | Ring, grey | The setup uses a VPN, the service needs it, and it is off. The service is not probed until the VPN is on. |
+| Needs the VPN | Ring, grey | The setup uses a VPN, the service needs it, and the setup's own VPN is off (the same state as Home's VPN switch; another app's VPN does not count). The service is not probed until it is on. |
 
 "Recent" means the latest ten probes on the same VPN state and network as the latest one, within the last
 30 minutes. Probes from before the VPN turned on, or from another network, never count. Any HTTP

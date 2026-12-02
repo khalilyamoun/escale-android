@@ -25,6 +25,9 @@ import com.kyamoun.escale.data.ConfigStore
 import com.kyamoun.escale.data.PendingChange
 import com.kyamoun.escale.data.ForegroundEvents
 import com.kyamoun.escale.data.StateStore
+import com.kyamoun.escale.data.RuntimeState
+import com.kyamoun.escale.domain.Config
+import com.kyamoun.escale.vpn.NetworkState
 import com.kyamoun.escale.domain.AppVisitPolicy
 import com.kyamoun.escale.domain.HOME_SETUP_ID
 import com.kyamoun.escale.domain.IdleDecision
@@ -330,6 +333,22 @@ class AutomationEngine(
     val selectedConnection = combine(configStore.config, monitor.state, stateStore.state) { config, network, state ->
         session.owner(config, state, network) == config.activeSetupId
     }.flowOn(Dispatchers.IO)
+
+    /**
+     * Setups whose own VPN is connected, by the same owner rule as Home's VPN control. Another app's VPN
+     * (a private DNS or ad blocker) does not count, unless the setup accepts any VPN.
+     */
+    private fun vpnUpSetups(config: Config, state: RuntimeState, network: NetworkState): Set<String> {
+        val owner = session.owner(config, state, network)
+        return config.setups.filter { it.id == owner || (network.vpnActive &&
+            it.vpn.provider == VpnProviderId.Other && it.vpn.customPackage == null) }.map { it.id }.toSet()
+    }
+
+    fun vpnUpSetups(): Set<String> = vpnUpSetups(configStore.config.value, stateStore.state.value, monitor.state.value)
+
+    val vpnUp = combine(configStore.config, monitor.state, stateStore.state) { config, network, state ->
+        vpnUpSetups(config, state, network)
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     fun isSelectedVpnInUse(): Boolean {
         val config = configStore.config.value

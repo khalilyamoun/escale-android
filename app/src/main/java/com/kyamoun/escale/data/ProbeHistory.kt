@@ -22,7 +22,7 @@ import kotlinx.serialization.builtins.serializer
 )
 
 class ProbeHistory(private val context: Context, private val configStore: ConfigStore, private val stateStore: StateStore,
-                   private val vpnActive: () -> Boolean) {
+                   private val vpnUp: (setupId: String) -> Boolean) {
     private val series = MapSerializer(String.serializer(), ProbeSeries.serializer())
     private val legacy = HistoryFile(File(context.noBackupFilesDir, "probes.json"), series)
     private val disk = HistoryFile(File(context.noBackupFilesDir, "setup-probes.json"), MapSerializer(String.serializer(), series))
@@ -70,7 +70,7 @@ class ProbeHistory(private val context: Context, private val configStore: Config
         val initial = samples.value[setupId].orEmpty()
         // A service that needs the VPN is not probed while it is off. Its mark says so instead of failing.
         val entries = setup.services.filter { it.probeEnabled && it.url.isNotBlank() && (ids == null || it.id in ids) &&
-            !setup.waitsForVpn(it, vpnActive()) }
+            !setup.waitsForVpn(it, vpnUp(setup.id)) }
         val debugEvents = if (BuildConfig.DEBUG) ArrayDeque<AutomationEvent>() else null
         try {
             coroutineScope {

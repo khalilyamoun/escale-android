@@ -84,7 +84,7 @@ fun HealthScreen(setup: Setup, checks: List<HealthCheck>, results: Map<String,He
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val clock = LocalStatusClock.current
-                    val reading = setup.checkReading(result, clock.vpnActive, clock.now)
+                    val reading = setup.checkReading(result, clock.vpnUp(setup.id), clock.now)
                     StatusMark(reading.status, size = 10)
                     Text(check.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)

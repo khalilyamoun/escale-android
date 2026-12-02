@@ -127,15 +127,18 @@ fun checkStatus(result: HealthResult?, now: Long): StatusReading = when {
     else -> StatusReading(ServiceStatus.Unknown, StatusReason.Waiting, checkedAt = result.checkedAt)
 }
 
-/** A service that needs the VPN is not probed while it is off: a failure there says nothing about the service. */
-fun Setup.waitsForVpn(service: Service, vpnActive: Boolean): Boolean =
-    !vpnActive && service.needsVpn && vpn.required && vpn.provider != VpnProviderId.None
+/**
+ * A service that needs the VPN is not probed while this setup's VPN is off: a failure there says nothing
+ * about the service. [vpnUp] is this setup's own VPN, not any VPN on the phone.
+ */
+fun Setup.waitsForVpn(service: Service, vpnUp: Boolean): Boolean =
+    !vpnUp && service.needsVpn && vpn.required && vpn.provider != VpnProviderId.None
 
 /** One rule for every status mark: Home, search, suggestions, the service sheet and widgets. */
 fun serviceStatus(service: Service, setup: Setup, samples: List<Probe>, linked: HealthResult?,
-                  vpnActive: Boolean, now: Long): StatusReading? {
+                  vpnUp: Boolean, now: Long): StatusReading? {
     val source = service.qualitySource ?: return null
-    val offVpn = setup.waitsForVpn(service, vpnActive)
+    val offVpn = setup.waitsForVpn(service, vpnUp)
     return when (source) {
         QualitySource.ServiceProbe -> when {
             !setup.connectionQuality.enabled || !service.probeEnabled -> StatusReading(ServiceStatus.Unknown, StatusReason.ChecksOff)
@@ -152,7 +155,7 @@ fun serviceStatus(service: Service, setup: Setup, samples: List<Probe>, linked: 
 fun needsConfirmation(reading: StatusReading?): Boolean = reading?.reason == StatusReason.Confirming
 
 /** A failing health check while this setup's VPN is off reads as waiting for the VPN, like the services it covers. */
-fun Setup.checkReading(result: HealthResult?, vpnActive: Boolean, now: Long): StatusReading = checkStatus(result, now).let {
-    if (it.status == ServiceStatus.Down && !vpnActive && vpn.required && vpn.provider != VpnProviderId.None)
+fun Setup.checkReading(result: HealthResult?, vpnUp: Boolean, now: Long): StatusReading = checkStatus(result, now).let {
+    if (it.status == ServiceStatus.Down && !vpnUp && vpn.required && vpn.provider != VpnProviderId.None)
         StatusReading(ServiceStatus.NeedsVpn, StatusReason.VpnOff, checkedAt = it.checkedAt) else it
 }

@@ -138,7 +138,7 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
     val stateStore = StateStore(context)
     val launcherApps = AppCatalog(context, scope)
     val usage = UsageHistory(context, configStore)
-    val probes = ProbeHistory(context, configStore, stateStore) { vpnMonitor.state.value.vpnActive }
+    val probes = ProbeHistory(context, configStore, stateStore) { setupId -> setupId in automation.vpnUpSetups() }
     internal val launcherIcons = LauncherIcons(context, configStore, scope)
     internal val shareShortcuts = ShareShortcuts(context, scope)
 

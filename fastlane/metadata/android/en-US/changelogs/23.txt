@@ -1,0 +1,1 @@
+While your setup's VPN is off, its services show Needs the VPN even if another app (a private DNS or ad blocker) keeps a VPN running. Status now follows the same VPN state as the switch on Home.

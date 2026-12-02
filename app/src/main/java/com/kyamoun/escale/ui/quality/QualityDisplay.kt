@@ -24,15 +24,18 @@ import com.kyamoun.escale.ui.theme.LocalTheme
 import kotlin.math.roundToLong
 
 /** The VPN state and a clock that ticks, so marks age into unknown without a new probe. */
-data class StatusClock(val vpnActive: Boolean, val now: Long)
+data class StatusClock(val vpnUpSetups: Set<String>?, val now: Long) {
+    /** Null outside the app (previews and screenshots) treats every setup's VPN as on. */
+    fun vpnUp(setupId: String) = vpnUpSetups?.contains(setupId) ?: true
+}
 
-val LocalStatusClock = compositionLocalOf { StatusClock(vpnActive = true, now = System.currentTimeMillis()) }
+val LocalStatusClock = compositionLocalOf { StatusClock(vpnUpSetups = null, now = System.currentTimeMillis()) }
 
 @Composable
 fun StatusClockProvider(services: AppServices, content: @Composable () -> Unit) {
-    val network by services.vpnMonitor.state.collectAsStateWithLifecycle()
+    val vpnUp by services.automation.vpnUp.collectAsStateWithLifecycle(initialValue = services.automation.vpnUpSetups())
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(30_000); value = System.currentTimeMillis() } }
-    CompositionLocalProvider(LocalStatusClock provides StatusClock(network.vpnActive, now), content = content)
+    CompositionLocalProvider(LocalStatusClock provides StatusClock(vpnUp, now), content = content)
 }
 
 @Composable internal fun statusName(status: ServiceStatus) = stringResource(when (status) {
@@ -68,7 +71,7 @@ fun rememberServiceStatus(service: Service, setup: Setup, series: ProbeSeries?, 
     val clock = LocalStatusClock.current
     val samples = series?.takeIf { it.url == service.url && it.configuredPin == service.probeCertificate }?.samples.orEmpty()
     return remember(service, setup.connectionQuality, setup.vpn, samples, linked, clock) {
-        serviceStatus(service, setup, samples, linked, clock.vpnActive, clock.now)
+        serviceStatus(service, setup, samples, linked, clock.vpnUp(setup.id), clock.now)
     }
 }
 

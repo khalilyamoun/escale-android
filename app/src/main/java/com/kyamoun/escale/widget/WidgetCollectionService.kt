@@ -62,5 +62,5 @@ internal fun readingFor(app: AppServices, setup: Setup, service: Service, checks
     val series = app.probes.history.value[setup.id]?.get(service.id)?.takeIf { it.url == service.url &&
         it.configuredPin == service.probeCertificate }
     return serviceStatus(service, setup, series?.samples.orEmpty(), checks[service.checkId],
-        app.vpnMonitor.state.value.vpnActive, System.currentTimeMillis())
+        setup.id in app.automation.vpnUpSetups(), System.currentTimeMillis())
 }
