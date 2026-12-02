@@ -4,6 +4,7 @@ import android.content.Context
 import com.kyamoun.escale.R
 import com.kyamoun.escale.data.ConfigStore
 import com.kyamoun.escale.data.PendingChange
+import com.kyamoun.escale.data.ForegroundEvents
 import com.kyamoun.escale.data.StateStore
 import com.kyamoun.escale.domain.allowsLeaveRetry
 import com.kyamoun.escale.domain.AppVisit
@@ -68,7 +69,31 @@ internal class LeaveAutomation(
     suspend fun startAppVisit(visit: AppVisit) {
         states.update { it.copy(appVisit = visit, leaveCycle = null) }
         notifications.cancelLeavePrompt()
-        notifications.appVisit(visit.setupId, visit.name)
+        notifications.appVisit(visit.setupId, visit.name, tracksLeaving = visit.checkAt != null)
+    }
+
+    /**
+     * With Usage access, find when the user left the app and start the leave timer from that moment.
+     * Returns true when a departure was found, so the caller can act on a timer that is already due.
+     */
+    suspend fun checkAppVisit(now: Long, foreground: ForegroundEvents): Boolean {
+        val visit = states.state.value.appVisit ?: return false
+        if (visit.checkAt == null) return false
+        if (!foreground.granted()) {
+            states.update { it.copy(appVisit = it.appVisit?.copy(checkAt = null)) }
+            return false
+        }
+        val setup = owner()
+        val handle = selectedHandle()
+        if (setup == null || visible(setup.id) || !AppVisitPolicy.holds(visit, setup.id, handle)) return false
+        val left = AppVisitPolicy.leftAt(foreground.since(visit.startedAt - 5_000L, now), visit, context.packageName)
+        if (!AppVisitPolicy.settled(left, now)) {
+            states.update { it.copy(appVisit = it.appVisit?.copy(checkAt = now + AppVisitPolicy.CHECK_INTERVAL_MS)) }
+            return false
+        }
+        val deadline = LeavePolicy.deadline(left!!, setup.automation.afterLeave)
+        states.update { it.copy(appVisit = null, leaveCycle = deadline?.let { at -> LeaveCycle(at, handle) }) }
+        return deadline != null
     }
 
     suspend fun endAppVisit() {

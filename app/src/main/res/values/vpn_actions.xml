@@ -12,4 +12,5 @@
     <string name="service_vpn_web">Follows “%1$s” for this setup.</string>
     <string name="app_visit_title">VPN stays on for %1$s</string>
     <string name="app_visit_text">Until you lock the phone or come back to Escale.</string>
+    <string name="app_visit_text_tracked">Until you leave it or lock the phone.</string>
 </resources>

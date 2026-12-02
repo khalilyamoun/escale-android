@@ -12,7 +12,7 @@ class AppVisitPolicyTest {
     private val rdp = Service("rdp", "Windows App", kind = ServiceKind.App, appPackage = "com.microsoft.rdc.androidx")
 
     @Test fun anAppServiceOnTheOwnersTunnelHoldsTheVpn() {
-        assertEquals(AppVisit("home", "Windows App", 7L), AppVisitPolicy.start(home, "home", rdp, 7L))
+        assertEquals(AppVisit("home", "Windows App", 7L, "com.microsoft.rdc.androidx"), AppVisitPolicy.start(home, "home", rdp, 7L))
     }
 
     @Test fun onlyVpnAppServicesOnALiveOwnedTunnelWithALeaveTimerHold() {
@@ -40,5 +40,44 @@ class AppVisitPolicyTest {
             json.encodeToString(com.kyamoun.escale.data.RuntimeState.serializer(), state))
         assertEquals(state.appVisit, restored.appVisit)
         assertNull(state.forVpnSession(home, 9L, 0L, 0L).appVisit)
+    }
+
+    private val rdpPkg = "com.microsoft.rdc.androidx"
+    private val own = "com.kyamoun.escale"
+    private val tracked = AppVisit("home", "Windows App", 7L, rdpPkg, startedAt = 1_000L, checkAt = 21_000L)
+    private fun ev(pkg: String, t: Long, type: ForegroundEvent.Type = ForegroundEvent.Type.Resumed) = ForegroundEvent(pkg, t, type)
+
+    @Test fun withUsageAccessAVisitSchedulesChecks() {
+        val visit = AppVisitPolicy.start(home, "home", rdp, 7L, now = 1_000L, tracksLeaving = true)!!
+        assertEquals(rdpPkg, visit.packageName)
+        assertEquals(1_000L + AppVisitPolicy.CHECK_INTERVAL_MS, visit.checkAt)
+        assertNull(AppVisitPolicy.start(home, "home", rdp, 7L, now = 1_000L, tracksLeaving = false)!!.checkAt)
+    }
+
+    @Test fun leavingIsTheFirstOtherAppInFrontAfterTheVisitedOne() {
+        val events = listOf(ev(own, 900, ForegroundEvent.Type.Paused), ev(rdpPkg, 1_200), ev(rdpPkg, 40_000, ForegroundEvent.Type.Paused),
+            ev("com.android.launcher", 40_100), ev("com.example.mail", 45_000))
+        assertEquals(40_100L, AppVisitPolicy.leftAt(events, tracked, own))
+    }
+
+    @Test fun comingBackToTheAppCancelsTheDeparture() {
+        val events = listOf(ev(rdpPkg, 1_200), ev("com.android.systemui", 30_000), ev(rdpPkg, 33_000))
+        assertNull(AppVisitPolicy.leftAt(events, tracked, own))
+    }
+
+    @Test fun escaleItselfAndEventsBeforeTheAppShowedDoNotCount() {
+        assertNull(AppVisitPolicy.leftAt(listOf(ev("com.android.launcher", 1_100), ev(rdpPkg, 1_200), ev(own, 50_000)), tracked, own))
+        assertNull(AppVisitPolicy.leftAt(listOf(ev("com.android.launcher", 1_100)), tracked, own))
+    }
+
+    @Test fun aStoppedAppHasLeftEvenWithoutAnotherAppInFront() {
+        val events = listOf(ev(rdpPkg, 1_200), ev(rdpPkg, 60_000, ForegroundEvent.Type.Stopped))
+        assertEquals(60_000L, AppVisitPolicy.leftAt(events, tracked, own))
+    }
+
+    @Test fun aDepartureCountsOnlyOnceItHasLasted() {
+        assertFalse(AppVisitPolicy.settled(null, 100_000))
+        assertFalse(AppVisitPolicy.settled(95_000, 100_000))
+        assertTrue(AppVisitPolicy.settled(90_000, 100_000))
     }
 }

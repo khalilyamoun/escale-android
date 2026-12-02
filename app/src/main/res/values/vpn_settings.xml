@@ -23,5 +23,7 @@
     <string name="vpn_schedule_example">For example, turn on at 22:00 and turn off at 14:00 the next day.</string>
     <string name="vpn_schedule_hold">Leave and idle timers pause until the next scheduled turn-off.</string>
     <string name="vpn_permissions">Android permissions</string>
+    <string name="allow_usage_for_leave">Notice when you leave apps</string>
+    <string name="allow_usage_for_leave_help">With Usage access, the leave timer starts when you leave an app opened from Escale. Without it, it starts when you lock the phone.</string>
     <string name="vpn_notifications_help">Show VPN questions and actions in notifications.</string>
 </resources>

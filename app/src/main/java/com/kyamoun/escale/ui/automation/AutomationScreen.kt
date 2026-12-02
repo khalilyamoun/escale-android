@@ -99,11 +99,15 @@ internal fun AutomationPanel(services: AppServices, setupId: String, automation:
     val runtime by services.stateStore.state.collectAsStateWithLifecycle()
     val hasTimer = automation.idleOff.enabled || automation.afterLeave.enabled || automation.schedules.any { it.enabled } ||
         (runtime.ownerSetupId == setupId && runtime.quickOffAt != null)
-    if (!onboarding || hasTimer) AutomationPermissions(services, hasTimer)
+    val config by services.configStore.config.collectAsStateWithLifecycle()
+    // Usage access only helps when leaving an app opened from Escale would otherwise wait for the screen lock.
+    val opensVpnApps = automation.afterLeave.enabled && config.setups.find { it.id == setupId }?.services
+        ?.any { it.kind == ServiceKind.App && it.needsVpn } == true
+    if (!onboarding || hasTimer) AutomationPermissions(services, hasTimer, opensVpnApps)
 }
 
 @Composable
-private fun AutomationPermissions(services: AppServices, hasTimer: Boolean) {
+private fun AutomationPermissions(services: AppServices, hasTimer: Boolean, opensVpnApps: Boolean = false) {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     val notificationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
@@ -119,7 +123,13 @@ private fun AutomationPermissions(services: AppServices, hasTimer: Boolean) {
         manager.getNotificationChannel(NotificationHelper.AUTOMATION_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
     }
     val needsExact = hasTimer && Build.VERSION.SDK_INT >= 31 && !services.scheduler.canScheduleExact()
-    if (!appNotifications || channelBlocked || needsExact) Section(stringResource(R.string.vpn_permissions)) {
+    val needsUsage = opensVpnApps && remember(refresh) { !services.usage.hasUsageAccess() }
+    if (!appNotifications || channelBlocked || needsExact || needsUsage) Section(stringResource(R.string.vpn_permissions)) {
+        if (needsUsage) {
+            ActionRow(stringResource(R.string.allow_usage_for_leave), stringResource(R.string.allow_usage_for_leave_help)) {
+                runCatching { exactRequest.launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+            }
+        }
         if (!appNotifications || channelBlocked) {
             ActionRow(stringResource(R.string.allow_notifications), stringResource(R.string.vpn_notifications_help)) {
                 if (Build.VERSION.SDK_INT >= 33 && !requested &&

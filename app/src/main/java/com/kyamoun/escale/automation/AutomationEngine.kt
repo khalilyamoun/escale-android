@@ -23,6 +23,7 @@ import com.kyamoun.escale.quickVpnTimers
 import com.kyamoun.escale.data.AutomationStorageException
 import com.kyamoun.escale.data.ConfigStore
 import com.kyamoun.escale.data.PendingChange
+import com.kyamoun.escale.data.ForegroundEvents
 import com.kyamoun.escale.data.StateStore
 import com.kyamoun.escale.domain.AppVisitPolicy
 import com.kyamoun.escale.domain.HOME_SETUP_ID
@@ -76,6 +77,7 @@ class AutomationEngine(
     private val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     private val session = SetupVpnSession(context, boot)
     private val commands = VpnCommands(context, configStore, stateStore, monitor, session, notifications, ::mayRetryLeave)
+    private val foregroundEvents = ForegroundEvents(context)
     private val leave = LeaveAutomation(context, configStore, stateStore, monitor, commands, notifications, leaveVisibility)
     private var lastConfig = configStore.config.value.takeUnless { configStore.recoveryRequired.value }
     private var observedVpn: Boolean? = null
@@ -308,7 +310,8 @@ class AutomationEngine(
         serialized {
             val setup = configStore.config.value.setups.find { it.id == setupId } ?: return@serialized
             AppVisitPolicy.start(setup, stateStore.state.value.ownerSetupId, service,
-                commands.selectedHandle(monitor.currentVpnState()))?.let { leave.startAppVisit(it) }
+                commands.selectedHandle(monitor.currentVpnState()), System.currentTimeMillis(),
+                tracksLeaving = foregroundEvents.granted())?.let { leave.startAppVisit(it) }
         }
     }
 
@@ -455,6 +458,9 @@ class AutomationEngine(
                         LeaveAnswer(intent.getLongExtra(AlarmScheduler.EXTRA_PROMPT, -1), intent.action == AlarmScheduler.ACTION_LEAVE_KEEP)
                     leave.handle(now, answer)
                 }
+            }
+            AlarmScheduler.ACTION_APP_VISIT_CHECK -> {
+                if (leave.checkAppVisit(now, foregroundEvents) && !handleDeadlines(now)) leave.handle(now)
             }
             AlarmScheduler.ACTION_APP_VISIT_OFF -> {
                 val setup = owner() ?: return@serialized

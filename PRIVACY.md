@@ -24,7 +24,7 @@ Servers see normal connection information such as your IP address and the reques
 
 ## Storage, backups and exports
 
-Configuration, cached icons, probe samples, health results, usage history and the automation log are stored in the app’s private storage. If you grant Android usage access, Escale also uses local app-opening events to rank suggestions. Clear usage history in Settings → Privacy.
+Configuration, cached icons, probe samples, health results, usage history and the automation log are stored in the app’s private storage. If you grant Android usage access, Escale also uses local app-opening events to rank suggestions and to notice when you leave an app it opened, so the VPN can turn off on time. These events are read on the phone and never stored or sent. Clear usage history in Settings → Privacy.
 
 Android app backup is disabled. Cloud backup and device-to-device transfer rules exclude app data. Export writes a JSON document to the location you select, which can be a cloud-backed document provider. Share configuration grants read access to a temporary copy through Android’s sharesheet. Import reads only the selected file.
 

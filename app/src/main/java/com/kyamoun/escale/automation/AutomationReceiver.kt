@@ -43,7 +43,7 @@ class AutomationReceiver : BroadcastReceiver() {
         }?.second ?: R.string.quick_timer
         AlarmScheduler.ACTION_SCHEDULE -> R.string.schedules
         AlarmScheduler.ACTION_IDLE -> R.string.vpn_when_idle
-        AlarmScheduler.ACTION_LEAVE -> R.string.vpn_after_leaving
+        AlarmScheduler.ACTION_LEAVE, AlarmScheduler.ACTION_APP_VISIT_CHECK -> R.string.vpn_after_leaving
         else -> R.string.check_vpn_state
     }
 }

@@ -355,7 +355,11 @@ changes.
   extends the visit: Android does not report when the user leaves another app, so the visit lasts
   until Escale is visible again or the screen turns off, and the countdown starts then. A silent
   notification, **VPN stays on for <app>**, offers **Turn off**. Screen-off is heard only while the
-  process runs; after process death the notification remains the way out. Apps opened from the
+  process runs; after process death the notification remains the way out. With Usage access granted, an
+  alarm every 20 s reads Android's foreground events on the device: the first other app (not Escale) in
+  front after the visited app, or the app stopping, with no return since and lasting 10 s, ends the visit,
+  and the leave countdown starts from that moment. VPN & automation offers **Notice when you leave apps**
+  when the setup has an App service that needs the VPN and access is missing. Apps opened from the
   Pinned row or app drawer are not services and do not extend the visit.
   The departure and network handle survive process death. A reboot or replaced VPN ends the cycle.
 - **Ask before turning off** applies to both idle and leave. Off requests turn-off immediately at

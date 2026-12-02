@@ -45,9 +45,9 @@ class NotificationHelper(private val context: Context) {
             .build())
 
     /** Shown while an app opened from Escale keeps the VPN on. */
-    fun appVisit(setupId: String, name: String): Boolean =
+    fun appVisit(setupId: String, name: String, tracksLeaving: Boolean = false): Boolean =
         post(APP_VISIT_ID, base(context.getString(R.string.app_visit_title, name))
-            .setContentText(context.getString(R.string.app_visit_text))
+            .setContentText(context.getString(if (tracksLeaving) R.string.app_visit_text_tracked else R.string.app_visit_text))
             .setSilent(true).setOngoing(true).setAutoCancel(false)
             .addAction(action(setupId, context.getString(R.string.vpn_turn_off), AlarmScheduler.ACTION_APP_VISIT_OFF))
             .build())
