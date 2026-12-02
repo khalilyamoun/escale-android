@@ -127,7 +127,8 @@ VpnSchedule { id, action: On|Off, time: "HH:mm", days: Set<DayOfWeek>, enabled }
    5. Automation reuses the per-setup automatic turn-off and schedule controls. Show
       relevant notification and alarm permission hints when the user enables automation.
 2. **Home**: the services (grid/list/compact, grouped or not), a slim status
-   bar on top: the connectivity state + the health summary (e.g. `6/7`, hidden with no checks), and a
+   bar on top: the connection only when it has a problem (red Offline, amber No internet access; nothing
+   while online) + the health summary (e.g. `6/7`, hidden with no checks; the bar is hidden when neither shows), and a
    VPN control with its state, Turn on or Turn off, and a fixed-duration timer menu.
    The active setup name and chevron at top left open a switcher, including on a single-setup install.
    Each row shows its name, provider and service count. A check marks the active setup. Add opens
@@ -593,7 +594,7 @@ Internal-tool feel, no "AI slop":
   Sentence case. No uppercase tracked eyebrows, no emoji, no pill chips
   everywhere, no gradient heroes.
 - Built-in themes reserve green for the Up status mark.
-  Connected uses the theme accent, disconnected uses red, degraded uses amber
+  Disconnected uses red, degraded uses amber (an online connection shows nothing)
   and unknown uses grey. Graphite’s accent is cobalt `#2D5BE3`.
 - Font: Geist (sans) and Geist Mono for URLs/latency/numbers, bundled in
   `res/font/` (reference

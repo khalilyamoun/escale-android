@@ -17,7 +17,7 @@ changelog=fastlane/metadata/android/en-US/changelogs/$code.txt
 
 [ -s "$changelog" ] || { echo "Write $changelog first (plain text, under 500 characters)." >&2; exit 1; }
 if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then echo "Tag v$version already exists." >&2; exit 1; fi
-if [ -n "$(git status --porcelain -- . ":(exclude)$changelog")" ]; then
+if [ -n "$(git status --porcelain -- . ":(exclude)$changelog" ":(exclude)docs/releases/$version.md")" ]; then
     echo "Commit or stash other changes first." >&2; exit 1
 fi
 
@@ -43,8 +43,12 @@ mkdir -p build/release
 cp "$apk" "$out"
 
 git add "$gradle_file" "$changelog"
+[ -f "docs/releases/$version.md" ] && git add "docs/releases/$version.md"
 git diff --cached --quiet || git commit -q -m "release: Escale $version"
 git tag -a "v$version" -m "Escale $version"
 git push -q origin HEAD "v$version"
-gh release create "v$version" "$out" --title "Escale $version" --notes-file "$changelog"
+# The store changelog is limited to 500 characters. A longer docs/releases/<version>.md becomes the GitHub notes.
+notes=docs/releases/$version.md
+[ -s "$notes" ] || notes=$changelog
+gh release create "v$version" "$out" --title "Escale $version" --notes-file "$notes"
 echo "Released Escale $version (versionCode $code): $out"

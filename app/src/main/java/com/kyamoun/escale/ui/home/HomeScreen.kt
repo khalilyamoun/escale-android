@@ -43,15 +43,19 @@ fun HomeScreen(services: AppServices, config: Config, results: Map<String,Health
     val down = config.checks.count { results[it.id]?.up == false }
     val header: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val connection = when {
-                    !hasNetwork -> R.string.offline
-                    internetValidated -> R.string.internet
-                    else -> R.string.local_network
+            // The connection only shows when something is wrong. Online is the normal state and needs no mark.
+            val connectionIssue = when {
+                !hasNetwork -> R.string.offline
+                !internetValidated -> R.string.local_network
+                else -> null
+            }
+            if (connectionIssue != null || config.checks.isNotEmpty()) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (connectionIssue != null) {
+                    Dot(if (!hasNetwork) DownColor else DegradedColor)
+                    Text(stringResource(connectionIssue), style = MaterialTheme.typography.bodyMedium)
                 }
-                Dot(when { !hasNetwork -> DownColor; internetValidated -> UpColor; else -> DegradedColor })
-                Text(stringResource(connection), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.weight(1f))
                 if (config.checks.isNotEmpty()) Row(Modifier.clickable(role = Role.Button, onClick = onHealth).heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.health), style = MaterialTheme.typography.labelMedium,
