@@ -63,7 +63,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
     // Store screenshots render the real app under Robolectric. They are heavy, so their sources and
-    // dependencies exist only on request: ./gradlew testDebugUnitTest -Pscreenshots --tests '*StoreScreenshots*'
+    // dependencies exist only on request: ./gradlew testDebugUnitTest -Pscreenshots --tests '*StoreScreenshot*'
     if (screenshots) {
         sourceSets.getByName("test").java.srcDir("src/screenshotTest/java")
         sourceSets.getByName("test").kotlin.srcDir("src/screenshotTest/java")

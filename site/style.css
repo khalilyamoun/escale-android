@@ -1,5 +1,5 @@
 /* Hallmark · shape: Long Document · genre: modern-minimal · theme: Coral (kept: the user asked for new content and structure, not a new look) · job: try · redesign: full
- * hero: banner · nav: edge-aligned, the wordmark and two links · footer: colophon block · imagery: the product (one real capture from the app) · signature: before and after as two sheets, five steps against one
+ * hero: banner · nav: edge-aligned, the wordmark and two links · footer: colophon block · imagery: the product (real captures from the app, one beside the prose, three after the sheets) · signature: before and after as two sheets, five steps against one
  * axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · fold: pass · brand: Escale cobalt and Geist from the app replace coral and General Sans · v2.0.0 */
 /* Hallmark · pre-emit critique: P5 H4 E4 S5 R5 V5 · weakest: H, a document has few anchors; the two sheets and the capture carry the squint */
 /* Hallmark · dismissed F4 · the cotton card is Coral's secondary control beside the one ink primary */
@@ -52,6 +52,11 @@ a:hover { text-decoration-color: var(--color-accent-2); }
 .print img { height: min(64svh, 600px); width: auto; border-radius: var(--space-3xs); }
 .print figcaption { padding: var(--space-xs) var(--space-2xs) var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
 
+/* The three steps, in order */
+.shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-columns); align-items: start; margin-block: var(--section-gap); }
+.print--small { position: static; justify-self: stretch; }
+.print--small img { display: block; width: 100%; height: auto; }
+
 /* Before and after */
 .sheets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap-columns); align-items: stretch; margin-block: var(--section-gap); }
 .sheet { position: relative; display: grid; gap: var(--space-lg); align-content: start; padding: var(--space-xl); border-radius: var(--radius-stock); background-color: var(--color-cotton); color: var(--color-print); box-shadow: var(--edge-stock), var(--cast-stock); }
@@ -82,6 +87,11 @@ tbody td + td { color: var(--color-muted); }
   .print { position: static; }
   .print img { height: auto; width: min(64vw, 300px); }
   .sheets { grid-template-columns: minmax(0, 1fr); }
+  .shots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); }
+}
+@media (max-width: 40rem) {
+  .shots { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .print--small { width: min(72vw, 260px); }
 }
 @media (max-width: 40rem) {
   .prose { font-size: var(--text-md); }

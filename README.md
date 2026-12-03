@@ -18,14 +18,13 @@ Escale is a dashboard for your self-hosted services that lives on your Android p
 ## Screenshots
 
 <p>
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_home.png" width="19%" alt="Home with pinned services, suggestions and groups">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_setups.png" width="19%" alt="Switching between setups">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_grid.png" width="19%" alt="Grid layout in the light theme">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_automation.png" width="19%" alt="VPN and automation settings">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_add_service.png" width="19%" alt="Adding a web service">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_home.png" width="24%" alt="With the VPN off: two services up, Nextcloud down, the rest waiting for the VPN">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_connecting.png" width="24%" alt="A home screen icon turning on the VPN before Jellyfin opens">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_service.png" width="24%" alt="Service details with Turn on VPN and open and Add to home screen">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_automation.png" width="24%" alt="Turning the VPN off one minute after leaving the app">
 </p>
 
-Rendered from a demo setup with `./gradlew testDebugUnitTest -Pscreenshots --tests '*StoreScreenshots*'`.
+The list with the VPN off, a home screen icon connecting, a service's details, and the VPN turning off after you leave. More in the [store screenshots](fastlane/metadata/android/en-US/images/phoneScreenshots). Rendered from a demo setup with `./gradlew testDebugUnitTest -Pscreenshots --tests '*StoreScreenshot*'`.
 
 ## Install
 
