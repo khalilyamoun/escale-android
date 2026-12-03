@@ -1,0 +1,1 @@
+Put any service on your home screen: hold it in Escale and choose Add to home screen. Tapping the icon turns your VPN on first when the service needs it, shows a "Turning on VPN" notification, then opens the app or page. The VPN turns off after you leave, as usual. Works for apps and web services. Also fixes the Source code link in Settings.
