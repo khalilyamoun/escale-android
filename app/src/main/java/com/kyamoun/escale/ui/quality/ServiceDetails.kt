@@ -30,7 +30,7 @@ enum class ServiceCommand(val label: Int, val icon: LineGlyph) {
     App(R.string.open_native,LineGlyph.App), AppInfo(R.string.launcher_app_info,LineGlyph.Info), Recheck(R.string.q_recheck,LineGlyph.Refresh),
     Copy(R.string.copy_url,LineGlyph.Copy), Share(R.string.share_url,LineGlyph.Share),
     Edit(R.string.edit,LineGlyph.Edit), Duplicate(R.string.duplicate_service,LineGlyph.Copy),
-    Move(R.string.q_move,LineGlyph.Move), Pin(R.string.pin_dock,LineGlyph.Pin),
+    Move(R.string.q_move,LineGlyph.Move), Pin(R.string.pin_dock,LineGlyph.Pin), Shortcut(R.string.shortcut_add,LineGlyph.Add),
     Block(R.string.usage_block,LineGlyph.Hide), Delete(R.string.delete,LineGlyph.Delete),
 }
 
@@ -115,10 +115,12 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
             HorizontalDivider()
             Column {
                 val key=usageKey(ItemKind.Service,service.id)
-                val commands = if (isApp) listOf(ServiceCommand.Open, ServiceCommand.AppInfo, ServiceCommand.Edit,
-                    ServiceCommand.Move, ServiceCommand.Pin, ServiceCommand.Block, ServiceCommand.Delete)
+                val shortcuts = remember { services.serviceShortcuts.supported() }
+                val commands = if (isApp) listOfNotNull(ServiceCommand.Open, ServiceCommand.AppInfo, ServiceCommand.Edit,
+                    ServiceCommand.Move, ServiceCommand.Pin, ServiceCommand.Shortcut.takeIf { shortcuts },
+                    ServiceCommand.Block, ServiceCommand.Delete)
                 else ServiceCommand.entries.filter {
-                    it != ServiceCommand.AppInfo && it != ServiceCommand.App
+                    it != ServiceCommand.AppInfo && it != ServiceCommand.App && it != ServiceCommand.Shortcut
                 }
                 commands.forEach { cmd ->
                     val label = when {
@@ -130,7 +132,7 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                     }
                     val available = when (cmd) {
                         ServiceCommand.Open -> vpnAction != VpnOpenAction.TurnOnAndOpen || !vpnBusy
-                        ServiceCommand.AppInfo -> appStatus == AppStatus.Available
+                        ServiceCommand.AppInfo, ServiceCommand.Shortcut -> appStatus == AppStatus.Available
                         ServiceCommand.Recheck -> enabled && reading?.status != ServiceStatus.NeedsVpn
                         else -> true
                     }

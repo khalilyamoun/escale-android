@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_add">Add to home screen</string>
+    <string name="shortcut_add_failed">Your launcher did not add the shortcut.</string>
+    <string name="shortcut_connecting">Turning on the VPN</string>
+    <string name="shortcut_connecting_title">Turning on VPN for %1$s</string>
+    <string name="shortcut_removed">Removed from Escale</string>
+    <string name="shortcut_app_missing">%1$s is not installed.</string>
+    <string name="shortcut_trigger">Home screen shortcut</string>
+    <string name="shortcut_vpn_timeout">The VPN did not turn on.</string>
+</resources>

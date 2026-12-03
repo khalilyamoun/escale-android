@@ -86,6 +86,12 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+        <!-- Home screen shortcuts start this with Escale's identity, so it needs no export. Config changes
+             stay in place so a rotation never repeats the VPN request. -->
+        <activity android:name=".ServiceShortcutActivity" android:exported="false"
+            android:theme="@style/Theme.Escale.Shortcut" android:launchMode="singleTask"
+            android:taskAffinity="com.kyamoun.escale.shortcut" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale"/>
         <!-- Widgets hold pending intents for this private component across icon and app updates. -->
         <activity android:name=".WidgetDashboard" android:exported="false" android:launchMode="singleTask"/>
         <activity-alias android:name=".LauncherDoorway" android:targetActivity=".DashboardActivity"

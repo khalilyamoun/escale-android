@@ -52,6 +52,15 @@ class NotificationHelper(private val context: Context) {
             .addAction(action(setupId, context.getString(R.string.vpn_turn_off), AlarmScheduler.ACTION_APP_VISIT_OFF))
             .build())
 
+    /**
+     * Shown while a home screen shortcut turns on the VPN for an app. It shares the app visit's ID, so
+     * "VPN stays on for <app>" replaces it in place once the app opens.
+     */
+    fun connectingFor(setupName: String, name: String): Boolean =
+        post(APP_VISIT_ID, base(context.getString(R.string.shortcut_connecting_title, name)).setSubText(setupName)
+            .setProgress(0, 0, true).setSilent(true).setOngoing(true).setAutoCancel(false)
+            .build())
+
     fun turnedOff(setupId: String, setupName: String?, minutes: Int) {
         cancelPrompt()
         post(OFF_ID, base(context.getString(R.string.idle_off_title, minutes)).setSubText(setupName)

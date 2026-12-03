@@ -13,6 +13,7 @@ import com.kyamoun.escale.automation.AutomationEngine
 import com.kyamoun.escale.automation.NotificationHelper
 import com.kyamoun.escale.launcher.LauncherIcons
 import com.kyamoun.escale.launcher.AppCatalog
+import com.kyamoun.escale.launcher.ServiceShortcuts
 import com.kyamoun.escale.launcher.ShareShortcuts
 import com.kyamoun.escale.data.UsageHistory
 import com.kyamoun.escale.data.ProbeHistory
@@ -141,9 +142,11 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
     val probes = ProbeHistory(context, configStore, stateStore) { setupId -> setupId in automation.vpnUpSetups() }
     internal val launcherIcons = LauncherIcons(context, configStore, scope)
     internal val shareShortcuts = ShareShortcuts(context, scope)
+    internal val serviceShortcuts = ServiceShortcuts(context, scope, launcherApps)
 
     init {
         shareShortcuts.observe(configStore, launcherIcons.active)
+        serviceShortcuts.observe(configStore, launcherIcons.active)
         scope.launch(Dispatchers.IO) {
             combine(configStore.config, configStore.recoveryRequired) { config, recovering ->
                 if (recovering) null else Triple(config.activeSetupId, config.setups.map { it.id }, config.privacy.includeExternal)

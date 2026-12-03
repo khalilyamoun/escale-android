@@ -451,6 +451,29 @@ boot and package replacement. Android can also redraw them every 30 minutes. Red
 cached results. Network checks run on an explicit Status refresh or through existing dashboard
 monitoring. Countdown displays use local deadline times, including the next day when applicable.
 
+## Home screen shortcuts
+
+An App service's sheet offers **Add to home screen** when the launcher supports pinned shortcuts.
+Android's own prompt places a shortcut with the app's real icon (adaptive icons go in full bleed, so the
+launcher masks them to the usual shape) and the service name. It belongs to the setup that holds the service,
+whichever setup is active when it is tapped.
+
+The shortcut starts a private, translucent activity with Escale's identity, so no other app can start it.
+- If the app does not need the VPN, or the setup's own VPN is already on, the app opens at once and
+  nothing is drawn.
+- Otherwise the activity fades in a starting screen: the app's icon at the window's centre, "Turning on the
+  VPN" and a progress line. A silent notification, **Turning on VPN for <app>**, shares the app visit's ID,
+  so **VPN stays on for <app>** replaces it in place. The app opens once the tunnel is verified, and the
+  setup's leave rule turns the VPN off after the user leaves it.
+- A VPN app that needs a tap (guided) opens its own screen; the app opens when the user comes back with
+  the tunnel up. Failure or a guided wait offers **Open anyway** and **Cancel**.
+- Cancel, Back, or going Home while connecting never opens the app later. If this shortcut turned the VPN
+  on, it is turned off again once it comes up (within 15 s).
+- App lock asks for Android's own credential prompt first. A missing app or a removed service shows a
+  short message. Removing the service disables the pinned shortcut ("Removed from Escale"); renaming it
+  renames the shortcut, and a new launcher icon choice moves the shortcut to that entry.
+- Opening from the app drawer, Recents or the app's own notifications still bypasses Escale.
+
 ## Home screen role
 
 The optional HOME alias is disabled on install. Settings → Launcher enables it and opens the Android

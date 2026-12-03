@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Process
@@ -15,6 +17,8 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.util.LruCache
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.kyamoun.escale.AppServices
 import com.kyamoun.escale.domain.AppInventory
@@ -35,6 +39,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 data class InstalledAppDetails(val version: String?, val installed: Long?, val updated: Long?, val apkBytes: Long?)
 
@@ -156,7 +161,7 @@ class AppCatalog(private val context: Context, scope: CoroutineScope) {
     suspend fun icon(app: DrawerApp, density: Int, sizePx: Int): Bitmap? = withContext(Dispatchers.IO) {
         val key = "${app.id}:${app.iconRevision}:$density:$sizePx"
         icons.get(key)?.let { return@withContext it }
-        val info = activities[app.id] ?: return@withContext null
+        val info = entryFor(app) ?: return@withContext null
         val bitmap = runCatching {
             info.getBadgedIcon(density).toBitmap(sizePx.coerceIn(1, 256), sizePx.coerceIn(1, 256))
         }.getOrNull()
@@ -164,8 +169,38 @@ class AppCatalog(private val context: Context, scope: CoroutineScope) {
         bitmap
     }
 
+    /**
+     * The app's own icon for a pinned shortcut. An adaptive icon goes in full bleed, so the launcher
+     * masks it to the same shape as the app's real icon.
+     */
+    suspend fun shortcutIcon(app: DrawerApp): IconCompat? = withContext(Dispatchers.IO) {
+        val info = entryFor(app) ?: return@withContext null
+        val metrics = context.resources.displayMetrics
+        runCatching {
+            val icon = if (app.otherProfile) null else info.getIcon(metrics.densityDpi)
+            if (icon is AdaptiveIconDrawable) {
+                val size = (108 * metrics.density).roundToInt().coerceIn(108, 432)
+                val bitmap = createBitmap(size, size)
+                val canvas = Canvas(bitmap)
+                listOfNotNull(icon.background, icon.foreground).forEach { layer ->
+                    layer.setBounds(0, 0, size, size)
+                    layer.draw(canvas)
+                }
+                IconCompat.createWithAdaptiveBitmap(bitmap)
+            } else {
+                // A work app keeps its profile badge, as it does in the launcher.
+                val size = (48 * metrics.density).roundToInt().coerceIn(48, 192)
+                IconCompat.createWithBitmap(info.getBadgedIcon(metrics.densityDpi).toBitmap(size, size))
+            }
+        }.getOrNull()
+    }
+
+    /** A cold start (a home screen shortcut) can ask before the inventory has loaded. */
+    private fun entryFor(app: DrawerApp): LauncherActivityInfo? = activities[app.id] ?: profileFor(app.pin.profileSerial)
+        ?.let { profile -> launcherEntries(app.pin.packageName, profile).find { it.componentName.className == app.pin.className } }
+
     suspend fun details(app: DrawerApp): InstalledAppDetails? = withContext(Dispatchers.IO) {
-        val info = activities[app.id] ?: return@withContext null
+        val info = entryFor(app) ?: return@withContext null
         val pm = context.packageManager
         val application = runCatching { info.applicationInfo }.getOrNull() ?: return@withContext null
         // PackageManager is scoped to the calling user. Use the accessible APK for another profile's version.

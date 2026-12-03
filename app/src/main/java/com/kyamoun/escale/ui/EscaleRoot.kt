@@ -50,6 +50,7 @@ import com.kyamoun.escale.ui.settings.*
 import com.kyamoun.escale.ui.setup.IntroSlides
 import com.kyamoun.escale.ui.setup.SetupScreen
 import kotlinx.coroutines.launch
+import com.kyamoun.escale.launcher.component
 
 private enum class Screen { Home, Setup, Service, Health, Automation, Settings, Flame, Appearance, Launcher, Privacy, Quality, Setups }
 
@@ -426,6 +427,11 @@ internal fun EscaleRoot(services: AppServices, config: Config, setupStep: Int, o
                 ServiceCommand.Pin -> update { it.setServicePinned(service.id,key !in it.dockKeys()) }
                 ServiceCommand.Block -> update { current ->
                     current.setSuggestionBlocked(key, key !in current.blockedSuggestions)
+                }
+                ServiceCommand.Shortcut -> scope.launch {
+                    val owner = services.launcherIcons.active.value?.component(context)
+                    if (owner == null || !services.serviceShortcuts.request(config.activeSetup, service, owner))
+                        report(resources.getString(R.string.shortcut_add_failed))
                 }
                 ServiceCommand.Delete -> deleting=service.id
             }
