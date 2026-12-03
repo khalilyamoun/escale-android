@@ -8,6 +8,7 @@ Escale is a dashboard for your self-hosted services that lives on your Android p
 - Add web links by hand, share them from a browser, or import them from Flame, Homepage, Dashy, Homer, Heimdall, Glance, Homarr 0.x or a bookmarks file.
 - See which services answer. Each one is marked Up, Slow, Down, Unknown or Needs the VPN. Service details show latency, TLS details and recent measurements. Add up to ten health checks per setup.
 - Keep up to ten setups, such as home and work, each with its own services, groups, VPN, schedules and health checks.
+- Put any service on the home screen as its own icon. Tapping it turns the VPN on first when needed, then opens the app or page, and the VPN turns off after you leave.
 - Add home-screen widgets for the VPN switch, services, status, a single service and VPN timers.
 - Use Escale as your Android Home app for a searchable app drawer and pinned apps. Protect the dashboard with Android biometrics or the device credential.
 - Settings → Appearance includes themes and five launcher icons. The default theme uses Geist and cobalt on charcoal.
