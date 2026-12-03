@@ -142,7 +142,8 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
     val probes = ProbeHistory(context, configStore, stateStore) { setupId -> setupId in automation.vpnUpSetups() }
     internal val launcherIcons = LauncherIcons(context, configStore, scope)
     internal val shareShortcuts = ShareShortcuts(context, scope)
-    internal val serviceShortcuts = ServiceShortcuts(context, scope, launcherApps)
+    val faviconCache = FaviconCache(context)
+    internal val serviceShortcuts = ServiceShortcuts(context, scope, launcherApps, faviconCache)
 
     init {
         shareShortcuts.observe(configStore, launcherIcons.active)
@@ -165,7 +166,6 @@ class AppServices(val context: Context, leaveVisibility: () -> LeaveVisibility.C
         scope.launch { try { usage.record(setupId,id,kind,vpn) } catch (_: java.io.IOException) { /* Opening remains available. */ } }
     }
     val healthChecker = HealthChecker(context, configStore)
-    val faviconCache = FaviconCache(context)
     val flameImporter = FlameImporter()
     val dashboardImporter = DashboardImporter(flameImporter)
     val vpnMonitor = VpnStateMonitor(context, scope, previousHandle = stateStore.state.value.vpnNetworkHandle)

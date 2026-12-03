@@ -33,10 +33,17 @@ import androidx.lifecycle.withStateAtLeast
 import com.kyamoun.escale.domain.Appearance
 import com.kyamoun.escale.domain.AppStatus
 import com.kyamoun.escale.domain.DrawerApp
+import com.kyamoun.escale.domain.DirectOpen
 import com.kyamoun.escale.domain.ItemKind
+import com.kyamoun.escale.domain.ServiceKind
+import com.kyamoun.escale.domain.ServiceTarget
 import com.kyamoun.escale.domain.Service
 import com.kyamoun.escale.domain.requiresVpnBeforeOpen
 import com.kyamoun.escale.launcher.ServiceShortcutTarget
+import com.kyamoun.escale.launcher.serviceTile
+import com.kyamoun.escale.ui.service.openLink
+import com.kyamoun.escale.ui.service.reachableDirectly
+import com.kyamoun.escale.ui.service.resolveLink
 import com.kyamoun.escale.ui.theme.EscaleTheme
 import com.kyamoun.escale.ui.theme.LocalTheme
 import com.kyamoun.escale.vpn.VpnResult
@@ -47,12 +54,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Behind a home screen shortcut for an App service. When the app needs the VPN and it is off, this turns
- * it on, shows the app's icon until the tunnel is up, then opens the app. Otherwise it opens the app at
- * once and draws nothing. Leaving the app afterwards follows the setup's usual leave rule.
+ * Behind a home screen shortcut for a service. When it needs the VPN and the VPN is off, this turns it on,
+ * shows the service's icon until the tunnel is up, then opens the app or a Custom Tab. Otherwise it opens
+ * at once and draws nothing. Leaving afterwards follows the setup's usual leave rule.
  */
 class ServiceShortcutActivity : FragmentActivity() {
-    private class Target(val shortcut: ServiceShortcutTarget, val setupName: String, val service: Service, val app: DrawerApp)
+    private class Target(val shortcut: ServiceShortcutTarget, val setupName: String, val service: Service, val app: DrawerApp?)
 
     private var step by mutableStateOf(ShortcutStep.Starting)
     private var detail by mutableStateOf<String?>(null)
@@ -115,8 +122,9 @@ class ServiceShortcutActivity : FragmentActivity() {
         val service = shortcut.serviceIn(config)
         if (setup == null || service == null) return close(getString(R.string.shortcut_removed))
         if (ProcessAuthentication.needsUnlock(config.security) && !unlock()) return close()
-        val (status, drawerApp) = app.launcherApps.resolveService(service)
-        if (status != AppStatus.Available || drawerApp == null) {
+        val (status, drawerApp) = if (service.kind == ServiceKind.App) app.launcherApps.resolveService(service)
+            else AppStatus.Available to null
+        if (status != AppStatus.Available || (service.kind == ServiceKind.App && drawerApp == null)) {
             if (status == AppStatus.WorkPaused && app.launcherApps.requestUnpause(service)) return close()
             return close(if (status == AppStatus.WorkPaused) getString(R.string.service_unpause_hint)
                 else getString(R.string.shortcut_app_missing, service.name))
@@ -125,8 +133,13 @@ class ServiceShortcutActivity : FragmentActivity() {
         target = current
         if (!requiresVpnBeforeOpen(setup.vpn, service, explicit = false) || setup.id in app.automation.vpnUpSetups())
             return open()
+        // A web service that answers on this network opens without the VPN, as it does from Home.
+        if (DirectOpen.eligible(setup.vpn, service, explicit = false) && reachableDirectly(app, setup.id, service))
+            return open()
         val metrics = resources.displayMetrics
-        icon = app.launcherApps.icon(drawerApp, metrics.densityDpi, (72 * metrics.density).toInt())
+        val size = (72 * metrics.density).toInt()
+        icon = if (drawerApp != null) app.launcherApps.icon(drawerApp, metrics.densityDpi, size)
+            else serviceTile(service, app.faviconCache.cached(service), size, round = true)
         appearance = config.appearance
         step = ShortcutStep.Connecting
         turnedOn = true
@@ -178,18 +191,24 @@ class ServiceShortcutActivity : FragmentActivity() {
         val app = services ?: return
         val current = target ?: return
         val setupId = current.shortcut.setupId
-        // Before the launch, so the leave timer treats the app as part of the visit.
-        app.automation.startAppVisit(current.service, setupId)
-        val opened = app.launcherApps.open(current.app)
+        val opened = if (current.app != null) {
+            // Before the launch, so the leave timer treats the app as part of the visit.
+            app.automation.startAppVisit(current.service, setupId)
+            app.launcherApps.open(current.app)
+        } else {
+            // A Custom Tab session reports when the tab is shown and hidden, which drives the leave timer.
+            val tab = resolveLink(this, current.service, ServiceTarget.Default)
+            openLink(this, current.service.url, ServiceTarget.Default, tab, newTask = true)
+        }
         if (opened) {
             turnedOn = false
             app.recordOpen(current.service.id, ItemKind.Service, setupId)
             app.scope.launch { app.automation.recordActivity(setupId) }
             app.serviceShortcuts.reportUsed(current.shortcut)
-        } else app.automation.endAppVisit()
+        } else if (current.app != null) app.automation.endAppVisit()
         // Without a visit (no leave rule, or opened without the VPN) the progress notification has no successor.
         if (app.stateStore.state.value.appVisit == null) app.notifications.cancelAppVisit()
-        if (opened) close() else cancel(getString(R.string.native_unavailable))
+        if (opened) close() else cancel(getString(if (current.app != null) R.string.native_unavailable else R.string.service_open_failed))
     }
 
     private fun fail(reason: String) {

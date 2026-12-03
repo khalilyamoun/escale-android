@@ -120,7 +120,7 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                     ServiceCommand.Move, ServiceCommand.Pin, ServiceCommand.Shortcut.takeIf { shortcuts },
                     ServiceCommand.Block, ServiceCommand.Delete)
                 else ServiceCommand.entries.filter {
-                    it != ServiceCommand.AppInfo && it != ServiceCommand.App && it != ServiceCommand.Shortcut
+                    it != ServiceCommand.AppInfo && it != ServiceCommand.App && (it != ServiceCommand.Shortcut || shortcuts)
                 }
                 commands.forEach { cmd ->
                     val label = when {
@@ -132,7 +132,8 @@ fun ServiceDetails(services: AppServices, config: Config, service: Service, seri
                     }
                     val available = when (cmd) {
                         ServiceCommand.Open -> vpnAction != VpnOpenAction.TurnOnAndOpen || !vpnBusy
-                        ServiceCommand.AppInfo, ServiceCommand.Shortcut -> appStatus == AppStatus.Available
+                        ServiceCommand.AppInfo -> appStatus == AppStatus.Available
+                        ServiceCommand.Shortcut -> if (isApp) appStatus == AppStatus.Available else WebUrl.isValid(service.url)
                         ServiceCommand.Recheck -> enabled && reading?.status != ServiceStatus.NeedsVpn
                         else -> true
                     }

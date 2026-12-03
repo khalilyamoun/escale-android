@@ -26,12 +26,14 @@ internal suspend fun resolveLink(context: Context, service: Service, target: Ser
     }
 }
 
-internal fun openLink(context: Context, url: String, target: ServiceTarget, intent: Intent?): Boolean {
-    if (intent != null && runCatching { context.startActivity(intent) }.isSuccess) return true
+/** [newTask] gives the tab its own task, as a launcher does, instead of joining the caller's. */
+internal fun openLink(context: Context, url: String, target: ServiceTarget, intent: Intent?, newTask: Boolean = false): Boolean {
+    val flags = if (newTask) Intent.FLAG_ACTIVITY_NEW_TASK else 0
+    if (intent != null && runCatching { context.startActivity(Intent(intent).addFlags(flags)) }.isSuccess) return true
     if (target != ServiceTarget.Default) return false
     val uri = url.toUri()
-    return runCatching { CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, uri) }
-        .recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.isSuccess
+    return runCatching { CustomTabsIntent.Builder().setShowTitle(true).build().apply { this.intent.addFlags(flags) }.launchUrl(context, uri) }
+        .recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(flags)) }.isSuccess
 }
 
 /** Resolve generic web handlers first, so a verified app link cannot capture an explicit browser action. */

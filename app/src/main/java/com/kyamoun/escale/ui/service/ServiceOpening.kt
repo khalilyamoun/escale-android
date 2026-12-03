@@ -156,18 +156,7 @@ internal fun serviceOpening(
     }
 
     /** True when the service answers without the VPN, from a fresh measurement or one short request. */
-    suspend fun reachableDirectly(service: Service): Boolean {
-        val route = try { currentRoute(context) } catch (_: SecurityException) { return false }
-        val validated = try { currentNetworkValidated(context) } catch (_: SecurityException) { false }
-        val https = DirectOpen.isHttps(service.url)
-        val latest = services.probes.history.value[setupId]?.get(service.id)
-            ?.takeIf { it.url == service.url }?.samples?.lastOrNull()
-        return when (DirectOpen.fromHistory(latest, route, System.currentTimeMillis(), https, validated)) {
-            DirectOpen.Verdict.Open -> true
-            DirectOpen.Verdict.UseVpn -> false
-            DirectOpen.Verdict.Check -> DirectOpen.answered(services.probes.directCheck(service), https, validated)
-        }
-    }
+    suspend fun reachableDirectly(service: Service): Boolean = reachableDirectly(services, setupId, service)
 
     fun request(service: Service, how: ServiceTarget, force: Boolean) {
         val requestId = ++generation
@@ -211,3 +200,18 @@ internal fun serviceOpening(
 }
 
 private const val VPN_OPEN_TIMEOUT_MS = 60_000L
+
+/** True when the service answers without the VPN, from a fresh measurement or one short request. */
+internal suspend fun reachableDirectly(services: AppServices, setupId: String, service: Service): Boolean {
+    val context = services.context
+    val route = try { currentRoute(context) } catch (_: SecurityException) { return false }
+    val validated = try { currentNetworkValidated(context) } catch (_: SecurityException) { false }
+    val https = DirectOpen.isHttps(service.url)
+    val latest = services.probes.history.value[setupId]?.get(service.id)
+        ?.takeIf { it.url == service.url }?.samples?.lastOrNull()
+    return when (DirectOpen.fromHistory(latest, route, System.currentTimeMillis(), https, validated)) {
+        DirectOpen.Verdict.Open -> true
+        DirectOpen.Verdict.UseVpn -> false
+        DirectOpen.Verdict.Check -> DirectOpen.answered(services.probes.directCheck(service), https, validated)
+    }
+}
