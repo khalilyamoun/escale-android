@@ -1,0 +1,1 @@
+New: turn the VPN on for backups. Once a day, while the phone charges on Wi-Fi unused, Escale turns Tailscale or WireGuard on for 30 minutes to 2 hours so photo and file backups reach your server, then turns it off. A VPN already on is left alone. Find it under VPN & automation, Backups.

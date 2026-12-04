@@ -13,6 +13,7 @@ Escale is a dashboard for your self-hosted services that lives on your Android p
 - Use Escale as your Android Home app for a searchable app drawer and pinned apps. Protect the dashboard with Android biometrics or the device credential.
 - Settings → Appearance includes themes and five launcher icons. The default theme uses Geist and cobalt on charcoal.
 - Let Escale drive your VPN. It can connect before opening a service, skip the VPN when a web service answers without it, and turn it off after you leave, when idle, on a schedule or after a fixed timer. Control it from the dashboard, a Quick Settings tile or a widget.
+- Keep backups flowing over the VPN. With Tailscale or WireGuard, Escale can turn the VPN on once a day for 30 minutes to 2 hours while the phone charges on Wi-Fi unused, so photo and file backups reach your server.
 - Export, share and restore a JSON configuration. A restore preview shows what the file contains. Merge and setup-only imports preserve device settings.
 
 ## Screenshots

@@ -6,6 +6,6 @@ Each service shows whether it is up, slow, down or waiting for the VPN. You can 
 
 Put any service on your home screen as its own icon, use widgets for services, status and the VPN, or set Escale as your home screen. An app lock protects the list.
 
-Escale can also drive your VPN app. It can request a connection before you open a service, including from its home screen icon, then turn it off after you leave, after an idle period or on a schedule. Tailscale, WireGuard and OpenVPN for Android are supported. Some VPN apps need you to confirm changes yourself.
+Escale can also drive your VPN app. It can request a connection before you open a service, including from its home screen icon, then turn it off after you leave, after an idle period or on a schedule. With Tailscale or WireGuard it can also turn the VPN on once a day while the phone charges on Wi-Fi, so photo and file backups reach your server. Tailscale, WireGuard and OpenVPN for Android are supported. Some VPN apps need you to confirm changes yourself.
 
 Export your setups as JSON when you want a copy. Escale has no account, ads or analytics.
