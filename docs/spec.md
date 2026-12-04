@@ -374,6 +374,15 @@ changes.
   on Home, in VPN & automation and in the status notification. They turn on the VPN if necessary
   and request turn-off at expiry. They and scheduled turn-offs use their own explicit deadlines
   regardless of the idle/leave confirmation setting.
+- **Turn on for backups** (Off, 30 min, 1 h, 2 h; Tailscale and WireGuard only) lets photo and
+  file backup apps reach the server without the VPN staying on all day. A periodic JobScheduler
+  job runs at most once a day when the phone is charging, on an unmetered network, idle and not
+  low on battery. Charging keeps Doze away, so backup apps can upload. The job turns the VPN on
+  with the same fixed timer as **Keep on**, which turns it off at expiry. It prefers the active
+  setup, then setup order. It does nothing when any VPN is already on or a command is in flight,
+  and skips a VPN app that would need a tap (for example WireGuard without its tunnel or
+  permission). Both cases are logged. The job is scheduled only while a setup has the option on,
+  and an existing job is left alone so its period is not restarted.
 - The **Quick Settings tile** identifies the active setup. Tapping while off starts **Keep on
   for 30 min**. Tapping while on requests **Turn off**. Long-press opens VPN & automation.
 - Log each automation event (trigger, action, result, latency) to a ring buffer

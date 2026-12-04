@@ -175,6 +175,18 @@ fun AutomationScreen(services: AppServices, config: Config, onVpnConfig: ((VpnCo
                     { enabled -> onAutomation { it.copy(suggestVpn = enabled) } }, stringResource(R.string.vpn_suggest_on_help))
             }
             AutomationPanel(services, config.activeSetupId, config.automation, onChange = onAutomation)
+            Section(stringResource(R.string.backup_window)) {
+                if (config.vpn.provider in BackupWindow.providers) {
+                    ChoiceField(stringResource(R.string.backup_window_title), BackupWindow.choices, config.automation.backupWindow,
+                        { minutes -> when (minutes) {
+                            null -> stringResource(R.string.off)
+                            60 -> stringResource(R.string.one_hour)
+                            120 -> stringResource(R.string.two_hours)
+                            else -> stringResource(R.string.thirty_minutes)
+                        } }, { minutes -> onAutomation { it.copy(backupWindow = minutes) } },
+                        detail = stringResource(R.string.backup_window_help))
+                } else SettingDescription(stringResource(R.string.backup_window_unsupported))
+            }
             Section(stringResource(R.string.quick_timer)) {
                 SettingDescription(stringResource(R.string.help_quick_timer))
                 runtime.quickOffAt?.takeIf { runtime.ownerSetupId == config.activeSetupId }?.let { deadline ->

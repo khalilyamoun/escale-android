@@ -151,6 +151,8 @@
             android:permission="android.permission.BIND_REMOTEVIEWS"/>
         <service android:name=".widget.WidgetRefreshJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service android:name=".automation.BackupWindowJob" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
         <receiver android:name=".widget.VpnWidget" android:exported="false"
             android:label="@string/widget_vpn_name">
             <intent-filter>

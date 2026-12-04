@@ -177,6 +177,7 @@ object ConfigCodec {
         }
         require(setup.automation.idleOff.minutes in 1..10_080) { "Idle minutes must be between 1 and 10080" }
         require(setup.automation.afterLeave.seconds in LeaveOff.choices) { "Invalid leave timer delay" }
+        require(setup.automation.backupWindow in BackupWindow.choices) { "Invalid backup window" }
         requireUnique(setup.groups.map { it.id }, "group")
         requireUnique(setup.services.map { it.id }, "service")
         requireUnique(setup.checks.map { it.id }, "health check")

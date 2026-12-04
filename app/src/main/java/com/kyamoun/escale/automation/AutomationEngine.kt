@@ -29,6 +29,7 @@ import com.kyamoun.escale.data.RuntimeState
 import com.kyamoun.escale.domain.Config
 import com.kyamoun.escale.vpn.NetworkState
 import com.kyamoun.escale.domain.AppVisitPolicy
+import com.kyamoun.escale.domain.BackupWindow
 import com.kyamoun.escale.domain.HOME_SETUP_ID
 import com.kyamoun.escale.domain.IdleDecision
 import com.kyamoun.escale.domain.IdleInput
@@ -85,6 +86,7 @@ class AutomationEngine(
     private var lastConfig = configStore.config.value.takeUnless { configStore.recoveryRequired.value }
     private var observedVpn: Boolean? = null
     @Volatile private var foreground = false
+    private var backupScheduled: Boolean? = null
     private fun owner() = configStore.config.value.setups.find { it.id == stateStore.state.value.ownerSetupId }
     private fun ownerInForeground() = foreground && configStore.config.value.activeSetupId == stateStore.state.value.ownerSetupId
 
@@ -128,6 +130,11 @@ class AutomationEngine(
                     vpnWakeup.setEnabled(config.setups.any { it.vpn.required && it.vpn.provider != VpnProviderId.None &&
                         it.automation.idleOff.enabled } || state.leaveCycle != null || state.pendingChange?.timerMinutes != null)
                     scheduler.reschedule()
+                    val backups = BackupWindow.wanted(config)
+                    if (backups != backupScheduled) {
+                        BackupWindowSchedule.sync(context, backups)
+                        backupScheduled = backups
+                    }
                 }
                 null
             } catch (_: AutomationStorageException) {
@@ -375,15 +382,41 @@ class AutomationEngine(
         notifications.cancelPrompt()
     }
 
+    /** The VPN app would need a tap: guided apps, a missing app, or WireGuard without a tunnel or permission. */
+    private fun needsTap(setup: Setup): Boolean {
+        val provider = VpnRegistry { setup.vpn }.selected()
+        return provider.capability == Capability.Guided || !provider.isInstalled(context) ||
+            (setup.vpn.provider == VpnProviderId.WireGuard && (setup.vpn.tunnelName.isNullOrBlank() ||
+                context.checkSelfPermission(CONTROL_TUNNELS) != PackageManager.PERMISSION_GRANTED))
+    }
+
+    /**
+     * The daily backup window, from [BackupWindowJob]. It turns the VPN on with a fixed timer, so the usual
+     * turn-off alarm ends it. A VPN already in use, by Escale or anyone else, is left alone.
+     */
+    suspend fun backupWindow() = serialized {
+        val config = configStore.config.value
+        val trigger = context.getString(R.string.backup_window_trigger)
+        val decision = BackupWindow.decide(config, monitor.currentVpnState().vpnActive,
+            stateStore.state.value.pendingChange != null)
+        val setup = BackupWindow.target(config) ?: return@serialized
+        when (decision) {
+            BackupWindow.Decision.NothingToDo -> Unit
+            BackupWindow.Decision.VpnInUse -> stateStore.log(trigger, context.getString(R.string.vpn_turn_on),
+                context.getString(R.string.backup_window_vpn_in_use), setupName = setup.name)
+            is BackupWindow.Decision.TurnOn -> if (needsTap(decision.setup)) {
+                stateStore.log(trigger, context.getString(R.string.vpn_turn_on),
+                    context.getString(R.string.backup_window_needs_tap), setupName = decision.setup.name)
+            } else commands.start(true, trigger, timer = decision.minutes, setupId = decision.setup.id)
+        }
+    }
+
     /** Widgets are bound to their own setup even when another dashboard is active. Call on IO. */
     internal fun widgetVpn(setup: Setup): WidgetVpnState {
         val config = configStore.config.value
         val runtime = stateStore.state.value
         val network = monitor.currentVpnState()
-        val provider = VpnRegistry { setup.vpn }.selected()
-        val guided = provider.capability == Capability.Guided || !provider.isInstalled(context) ||
-            (setup.vpn.provider == VpnProviderId.WireGuard && (setup.vpn.tunnelName.isNullOrBlank() ||
-                context.checkSelfPermission(CONTROL_TUNNELS) != PackageManager.PERMISSION_GRANTED))
+        val guided = needsTap(setup)
         val change = runtime.pendingChange?.let {
             WidgetVpnChange(it.setupId, it.on, it.timerMinutes, it.startedAt, it.verifyAt, it.guided)
         }

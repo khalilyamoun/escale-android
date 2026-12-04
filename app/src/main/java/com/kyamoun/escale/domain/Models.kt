@@ -130,6 +130,11 @@ data class Automation(
     val suggestVpn: Boolean = true,
     val afterLeave: LeaveOff = LeaveOff(),
     val askBeforeTurningOff: Boolean = false,
+    /**
+     * Minutes of VPN for photo and file backups, once a day while the phone charges on Wi-Fi and sits unused.
+     * Null is off. See [BackupWindow].
+     */
+    val backupWindow: Int? = null,
 )
 
 @Serializable

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_window">Backups</string>
+    <string name="backup_window_title">Turn on for backups</string>
+    <string name="backup_window_help">Once a day while the phone charges on Wi-Fi unused, so photo and file backups reach your server.</string>
+    <string name="backup_window_unsupported">Needs Tailscale or WireGuard, which Escale can switch without a tap.</string>
+    <string name="backup_window_trigger">Backups</string>
+    <string name="backup_window_vpn_in_use">A VPN was already on. Left it as it was.</string>
+    <string name="backup_window_needs_tap">The VPN app needs a tap to connect. Skipped.</string>
+</resources>
