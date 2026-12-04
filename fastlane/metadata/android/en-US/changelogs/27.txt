@@ -1,0 +1,1 @@
+Fixes the VPN turning off while you still use an app opened from Escale, such as a Windows App remote session. With Usage access, Escale now ends the visit only when the app is no longer visible: split screen, picture in picture, file pickers, permission prompts and switching to another of your apps that needs the VPN keep it on.
