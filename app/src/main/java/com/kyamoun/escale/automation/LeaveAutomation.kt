@@ -86,7 +86,8 @@ internal class LeaveAutomation(
         val setup = owner()
         val handle = selectedHandle()
         if (setup == null || visible(setup.id) || !AppVisitPolicy.holds(visit, setup.id, handle)) return false
-        val left = AppVisitPolicy.leftAt(foreground.since(visit.startedAt - 5_000L, now), visit, context.packageName)
+        val left = AppVisitPolicy.leftAt(foreground.since(visit.startedAt - 5_000L, now), visit, context.packageName,
+            AppVisitPolicy.visitPackages(setup, visit), foreground.reportsStops)
         if (!AppVisitPolicy.settled(left, now)) {
             states.update { it.copy(appVisit = it.appVisit?.copy(checkAt = now + AppVisitPolicy.CHECK_INTERVAL_MS)) }
             return false

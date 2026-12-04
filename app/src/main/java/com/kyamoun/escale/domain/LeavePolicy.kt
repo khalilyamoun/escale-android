@@ -96,28 +96,56 @@ object AppVisitPolicy {
         else null
 
     /**
-     * When the user left the visited app: the first moment another app (not Escale) came to the front, or the
-     * app's front screen stopped, after the app itself had come to the front, with no return since. Null while it
-     * is still in front, or if Android never showed it in front at all. An app moving between its own screens
-     * stops the previous one after the next is in front, as when Windows App opens a remote session, so only
-     * the screen last in front counts.
+     * Android screens an app opens for itself (file and photo pickers, the share sheet, permission prompts and
+     * package installs). Going there from the visited app is still part of the visit.
      */
-    fun leftAt(events: List<ForegroundEvent>, visit: AppVisit, ownPackage: String): Long? {
-        val target = visit.packageName ?: return null
+    val helperPackages = setOf(
+        "android", "com.android.intentresolver",
+        "com.android.documentsui", "com.google.android.documentsui",
+        "com.android.providers.media.module", "com.google.android.providers.media.module",
+        "com.android.permissioncontroller", "com.google.android.permissioncontroller",
+        "com.android.packageinstaller", "com.google.android.packageinstaller",
+    )
+
+    /** The visited app and the setup's other apps that need the VPN: moving between them keeps the visit. */
+    fun visitPackages(setup: Setup, visit: AppVisit): Set<String> =
+        setup.services.filter { it.kind == ServiceKind.App && it.needsVpn }.mapNotNullTo(mutableSetOf()) { it.appPackage } +
+            listOfNotNull(visit.packageName)
+
+    /**
+     * When the user left the visit, after one of its apps had come to the front, with no return since. Null while
+     * the visit is still in front, or if Android never showed the app at all.
+     *
+     * From Android 10, usage events say when a screen stops, which is when it is no longer visible: the visit
+     * ends when its screen in front stops and no other screen of the visit has taken its place. A screen still
+     * visible beside another app (split screen, picture in picture, a dialog over it) has only paused, so
+     * it keeps the visit. An app moving between its own screens, as Windows App does when it opens a remote
+     * session, shows the next screen before the previous one stops.
+     *
+     * Before Android 10 there are no stop events, so another app coming to the front ends the visit.
+     */
+    fun leftAt(events: List<ForegroundEvent>, visit: AppVisit, ownPackage: String,
+               packages: Set<String> = setOfNotNull(visit.packageName), reportsStops: Boolean = true): Long? {
+        if (visit.packageName == null) return null
         var shown = false
-        var front: String? = null
+        var inFront = false
+        var front: Pair<String, String?>? = null
         var left: Long? = null
         for (event in events.sortedBy { it.time }) {
             if (event.time < visit.startedAt - 5_000L) continue
-            when {
-                event.packageName == target && event.type == ForegroundEvent.Type.Resumed -> {
-                    shown = true; front = event.activity; left = null
+            val screen = event.packageName to event.activity
+            val ours = event.packageName in packages
+            val helper = event.packageName in helperPackages
+            when (event.type) {
+                ForegroundEvent.Type.Resumed -> when {
+                    ours -> { shown = true; inFront = true; front = screen; left = null }
+                    !shown -> Unit
+                    helper && left == null -> { inFront = true; front = screen }
+                    !reportsStops && event.packageName != ownPackage -> left = left ?: event.time
                 }
-                !shown -> Unit
-                event.packageName == target && event.type == ForegroundEvent.Type.Stopped ->
-                    if (event.activity == front) left = left ?: event.time
-                event.packageName != target && event.packageName != ownPackage &&
-                    event.type == ForegroundEvent.Type.Resumed -> left = left ?: event.time
+                ForegroundEvent.Type.Paused -> if (screen == front) inFront = false
+                ForegroundEvent.Type.Stopped ->
+                    if (shown && reportsStops && !inFront && (ours || helper)) left = left ?: event.time
             }
         }
         return left

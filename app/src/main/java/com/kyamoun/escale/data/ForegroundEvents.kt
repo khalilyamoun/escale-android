@@ -13,6 +13,9 @@ internal class ForegroundEvents(private val context: Context) {
     fun granted(): Boolean = context.getSystemService(AppOpsManager::class.java)
         .checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
 
+    /** Android 10 added the event for a screen that is no longer visible. */
+    val reportsStops: Boolean get() = Build.VERSION.SDK_INT >= 29
+
     fun since(from: Long, now: Long): List<ForegroundEvent> = try {
         val feed = context.getSystemService(UsageStatsManager::class.java).queryEvents(from, now) ?: return emptyList()
         val row = UsageEvents.Event()

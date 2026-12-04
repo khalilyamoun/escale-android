@@ -54,38 +54,83 @@ class AppVisitPolicyTest {
         assertNull(AppVisitPolicy.start(home, "home", rdp, 7L, now = 1_000L, tracksLeaving = false)!!.checkAt)
     }
 
-    @Test fun leavingIsTheFirstOtherAppInFrontAfterTheVisitedOne() {
-        val events = listOf(ev(own, 900, ForegroundEvent.Type.Paused), ev(rdpPkg, 1_200), ev(rdpPkg, 40_000, ForegroundEvent.Type.Paused),
-            ev("com.android.launcher", 40_100), ev("com.example.mail", 45_000))
-        assertEquals(40_100L, AppVisitPolicy.leftAt(events, tracked, own))
+    private val paused = ForegroundEvent.Type.Paused
+    private val stopped = ForegroundEvent.Type.Stopped
+    private val resumed = ForegroundEvent.Type.Resumed
+    private val launcher = "com.android.launcher"
+    private val rdpHome = "com.microsoft.a3rdc.ui.activities.HomeActivity"
+    private val rdpSession = "com.microsoft.a3rdc.ui.activities.SessionActivity"
+    private fun on(pkg: String, t: Long, type: ForegroundEvent.Type, activity: String = "$pkg.Main") = ForegroundEvent(pkg, t, type, activity)
+    private fun left(vararg events: ForegroundEvent, packages: Set<String> = setOf(rdpPkg)) =
+        AppVisitPolicy.leftAt(events.toList(), tracked, own, packages)
+
+    /** Windows App's home screen, then a remote session, as Android reports it. */
+    private val session = arrayOf(on(own, 900, paused), on(rdpPkg, 1_200, resumed, rdpHome), on(own, 1_600, stopped),
+        on(rdpPkg, 8_000, paused, rdpHome), on(rdpPkg, 8_100, resumed, rdpSession), on(rdpPkg, 8_600, stopped, rdpHome))
+
+    @Test fun beforeAndroid10LeavingIsTheFirstOtherAppInFront() {
+        val events = listOf(ev(own, 900, paused), ev(rdpPkg, 1_200), ev(rdpPkg, 40_000, paused),
+            ev(launcher, 40_100), ev("com.example.mail", 45_000))
+        assertEquals(40_100L, AppVisitPolicy.leftAt(events, tracked, own, reportsStops = false))
+    }
+
+    @Test fun leavingIsWhenTheAppStopsBeingVisible() {
+        assertEquals(40_500L, left(*session, on(rdpPkg, 40_000, paused, rdpSession), on(launcher, 40_100, resumed),
+            on(rdpPkg, 40_500, stopped, rdpSession)))
+    }
+
+    @Test fun movingBetweenTheAppsOwnScreensIsNotLeaving() {
+        assertNull(left(*session))
+        // A second copy of the same screen, as some apps open for a new document or connection.
+        assertNull(left(*session, on(rdpPkg, 20_000, paused, rdpSession), on(rdpPkg, 20_100, resumed, rdpSession),
+            on(rdpPkg, 20_600, stopped, rdpSession)))
+        assertNull(left(*session, on(rdpPkg, 30_000, paused, rdpSession), on(rdpPkg, 30_400, stopped, rdpSession),
+            on(rdpPkg, 30_500, resumed, rdpSession)))
+    }
+
+    @Test fun lockingThePhoneIsLeaving() {
+        assertEquals(90_400L, left(*session, on(rdpPkg, 90_000, paused, rdpSession), on(rdpPkg, 90_400, stopped, rdpSession)))
+    }
+
+    @Test fun stillVisibleBesideAnotherAppIsNotLeaving() {
+        // Split screen, or Jellyfin playing in picture in picture after Home: paused, never stopped.
+        assertNull(left(*session, on(rdpPkg, 50_000, paused, rdpSession), on(launcher, 50_100, resumed)))
+        assertNull(left(*session, on("com.example.chat", 50_000, resumed)))
+    }
+
+    @Test fun pickersAndPromptsTheAppOpensArePartOfTheVisit() {
+        val picker = "com.google.android.documentsui"
+        val choosing = arrayOf(*session, on(rdpPkg, 60_000, paused, rdpSession), on(picker, 60_100, resumed),
+            on(rdpPkg, 60_600, stopped, rdpSession))
+        assertNull(left(*choosing))
+        assertNull(left(*choosing, on(picker, 90_000, paused), on(rdpPkg, 90_100, resumed, rdpSession), on(picker, 90_500, stopped)))
+        assertEquals(90_500L, left(*choosing, on(picker, 90_000, paused), on(launcher, 90_100, resumed), on(picker, 90_500, stopped)))
+        // A picker another app opens later does not bring the visit back.
+        val gone = arrayOf(*session, on(rdpPkg, 40_000, paused, rdpSession), on(launcher, 40_100, resumed),
+            on(rdpPkg, 40_500, stopped, rdpSession))
+        assertEquals(40_500L, left(*gone, on("com.example.mail", 50_000, resumed), on("com.example.mail", 52_000, paused),
+            on(picker, 52_100, resumed)))
+    }
+
+    @Test fun switchingToAnotherAppOfTheSetupThatNeedsTheVpnKeepsTheVisit() {
+        val jellyfin = "org.jellyfin.mobile"
+        val switched = arrayOf(*session, on(rdpPkg, 70_000, paused, rdpSession), on(jellyfin, 70_100, resumed),
+            on(rdpPkg, 70_600, stopped, rdpSession))
+        assertNull(left(*switched, packages = setOf(rdpPkg, jellyfin)))
+        assertEquals(70_600L, left(*switched))
+        assertEquals(setOf(rdpPkg), AppVisitPolicy.visitPackages(home.copy(services = listOf(rdp)), tracked))
     }
 
     @Test fun comingBackToTheAppCancelsTheDeparture() {
-        val events = listOf(ev(rdpPkg, 1_200), ev("com.android.systemui", 30_000), ev(rdpPkg, 33_000))
+        val events = listOf(ev(rdpPkg, 1_200), ev(rdpPkg, 30_000, paused), ev("com.android.systemui", 30_000),
+            ev(rdpPkg, 30_200, stopped), ev(rdpPkg, 33_000))
         assertNull(AppVisitPolicy.leftAt(events, tracked, own))
     }
 
     @Test fun escaleItselfAndEventsBeforeTheAppShowedDoNotCount() {
-        assertNull(AppVisitPolicy.leftAt(listOf(ev("com.android.launcher", 1_100), ev(rdpPkg, 1_200), ev(own, 50_000)), tracked, own))
-        assertNull(AppVisitPolicy.leftAt(listOf(ev("com.android.launcher", 1_100)), tracked, own))
-    }
-
-    @Test fun aStoppedAppHasLeftEvenWithoutAnotherAppInFront() {
-        val events = listOf(ev(rdpPkg, 1_200), ev(rdpPkg, 60_000, ForegroundEvent.Type.Stopped))
-        assertEquals(60_000L, AppVisitPolicy.leftAt(events, tracked, own))
-    }
-
-    @Test fun movingBetweenTheAppsOwnScreensIsNotLeaving() {
-        val home = "com.microsoft.a3rdc.ui.activities.HomeActivity"
-        val session = "com.microsoft.a3rdc.ui.activities.SessionActivity"
-        fun act(t: Long, type: ForegroundEvent.Type, activity: String) = ForegroundEvent(rdpPkg, t, type, activity)
-        val opened = listOf(act(1_200, ForegroundEvent.Type.Resumed, home), act(8_000, ForegroundEvent.Type.Paused, home),
-            act(8_100, ForegroundEvent.Type.Resumed, session), act(8_600, ForegroundEvent.Type.Stopped, home))
-        assertNull(AppVisitPolicy.leftAt(opened, tracked, own))
-        val locked = opened + act(90_000, ForegroundEvent.Type.Paused, session) + act(90_400, ForegroundEvent.Type.Stopped, session)
-        assertEquals(90_400L, AppVisitPolicy.leftAt(locked, tracked, own))
-        val switched = opened + act(90_000, ForegroundEvent.Type.Paused, session) + ev("com.android.launcher", 90_100)
-        assertEquals(90_100L, AppVisitPolicy.leftAt(switched, tracked, own))
+        assertNull(AppVisitPolicy.leftAt(listOf(ev(launcher, 1_100), ev(rdpPkg, 1_200), ev(own, 50_000)), tracked, own))
+        assertNull(AppVisitPolicy.leftAt(listOf(ev(launcher, 1_100)), tracked, own))
+        assertNull(AppVisitPolicy.leftAt(listOf(ev(launcher, 1_100), ev(rdpPkg, 1_150, stopped)), tracked, own))
     }
 
     @Test fun aDepartureCountsOnlyOnceItHasLasted() {
