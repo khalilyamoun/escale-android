@@ -76,7 +76,7 @@ data class AppVisit(
 )
 
 /** A foreground change reported by Android's usage events, reduced to what the visit needs. */
-data class ForegroundEvent(val packageName: String, val time: Long, val type: Type) {
+data class ForegroundEvent(val packageName: String, val time: Long, val type: Type, val activity: String? = null) {
     enum class Type { Resumed, Paused, Stopped }
 }
 
@@ -97,19 +97,25 @@ object AppVisitPolicy {
 
     /**
      * When the user left the visited app: the first moment another app (not Escale) came to the front, or the
-     * app stopped, after the app itself had come to the front, with no return since. Null while it is still in
-     * front, or if Android never showed it in front at all.
+     * app's front screen stopped, after the app itself had come to the front, with no return since. Null while it
+     * is still in front, or if Android never showed it in front at all. An app moving between its own screens
+     * stops the previous one after the next is in front, as when Windows App opens a remote session, so only
+     * the screen last in front counts.
      */
     fun leftAt(events: List<ForegroundEvent>, visit: AppVisit, ownPackage: String): Long? {
         val target = visit.packageName ?: return null
         var shown = false
+        var front: String? = null
         var left: Long? = null
         for (event in events.sortedBy { it.time }) {
             if (event.time < visit.startedAt - 5_000L) continue
             when {
-                event.packageName == target && event.type == ForegroundEvent.Type.Resumed -> { shown = true; left = null }
+                event.packageName == target && event.type == ForegroundEvent.Type.Resumed -> {
+                    shown = true; front = event.activity; left = null
+                }
                 !shown -> Unit
-                event.packageName == target && event.type == ForegroundEvent.Type.Stopped -> left = left ?: event.time
+                event.packageName == target && event.type == ForegroundEvent.Type.Stopped ->
+                    if (event.activity == front) left = left ?: event.time
                 event.packageName != target && event.packageName != ownPackage &&
                     event.type == ForegroundEvent.Type.Resumed -> left = left ?: event.time
             }

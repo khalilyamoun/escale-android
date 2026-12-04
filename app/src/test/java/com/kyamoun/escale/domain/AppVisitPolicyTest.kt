@@ -75,6 +75,19 @@ class AppVisitPolicyTest {
         assertEquals(60_000L, AppVisitPolicy.leftAt(events, tracked, own))
     }
 
+    @Test fun movingBetweenTheAppsOwnScreensIsNotLeaving() {
+        val home = "com.microsoft.a3rdc.ui.activities.HomeActivity"
+        val session = "com.microsoft.a3rdc.ui.activities.SessionActivity"
+        fun act(t: Long, type: ForegroundEvent.Type, activity: String) = ForegroundEvent(rdpPkg, t, type, activity)
+        val opened = listOf(act(1_200, ForegroundEvent.Type.Resumed, home), act(8_000, ForegroundEvent.Type.Paused, home),
+            act(8_100, ForegroundEvent.Type.Resumed, session), act(8_600, ForegroundEvent.Type.Stopped, home))
+        assertNull(AppVisitPolicy.leftAt(opened, tracked, own))
+        val locked = opened + act(90_000, ForegroundEvent.Type.Paused, session) + act(90_400, ForegroundEvent.Type.Stopped, session)
+        assertEquals(90_400L, AppVisitPolicy.leftAt(locked, tracked, own))
+        val switched = opened + act(90_000, ForegroundEvent.Type.Paused, session) + ev("com.android.launcher", 90_100)
+        assertEquals(90_100L, AppVisitPolicy.leftAt(switched, tracked, own))
+    }
+
     @Test fun aDepartureCountsOnlyOnceItHasLasted() {
         assertFalse(AppVisitPolicy.settled(null, 100_000))
         assertFalse(AppVisitPolicy.settled(95_000, 100_000))

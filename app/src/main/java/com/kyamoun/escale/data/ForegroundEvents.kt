@@ -25,7 +25,7 @@ internal class ForegroundEvents(private val context: Context) {
                 else -> if (Build.VERSION.SDK_INT >= 29 && row.eventType == UsageEvents.Event.ACTIVITY_STOPPED)
                     ForegroundEvent.Type.Stopped else null
             } ?: continue
-            found += ForegroundEvent(row.packageName, row.timeStamp, type)
+            found += ForegroundEvent(row.packageName, row.timeStamp, type, row.className)
         }
         found
     } catch (_: SecurityException) { emptyList() }
